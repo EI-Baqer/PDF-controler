@@ -47,7 +47,7 @@
   }
   function loadSessionToken() {
     try {
-      const raw = sessionStorage.getItem(SS_TOK);
+      const raw = localStorage.getItem(SS_TOK);
       if (!raw) return;
       const d = JSON.parse(raw);
       if (d && d.token && d.expiresAt && d.expiresAt > Date.now() + 60000) {
@@ -60,13 +60,13 @@
     accessToken = token;
     tokenExpiresAt = Date.now() + Math.max(60, (Number(expiresInSec) || 3500) - 90) * 1000;
     try {
-      sessionStorage.setItem(SS_TOK, JSON.stringify({ token: accessToken, expiresAt: tokenExpiresAt }));
+      localStorage.setItem(SS_TOK, JSON.stringify({ token: accessToken, expiresAt: tokenExpiresAt }));
     } catch (e) {}
   }
   function clearSessionToken() {
     accessToken = null;
     tokenExpiresAt = 0;
-    try { sessionStorage.removeItem(SS_TOK); } catch (e) {}
+    try { localStorage.removeItem(SS_TOK); } catch (e) {}
   }
   function hasValidToken() {
     return !!accessToken && Date.now() < tokenExpiresAt;
