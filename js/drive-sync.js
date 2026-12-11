@@ -790,6 +790,7 @@
             </div>
             <div class="modal-foot">
               <button class="btn btn-lg btn-yellow grow" id="btnGoogleSignIn">${app.ic('log-in')} تسجيل الدخول بحساب Google</button>
+              <a class="btn btn-sm btn-block" href="./privacy.html" target="_blank" rel="noopener">${app.ic('shield-check')} الاطلاع على سياسة الخصوصية</a>
             </div>
           </div>`
       });

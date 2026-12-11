@@ -1,12 +1,13 @@
 /* =====================================================================
    Service Worker — مكتبة المحاضرات (PWA / Offline-First + Google Drive)
    ===================================================================== */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const CACHE_NAME = 'pdf-library-' + CACHE_VERSION;
 
 const CORE_ASSETS = [
   './',
   './index.html',
+  './privacy.html',
   './manifest.json',
   './js/drive-config.js',
   './js/drive-sync.js',
