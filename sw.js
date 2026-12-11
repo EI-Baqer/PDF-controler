@@ -57,7 +57,7 @@ self.addEventListener('activate', event => {
   })());
 });
 
-const isCacheable = res => res && (res.ok || res.type === 'opaque');
+const isCacheable = res => res && res.ok && !res.redirected && res.type === 'basic';
 
 self.addEventListener('fetch', event => {
   const req = event.request;
@@ -79,7 +79,7 @@ self.addEventListener('fetch', event => {
         // تحديث صامت في الخلفية ليظهر في الزيارة التالية
         event.waitUntil(fetch(req).then(res => {
           if (isCacheable(res)) return cache.put(req, res.clone());
-        }).catch(() => {}));
+        }).catch(() => { }));
       }
       return cached;
     }
@@ -87,7 +87,7 @@ self.addEventListener('fetch', event => {
     // 2) غير موجود في الكاش: الشبكة ثم التخزين
     try {
       const res = await fetch(req);
-      if (isCacheable(res)) cache.put(req, res.clone()).catch(() => {});
+      if (isCacheable(res)) cache.put(req, res.clone()).catch(() => { });
       return res;
     } catch (err) {
       if (req.mode === 'navigate') {
