@@ -1,144 +1,147 @@
-# 📚 مكتبة المحاضرات — تطبيق PWA لإدارة ملفات PDF الجامعية
+<div align="center">
 
-تطبيق ويب تقدمي (**PWA**) بتصميم **Neo-Brutalism** ودعم كامل للعربية و`RTL`، لتنظيم محاضرات الجامعة (PDF) حسب المواد وقراءتها مباشرة.
-يعمل **بدون إنترنت** بعد أول زيارة، وتُحفظ ملفاتك على جهازك فقط داخل `IndexedDB` (لا يُرفع أي شيء إلى أي سيرفر).
+<img src="./assets/banner.png" alt="مكتبة المحاضرات — PDF-Controler" width="100%" />
 
-## ✨ المميزات
+<br />
 
-- مواد دراسية بألوان وأيقونات، وعدد المحاضرات بجانب كل مادة، وصفحة رئيسية بإحصائيات.
-- رفع PDF بالسحب والإفلات، اسم ووسم مخصص لكل محاضرة، حالة «تمت القراءة».
-- **عارض PDF.js** يعمل على الموبايل (Android / iOS) والكمبيوتر: تنقل بين الصفحات، تكبير/تصغير/ملاءمة العرض، قرص الأصابع (Pinch).
-- **استئناف القراءة**: يحفظ آخر صفحة وصلت إليها في كل محاضرة ويفتحها منها تلقائياً.
-- بحث فوري داخل المادة أو في كل المواد.
-- نسخة احتياطية كاملة **أو تصدير/استيراد مادة واحدة** (`.json`) لمشاركتها مع الزملاء أو نقلها بين الأجهزة.
-- مؤشر المساحة المستخدمة والمتبقية (`navigator.storage.estimate()`).
-- زر «تثبيت التطبيق» + إرشادات تثبيت لأجهزة iPhone / iPad.
+# 📚 مكتبة المحاضرات — PDF-Controler
+
+**تطبيق ويب تقدمي (PWA) بتصميم Neo-Brutalism ودعم كامل للعربية (`RTL`) لتنظيم محاضرات الجامعة (PDF) حسب المواد، قراءتها بدون إنترنت، ومزامنتها تلقائياً بين الموبايل والكمبيوتر عبر Google Drive.**
+
+<p>
+  <a href="https://ei-baqer.github.io/PDF-controler/">
+    <img src="https://img.shields.io/badge/🚀_افتح_التطبيق_مباشرة-FFDE00?style=for-the-badge&logo=googlechrome&logoColor=000000" alt="Live Demo" />
+  </a>
+  <a href="https://ei-baqer.github.io/PDF-controler/privacy.html">
+    <img src="https://img.shields.io/badge/🛡️_سياسة_الخصوصية-00F5D4?style=for-the-badge&logoColor=000000" alt="Privacy Policy" />
+  </a>
+</p>
+
+<p>
+  <img src="https://img.shields.io/badge/PWA-Offline--First-A855F7?style=flat-square" alt="PWA Offline-First" />
+  <img src="https://img.shields.io/badge/Sync-Google%20Drive%20API-3B82F6?style=flat-square&logo=googledrive&logoColor=white" alt="Google Drive Sync" />
+  <img src="https://img.shields.io/badge/Viewer-PDF.js-FF5E5B?style=flat-square" alt="PDF.js" />
+  <img src="https://img.shields.io/badge/Storage-IndexedDB-000000?style=flat-square" alt="IndexedDB" />
+  <img src="https://img.shields.io/badge/Design-Neo--Brutalism%20RTL-FFDE00?style=flat-square" alt="Neo-Brutalism RTL" />
+</p>
+
+</div>
+
+---
+
+## ✨ أبرز المميزات
+
+| الميزة | التفاصيل |
+| :--- | :--- |
+| **☁️ مزامنة سحابية عبر Google Drive** | سجّل الدخول بحساب Google لتتزامن موادك ومحاضراتك وآخر صفحة وصلت إليها تلقائياً بين الموبايل واللابتوب (مساحة **15 GB** مجانية بحسابك الخاص وبصلاحية `drive.file` الآمنة). |
+| **⚡ يعمل بدون إنترنت (Offline-First)** | بعد أول زيارة يعمل التطبيق وتفتح جميع محاضراتك أوفلاين 100% بفضل `Service Worker` و`IndexedDB`. |
+| **📖 عارض PDF.js مدمج وسلس** | يعمل بكفاءة على Android وiOS والكمبيوتر مع رسم كسول للصفحات لتوفير الذاكرة، وتكبير/تصغير، وملاءمة العرض، وقرص الأصابع (**Pinch Zoom**). |
+| **🔖 استئناف القراءة تلقائياً** | يحفظ آخر صفحة وصلت إليها في كل محاضرة ويفتحها لك مباشرة عند العودة. |
+| **🗂️ تنظيم ذكي للمواد الدراسية** | ألوان وأيقونات مخصصة لكل مادة، عدّاد للمحاضرات، تتبّع نسبة الإنجاز (تمت القراءة / غير مقروءة)، ووسوم مخصصة. |
+| **🔍 بحث فوري متعدد النطاق** | ابحث بالاسم أو الوسم داخل المادة الحالية أو عبر جميع المواد معاً. |
+| **💾 نسخ احتياطي ومشاركة مع الزملاء** | تصدير/استيراد نسخة كاملة أو **تصدير مادة واحدة** كملف `.json` لمشاركتها مع زملائك بسهولة. |
+| **📲 قابل للتثبيت كتطبيق (PWA)** | زر تثبيت مباشر على Android وWindows/macOS، بالإضافة إلى شريط إرشادي ذكي لأجهزة iPhone وiPad. |
+
+---
+
+## 🔒 الخصوصية والأمان
+
+* **ملفاتك ملكك بالكامل:** تُحفظ جميع الملفات محلياً في متصفحك (`IndexedDB`)، وعند تفعيل المزامنة تُرفع فقط إلى مجلد مخصص داخل **Google Drive الخاص بك** بدون أي سيرفر وسيط.
+* **صلاحية محدودة (`drive.file`):** التطبيق يرى فقط المجلد والملفات التي ينشئها بنفسه، ولا يمكنه الاطلاع على أي ملفات أخرى في حسابك.
+* يمكنك الاطلاع على التفاصيل الكاملة في صفحة [**سياسة الخصوصية**](https://ei-baqer.github.io/PDF-controler/privacy.html).
+
+---
 
 ## 🗂️ هيكل المشروع
 
-```
+```text
 .
-├── index.html              # التطبيق كاملاً (HTML + CSS + JavaScript)
-├── manifest.json           # بيانات الـ PWA (الاسم، الألوان، الأيقونات، RTL)
-├── sw.js                   # Service Worker (Cache-First للعمل أوفلاين)
-├── generate-icons.html     # أداة في المتصفح تولّد أيقونات PNG
-├── generate-icons.py       # بديل بايثون (بدون أي مكتبات خارجية)
+├── index.html              # واجهة التطبيق الرئيسية ومنطق IndexedDB وعارض PDF.js
+├── privacy.html            # صفحة سياسة الخصوصية (عربي + ملخص إنجليزي)
+├── manifest.json           # إعدادات الـ PWA (الاسم، الألوان، الأيقونات، RTL)
+├── sw.js                   # Service Worker (Cache-First للعمل أوفلاين + استثناء Google APIs)
 ├── .nojekyll               # يمنع Jekyll من معالجة الملفات على GitHub Pages
-├── README.md
+├── README.md               # توثيق المشروع
+├── js/
+│   ├── drive-config.js     # إعدادات Google OAuth Client ID ومجلد المزامنة
+│   └── drive-sync.js       # محرك تسجيل الدخول والمزامنة ثنائية الاتجاه (Resumable Upload)
 ├── assets/
+│   ├── banner.png          # بانر المشروع للـ README
 │   ├── icon.svg            # الأيقونة الأصلية (Neo-Brutalism)
 │   ├── icon-192.png        # أيقونة PWA 192×192
 │   ├── icon-512.png        # أيقونة PWA 512×512 (any + maskable)
 │   ├── apple-touch-icon.png# أيقونة iOS 180×180
-│   └── fonts/              # خطوط Cairo و JetBrains Mono (نسخة محلية من Google Fonts) + fonts.css
+│   └── fonts/              # خطوط Cairo و JetBrains Mono محلياً للعمل أوفلاين
 └── lib/
     ├── pdf.min.js          # PDF.js v3.11.174 (Apache-2.0)
     ├── pdf.worker.min.js
     └── lucide.min.js       # أيقونات Lucide v0.469.0 (ISC)
 ```
 
-> **ملاحظة:** وُضعت المكتبات والخطوط داخل المشروع (`lib/` و`assets/fonts/`) بدل الاعتماد على CDN، لتعمل أوفلاين 100% ولتعمل أيضاً عند تحميل المشروع وتشغيله محلياً. كل المسارات **نسبية** (`./...`) فيعمل التطبيق داخل مسار فرعي مثل `username.github.io/repo-name/`.
+> **ملاحظة:** جميع المكتبات والخطوط مضمّنة محلياً داخل `lib/` و`assets/fonts/` بمسارات نسبية (`./...`) ليعمل التطبيق أوفلاين 100% وعلى أي مسار فرعي في GitHub Pages.
 
-## 🎨 توليد الأيقونات (`icon-192.png` و `icon-512.png`)
+---
 
-الملفات موجودة جاهزة داخل `assets/`. إن عدّلت التصميم أو أردت إعادة توليدها بإحدى الطريقتين:
+## 📲 تثبيت التطبيق على أجهزتك
 
-**الطريقة 1 — بايثون (بدون مكتبات):**
+<details>
+<summary><b>🤖 Android (Chrome / Edge / Samsung Internet)</b></summary>
 
-```bash
-python generate-icons.py
-```
+1. افتح رابط التطبيق: `https://ei-baqer.github.io/PDF-controler/`
+2. اضغط زر **«تثبيت التطبيق»** في الشريط العلوي (أو القائمة `⋮` ← **إضافة إلى الشاشة الرئيسية**).
+3. أكّد التثبيت ليظهر التطبيق بين تطبيقات جهازك.
 
-تُنشأ الملفات `assets/icon-192.png` و`assets/icon-512.png` و`assets/apple-touch-icon.png`.
+</details>
 
-**الطريقة 2 — من المتصفح:**
+<details>
+<summary><b>🍎 iPhone / iPad (Safari فقط)</b></summary>
 
-1. افتح `generate-icons.html` بالمتصفح (يعمل بالنقر المزدوج، بدون سيرفر).
-2. اضغط «تحميل الأحجام كلها» (أو تحميل كل حجم على حدة).
-3. ضع الملفات المحمّلة داخل مجلد `assets/` بنفس الأسماء.
-
-> إذا غيّرت تصميم `assets/icon.svg` فعدّل قائمة `SHAPES` في الملفين (`generate-icons.py` و`generate-icons.html`) لتطابق التصميم الجديد.
-
-## 🚀 رفع المشروع على GitHub وتفعيل GitHub Pages
-
-1. أنشئ مستودعاً جديداً على GitHub (مثلاً `pdf-library`) — عام (Public).
-2. من مجلد المشروع نفّذ:
-
-   ```bash
-   git init
-   git add .
-   git commit -m "PDF library PWA"
-   git branch -M main
-   git remote add origin https://github.com/USERNAME/pdf-library.git
-   git push -u origin main
-   ```
-
-3. في المستودع: **Settings ← Pages**.
-4. تحت **Build and deployment** اختر **Source: Deploy from a branch**، ثم الفرع **main** والمجلد **/ (root)** واضغط **Save**.
-5. انتظر دقيقة تقريباً ثم افتح: `https://USERNAME.github.io/pdf-library/`
-
-> بعد أول زيارة بالإنترنت يصبح التطبيق جاهزاً للعمل أوفلاين (ستظهر رسالة «التطبيق جاهز الآن للعمل بدون إنترنت»).
-
-### 🔄 إصدار تحديث للتطبيق
-
-الـ Service Worker يخزّن الملفات في الكاش. عند تعديل أي ملف ورفعه:
-
-1. افتح `sw.js` وغيّر الرقم في السطر `const CACHE_VERSION = 'v2';` إلى `'v3'` وهكذا.
-2. ارفع التغييرات إلى GitHub.
-3. سيظهر للمستخدمين تنبيه «تم تحديث التطبيق… أعد تحميل الصفحة» عند زيارتهم التالية.
-
-> إن أضفت أو حذفت ملفاً من `lib/` أو `assets/` فحدّث القائمتين `CORE_ASSETS` / `OPTIONAL_ASSETS` في `sw.js` أيضاً.
-
-## 📲 تثبيت التطبيق
-
-### Android (Chrome / Edge / Samsung Internet)
-1. افتح رابط التطبيق في Chrome.
-2. اضغط زر **«تثبيت التطبيق»** في الشريط العلوي (أو قائمة ⋮ ← **تثبيت التطبيق / Add to Home screen**).
-3. أكّد التثبيت، وسيظهر التطبيق في قائمة تطبيقاتك.
-
-### iPhone / iPad (Safari فقط)
-1. افتح الرابط في **Safari**.
-2. اضغط زر **المشاركة (Share)** ⬆️ في شريط Safari.
+1. افتح الرابط في متصفح **Safari**.
+2. اضغط زر **المشاركة (Share)** ⬆️ أسفل الشاشة.
 3. اختر **«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)** ثم **إضافة (Add)**.
 
-> يظهر في التطبيق شريط إرشادي تلقائي على iOS يشرح هذه الخطوات، ويمكن إغلاقه.
+</details>
 
-### Windows / macOS / Linux (Chrome أو Edge)
-1. افتح الرابط، ثم اضغط **«تثبيت التطبيق»** في الشريط العلوي، أو أيقونة التثبيت ⊕ في نهاية شريط العنوان.
-2. أكّد التثبيت ليُفتح التطبيق في نافذة مستقلة ويظهر في قائمة ابدأ / Launchpad.
+<details>
+<summary><b>💻 Windows / macOS / Linux (Chrome أو Edge)</b></summary>
 
-> في Safari على macOS: **File ← Add to Dock**. أما Firefox على الكمبيوتر فلا يدعم تثبيت PWA، لكن التطبيق يعمل داخله بشكل طبيعي.
+1. افتح الرابط ثم اضغط زر **«تثبيت التطبيق»** في الشريط العلوي أو أيقونة التثبيت `⊕` في شريط العنوان.
+2. أكّد التثبيت ليفتح التطبيق في نافذة مستقلة ويظهر في قائمة التطبيقات.
 
-## 💻 تحميل المشروع من GitHub وتشغيله محلياً
+</details>
 
-1. حمّل المشروع: إما `git clone https://github.com/USERNAME/pdf-library.git` أو زر **Code ← Download ZIP** ثم فك الضغط.
-2. **الطريقة الموصى بها — سيرفر محلي بسيط** (يفعّل الأوفلاين والتثبيت كاملين) من داخل مجلد المشروع:
+---
 
-   ```bash
-   # بايثون
-   python -m http.server 8080
-   # أو Node.js
-   npx http-server -p 8080
-   ```
+## 💻 التشغيل المحلي والتطوير
 
-   ثم افتح `http://localhost:8080` (المتصفحات تعتبر `localhost` بيئة آمنة فيعمل الـ Service Worker).
-3. **بدون سيرفر:** يمكنك أيضاً فتح `index.html` مباشرة بالنقر المزدوج، فيعمل التطبيق وقاعدة البيانات، لكن **بدون** Service Worker وزر التثبيت (المتصفحات تمنعها على `file://`).
+لتشغيل المشروع محلياً مع تفعيل `Service Worker` ومزامنة Google Drive:
 
-## 💾 النسخ الاحتياطي والمشاركة
+```bash
+# استنساخ المستودع
+git clone https://github.com/ei-baqer/PDF-controler.git
+cd PDF-controler
 
-- **نسخة كاملة:** من الشريط الجانبي «تصدير نسخة كاملة» — تشمل كل المواد والمحاضرات.
-- **مادة واحدة:** من صفحة المادة اضغط «تصدير المادة» لتحصل على ملف `.json` تشاركه مع زملائك.
-- **الاستيراد:** زر «استيراد» في الشريط الجانبي يقبل النسخة الكاملة أو ملف مادة، ويدمجها مع بياناتك دون حذف أي شيء.
-- بيانات المتصفح قد تُحذف عند مسح بيانات الموقع أو نقص المساحة، فاحتفظ بنسخة احتياطية دورية. تثبيت التطبيق يرفع فرص بقاء البيانات (التخزين الدائم).
+# تشغيل سيرفر محلي على المنفذ 8000 (Node.js)
+npx serve . -p 8000
 
-## 🛠️ ملاحظات تقنية
+# أو باستخدام بايثون
+python -m http.server 8000
+```
 
-- قاعدة البيانات `pdf-controller-db` (الإصدار 1) بثلاثة مخازن: `subjects` و`lectures` (بيانات وصفية + آخر صفحة) و`files` (ملفات PDF كـ `Blob`). الترقية من النسخة السابقة **متوافقة** ولا تفقد أي بيانات.
-- يُرسم كل ملف PDF على `<canvas>` بتحميل كسول للصفحات القريبة فقط لتوفير الذاكرة، وتُحرَّر الموارد عند إغلاق العارض.
-- إن تعذّر تحميل PDF.js لأي سبب، يعود التطبيق تلقائياً لعارض المتصفح المدمج.
+ثم افتح المتصفح على: `http://localhost:8000`
 
-## 📄 التراخيص
+### 🔄 إصدار تحديث جديد
+عند تعديل أي ملف في المشروع:
+1. ارفع رقم `CACHE_VERSION` داخل ملف `sw.js` (مثلاً من `'v5'` إلى `'v6'`).
+2. ارفع التغييرات إلى GitHub عبر `git push`.
+3. سيصل التحديث تلقائياً لجميع المستخدمين في زيارتهم التالية دون فقدان أي محاضرة.
 
-- [PDF.js](https://github.com/mozilla/pdf.js) — Apache License 2.0
-- [Lucide](https://lucide.dev) — ISC License
-- خطا [Cairo](https://fonts.google.com/specimen/Cairo) و[JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono) — SIL Open Font License 1.1
+---
+
+## 🛠️ التقنيات المستخدمة والتراخيص
+
+* **HTML5 / CSS3 / Vanilla JavaScript** — بدون إطارات عمل ثقيلة لضمان أقصى سرعة.
+* **[PDF.js](https://github.com/mozilla/pdf.js)** — Apache License 2.0
+* **[Lucide Icons](https://lucide.dev)** — ISC License
+* **[Google Drive API & GIS](https://developers.google.com/drive)** — لمزامنة الملفات عبر حساب المستخدم.
+* **خطا [Cairo](https://fonts.google.com/specimen/Cairo) و[JetBrains Mono](https://fonts.google.com/specimen/JetBrains+Mono)** — SIL Open Font License 1.1
