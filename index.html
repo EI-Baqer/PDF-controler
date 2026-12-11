@@ -441,6 +441,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
         <button data-action="set-scope" data-value="all">كل المواد</button>
       </div>
       <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> بدون اتصال</span></span>
+      <button class="btn btn-mint cloud-btn" id="cloudBtn" data-action="cloud" aria-label="حساب Google والمزامنة" title="حساب Google والمزامنة"><i data-lucide="cloud" class="ic"></i><span class="cloud-lbl"> دخول ومزامنة</span></button>
       <button class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت التطبيق</span></button>
     </header>
     <main class="content" id="view" aria-live="polite">
@@ -460,6 +461,8 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   <div id="iosBannerSteps"></div>
 </div>
 
+<script src="./js/drive-config.js"></script>
+<script src="./js/drive-sync.js"></script>
 <script>
 (() => {
 'use strict';
@@ -1032,13 +1035,15 @@ function openSubjectForm(subject) {
     if (dup) { toast('توجد مادة بنفس الاسم بالفعل.', 'error'); form.elements.name.focus(); return; }
     const chosenIcon = Array.from(iconInput.value.trim()).slice(0, 3).join('');
     const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    const now = Date.now();
     const rec = subject
-      ? { ...subject, name, color, icon: chosenIcon }
-      : { id: uid(), name, color, icon: chosenIcon, createdAt: Date.now() };
+      ? { ...subject, name, color, icon: chosenIcon, updatedAt: now }
+      : { id: uid(), name, color, icon: chosenIcon, createdAt: now, updatedAt: now };
     try {
       await dbPutSubjects([rec]);
       if (subject) state.subjects = state.subjects.map(s => s.id === rec.id ? rec : s);
       else state.subjects.push(rec);
+      window.DriveSync && window.DriveSync.notifyChange();
       closeModal();
       toast(editing ? 'تم تحديث المادة.' : 'تمت إضافة المادة بنجاح.', 'success');
       if (!editing) location.hash = '#/subject/' + encodeURIComponent(rec.id);
@@ -1065,6 +1070,7 @@ async function deleteSubject(id) {
     await dbDeleteSubject(id);
     state.subjects = state.subjects.filter(x => x.id !== id);
     state.lectures = state.lectures.filter(l => l.subjectId !== id);
+    window.DriveSync && window.DriveSync.notifyDelete('subject', id, lecs);
     toast('تم حذف المادة وكل ملفاتها.', 'success');
     if (state.route.name === 'subject' && state.route.id === id) {
       state.route = { name: 'home' };
@@ -1108,15 +1114,17 @@ async function handleFiles(files, subjectId) {
       const res = await askLectureInfo(f, i + 1, valid.length);
       if (res.action === 'cancel') { aborted = true; break; }
       if (res.action === 'skip') continue;
+      const now = Date.now();
       const meta = {
         id: uid(), subjectId, name: res.name, tag: res.tag, originalName: f.name,
-        size: f.size, type: 'application/pdf', createdAt: Date.now(), read: false
+        size: f.size, type: 'application/pdf', createdAt: now, updatedAt: now, read: false
       };
       try {
         const blob = new Blob([f], { type: 'application/pdf' });
         await dbPutLecture(meta, blob);
         state.lectures.push(meta);
         saved++;
+        window.DriveSync && window.DriveSync.notifyChange();
         renderAll();
       } catch (err) {
         toast(`تعذّر حفظ «${f.name}»: ${friendlyError(err)}`, 'error', 8000);
@@ -1202,6 +1210,7 @@ async function viewLecture(id) {
   const l = state.lectures.find(x => x.id === id); if (!l) return;
   let blob;
   try { blob = await dbGetFile(id); } catch (e) { toast('تعذّر قراءة الملف: ' + friendlyError(e), 'error'); return; }
+  if (!blob && l.driveFileId && window.DriveSync) blob = await window.DriveSync.ensureFile(id);
   if (!blob) { toast('الملف غير موجود في قاعدة البيانات.', 'error'); return; }
   if (!window.pdfjsLib) {
     toast('تعذّر تحميل مكتبة PDF.js — سيُستخدم عارض المتصفح المدمج.', 'warn', 6000);
@@ -1312,9 +1321,11 @@ function openPdfViewer(l, blob) {
     if (!numPages) return Promise.resolve();
     const cur = state.lectures.find(x => x.id === id);
     if (!cur || (cur.lastPage === curPage && cur.pages === numPages)) return Promise.resolve();
-    const rec = { ...cur, lastPage: curPage, pages: numPages };
+    const rec = { ...cur, lastPage: curPage, pages: numPages, updatedAt: Date.now() };
     state.lectures = state.lectures.map(x => x.id === id ? rec : x);
-    return dbPutLecture(rec, null).catch(err => console.warn('تعذّر حفظ آخر صفحة', err));
+    return dbPutLecture(rec, null).then(() => {
+      window.DriveSync && window.DriveSync.notifyChange();
+    }).catch(err => console.warn('تعذّر حفظ آخر صفحة', err));
   }
   const schedulePersist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 800); };
 
@@ -1607,6 +1618,7 @@ async function viewLectureIframe(id) {
   const l = state.lectures.find(x => x.id === id); if (!l) return;
   let blob;
   try { blob = await dbGetFile(id); } catch (e) { toast('تعذّر قراءة الملف: ' + friendlyError(e), 'error'); return; }
+  if (!blob && l.driveFileId && window.DriveSync) blob = await window.DriveSync.ensureFile(id);
   if (!blob) { toast('الملف غير موجود في قاعدة البيانات.', 'error'); return; }
   const s = subjectById(l.subjectId);
   let url = URL.createObjectURL(blob);
@@ -1662,11 +1674,12 @@ function renameLecture(id) {
     e.preventDefault();
     const name = form.elements.title.value.trim();
     if (!name) { toast('اسم المحاضرة لا يمكن أن يكون فارغاً.', 'error'); return; }
-    const rec = { ...l, name, tag: form.elements.tag.value.trim() };
+    const rec = { ...l, name, tag: form.elements.tag.value.trim(), updatedAt: Date.now() };
     form.querySelector('[type=submit]').disabled = true;
     try {
       await dbPutLecture(rec, null);
       state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+      window.DriveSync && window.DriveSync.notifyChange();
       closeModal(); renderAll();
       toast('تم تحديث بيانات المحاضرة.', 'success');
     } catch (err) {
@@ -1680,7 +1693,8 @@ async function downloadLecture(id) {
   if (!requireDB()) return;
   const l = state.lectures.find(x => x.id === id); if (!l) return;
   try {
-    const blob = await dbGetFile(id);
+    let blob = await dbGetFile(id);
+    if (!blob && l.driveFileId && window.DriveSync) blob = await window.DriveSync.ensureFile(id);
     if (!blob) { toast('الملف غير موجود في قاعدة البيانات.', 'error'); return; }
     const fname = (l.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'lecture') + '.pdf';
     saveBlobAs(blob, fname);
@@ -1703,6 +1717,7 @@ async function deleteLecture(id) {
   try {
     await dbDeleteLecture(id);
     state.lectures = state.lectures.filter(x => x.id !== id);
+    window.DriveSync && window.DriveSync.notifyDelete('lecture', id, l.driveFileId);
     renderAll(); toast('تم حذف المحاضرة.', 'success'); refreshEstimate();
   } catch (e) { toast('فشل الحذف: ' + friendlyError(e), 'error'); }
 }
@@ -1710,10 +1725,11 @@ async function deleteLecture(id) {
 async function toggleRead(id) {
   if (!requireDB()) return;
   const l = state.lectures.find(x => x.id === id); if (!l) return;
-  const rec = { ...l, read: !l.read };
+  const rec = { ...l, read: !l.read, updatedAt: Date.now() };
   try {
     await dbPutLecture(rec, null);
     state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+    window.DriveSync && window.DriveSync.notifyChange();
     renderAll();
     toast(rec.read ? 'تم تعليم المحاضرة كمقروءة ✔' : 'أُعيدت المحاضرة إلى غير مقروءة.', 'success', 2200);
   } catch (e) { toast('تعذّر تحديث الحالة: ' + friendlyError(e), 'error'); }
@@ -1797,8 +1813,9 @@ async function importBackup(file) {
     if (!data || data.app !== 'pdf-controller' || !Array.isArray(data.subjects) || !Array.isArray(data.lectures)) {
       throw new Error('هذا الملف ليس نسخة احتياطية من هذا التطبيق.');
     }
+    const importNow = Date.now();
     const subs = data.subjects.filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && s.name.trim())
-      .map(s => ({ id: s.id, name: s.name.trim().slice(0, 60), color: safeColor(s.color), icon: typeof s.icon === 'string' ? s.icon.slice(0, 6) : '', createdAt: Number(s.createdAt) || Date.now() }));
+      .map(s => ({ id: s.id, name: s.name.trim().slice(0, 60), color: safeColor(s.color), icon: typeof s.icon === 'string' ? s.icon.slice(0, 6) : '', createdAt: Number(s.createdAt) || importNow, updatedAt: importNow }));
     const subIds = new Set(subs.map(s => s.id).concat(state.subjects.map(s => s.id)));
     if (subs.length) await dbPutSubjects(subs);
     const lecs = data.lectures;
@@ -1812,7 +1829,7 @@ async function importBackup(file) {
         const meta = {
           id: l.id, subjectId: l.subjectId, name: String(l.name || 'محاضرة').slice(0, 120), tag: String(l.tag || '').slice(0, 30),
           originalName: String(l.originalName || ''), size: blob.size, type: 'application/pdf',
-          createdAt: Number(l.createdAt) || Date.now(), read: !!l.read,
+          createdAt: Number(l.createdAt) || importNow, updatedAt: importNow, read: !!l.read,
           lastPage: Math.max(1, Math.floor(Number(l.lastPage)) || 1), pages: Math.max(0, Math.floor(Number(l.pages)) || 0)
         };
         await dbPutLecture(meta, blob);
@@ -1825,6 +1842,7 @@ async function importBackup(file) {
     }
     await loadAll();
     renderAll();
+    window.DriveSync && window.DriveSync.notifyChange();
     toast(`تم استيراد ${subs.length} مادة و${imported} محاضرة.` + (failed ? ` تعذّر استيراد ${failed} عنصر.` : ''), failed ? 'warn' : 'success', 7000);
     refreshEstimate();
   } catch (e) {
@@ -1860,6 +1878,7 @@ function bindEvents() {
       case 'export': closeSidebar(); exportBackup(); break;
       case 'export-subject': exportBackup(id); break;
       case 'install': installApp(); break;
+      case 'cloud': window.DriveSync && window.DriveSync.openPanel(); break;
       case 'dismiss-ios': dismissIOSBanner(); break;
       case 'import': closeSidebar(); importInput.click(); break;
       case 'set-filter': state.filter = t.dataset.value; renderMain(); break;
@@ -2045,10 +2064,18 @@ async function initDB() {
 if (window.pdfjsLib) {
   try { pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.js', location.href).href; } catch (e) { console.warn(e); }
 }
+window.__PDF_APP__ = {
+  state, dbPutSubjects, dbPutLecture, dbDeleteLecture, dbDeleteSubject, dbGetFile,
+  loadAll, renderAll, refreshEstimate, toast, openModal, closeModal, confirmDialog,
+  esc, ic, refreshIcons, formatSize, formatDate, requireDB
+};
+
 bindEvents();
 syncSidebarA11y();
 initPWA();
-initDB();
+initDB().then(() => {
+  window.DriveSync && window.DriveSync.init();
+});
 })();
 </script>
 </body>
