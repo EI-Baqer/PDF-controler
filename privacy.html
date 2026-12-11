@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>سياسة الخصوصية | مكتبة المحاضرات</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+    <link rel="stylesheet" href="./assets/fonts/fonts.css">
+    <style>
+        :root {
+            --bg: #FFFDF5;
+            --ink: #000;
+            --yellow: #FFDE00;
+            --mint: #00F5D4;
+            --coral: #FF5E5B;
+            --bw: 3px
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0
+        }
+
+        body {
+            font-family: 'Cairo', 'IBM Plex Sans Arabic', system-ui, -apple-system, sans-serif;
+            background-color: var(--bg);
+            background-image: radial-gradient(rgba(0, 0, 0, .18) 1.3px, transparent 1.3px);
+            background-size: 22px 22px;
+            color: var(--ink);
+            line-height: 1.75;
+            padding: 1.5rem 1rem 3rem;
+        }
+
+        .wrap {
+            max-width: 820px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem
+        }
+
+        .card {
+            background: #fff;
+            border: var(--bw) solid #000;
+            box-shadow: 6px 6px 0 #000;
+            border-radius: 2px;
+            padding: 1.4rem
+        }
+
+        .head {
+            background: var(--yellow);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap
+        }
+
+        h1 {
+            font-size: 1.7rem;
+            font-weight: 900;
+            line-height: 1.25
+        }
+
+        h2 {
+            font-size: 1.18rem;
+            font-weight: 900;
+            margin-bottom: .5rem;
+            display: inline-block;
+            background: var(--mint);
+            border: 2px solid #000;
+            padding: .1rem .6rem
+        }
+
+        p,
+        li {
+            font-weight: 700;
+            font-size: .98rem
+        }
+
+        ul {
+            padding-inline-start: 1.3rem;
+            display: flex;
+            flex-direction: column;
+            gap: .4rem
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: .4rem;
+            text-decoration: none;
+            color: #000;
+            background: #fff;
+            border: var(--bw) solid #000;
+            box-shadow: 4px 4px 0 #000;
+            padding: .45rem .9rem;
+            font-weight: 900;
+        }
+
+        .btn:hover {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 #000
+        }
+
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+            direction: ltr;
+            display: inline-block;
+            background: #FFF9C4;
+            border: 2px solid #000;
+            padding: 0 .35rem;
+            font-size: .88rem
+        }
+
+        .en {
+            direction: ltr;
+            text-align: left;
+            border-top: var(--bw) dashed #000;
+            padding-top: 1rem;
+            margin-top: .5rem;
+            font-size: .92rem
+        }
+
+        .en h2 {
+            background: var(--yellow)
+        }
+    </style>
+</head>
+
+<body>
+    <div class="wrap">
+        <header class="card head">
+            <div>
+                <h1>سياسة الخصوصية — مكتبة المحاضرات</h1>
+                <p>Privacy Policy • آخر تحديث: 2026</p>
+            </div>
+            <a class="btn" href="./">← العودة إلى التطبيق</a>
+        </header>
+
+        <section class="card">
+            <h2>1. كيف نعمل مع بياناتك</h2>
+            <p>تطبيق <strong>مكتبة المحاضرات (PDF Library)</strong> هو تطبيق ويب يعمل مباشرة على جهازك بدون خادم وسيط
+                لتخزين ملفاتك. تُحفظ المواد الدراسية وملفات الـ PDF محلياً في متصفحك (<span
+                    class="mono">IndexedDB</span>) للعمل بدون إنترنت.</p>
+        </section>
+
+        <section class="card">
+            <h2>2. استخدام حساب Google و Google Drive</h2>
+            <ul>
+                <li>تسجيل الدخول بحساب Google اختياري ويُستخدم فقط لمزامنة محاضراتك بين أجهزتك (الموبايل واللابتوب).
+                </li>
+                <li>نطلب الصلاحية المحدودة <span class="mono">https://www.googleapis.com/auth/drive.file</span> فقط،
+                    والتي تتيح للتطبيق إنشاء والوصول إلى المجلد والملفات التي ينشئها التطبيق بنفسه داخل Google Drive
+                    الخاص بك، ولا يمكن للتطبيق الاطلاع على أي ملفات أخرى في حسابك.</li>
+                <li>نستخدم اسمك وبريدك الإلكتروني وصورتك الشخصية (<span class="mono">openid</span> / <span
+                        class="mono">email</span> / <span class="mono">profile</span>) فقط لعرض بيانات حسابك داخل واجهة
+                    التطبيق.</li>
+                <li>لا نجمع ولا نبيع ولا نشارك بياناتك أو ملفاتك مع أي طرف ثالث.</li>
+            </ul>
+        </section>
+
+        <section class="card">
+            <h2>3. الحذف والتحكم الكامل</h2>
+            <p>يمكنك في أي وقت تسجيل الخروج ومسح البيانات المحلية من داخل التطبيق، أو حذف مجلد المزامنة مباشرة من Google
+                Drive، كما يمكنك إلغاء صلاحية التطبيق في أي وقت من إعدادات حسابك في Google (الأمان ← تطبيقات الجهات
+                الخارجية).</p>
+        </section>
+
+        <section class="card en">
+            <h2>English Summary (Google API Services User Data Policy)</h2>
+            <p><strong>PDF Library (مكتبة المحاضرات)</strong> is a client-side Progressive Web App (PWA) for organizing
+                university PDF lectures. All files are stored locally in the user's browser (IndexedDB). Optional Google
+                Sign-In uses the non-sensitive <span class="mono">drive.file</span> scope solely to sync the user's own
+                app-created folder and lecture PDFs across their personal devices via their own Google Drive. Basic
+                profile info (name, email, avatar) is displayed only inside the UI. No user data is collected, stored on
+                external servers, sold, or shared with third parties.</p>
+        </section>
+    </div>
+</body>
+
+</html>
