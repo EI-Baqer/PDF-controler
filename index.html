@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFDE00">
+<meta name="color-scheme" content="light">
+<meta name="description" content="نظّم محاضرات الجامعة (PDF) حسب المواد واقرأها مباشرة. يعمل بدون إنترنت وتبقى ملفاتك على جهازك.">
+<meta name="application-name" content="محاضراتي">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="محاضراتي">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="./manifest.json">
+<title>مكتبة المحاضرات | إدارة ملفات PDF الجامعية</title>
+<link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
+<link rel="apple-touch-icon" href="./assets/apple-touch-icon.png">
+<!-- خطوط Cairo و JetBrains Mono (نسخ محلية من Google Fonts لتعمل أوفلاين) -->
+<link rel="stylesheet" href="./assets/fonts/fonts.css">
+<script src="./lib/lucide.min.js"></script>
+<script src="./lib/pdf.min.js"></script>
+<style>
+:root{
+  --bg:#FFFDF5; --ink:#000000;
+  --yellow:#FFDE00; --coral:#FF5E5B; --mint:#00F5D4; --purple:#A855F7; --blue:#3B82F6;
+  --bw:3px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  font-family:'Cairo','IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
+  background-color:var(--bg);
+  background-image:radial-gradient(rgba(0,0,0,.2) 1.3px,transparent 1.3px);
+  background-size:22px 22px;
+  color:var(--ink);font-weight:600;line-height:1.55;min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+body.no-scroll{overflow:hidden}
+button,input,select,textarea{font-family:inherit;font-size:1rem;color:inherit}
+a{color:inherit}
+.mono{font-family:'JetBrains Mono',ui-monospace,Consolas,monospace;direction:ltr;unicode-bidi:isolate;display:inline-block;font-weight:700}
+.ic{width:1.15em;height:1.15em;stroke-width:2.6;flex:none;vertical-align:middle}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid var(--purple);outline-offset:3px}
+
+/* ---------- Layout ---------- */
+.app{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:100vh}
+.sidebar{
+  position:sticky;top:0;height:100vh;overflow-y:auto;background:#fff;
+  border-inline-end:var(--bw) solid #000;display:flex;flex-direction:column;z-index:40;
+}
+.side-head{padding:1rem;border-bottom:var(--bw) solid #000;background:var(--yellow);display:flex;align-items:center;gap:.75rem}
+.logo{width:48px;height:48px;background:#fff;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;display:grid;place-items:center;font-size:1.6rem;transform:rotate(-4deg);flex:none}
+.brand{font-weight:900;font-size:1.35rem;line-height:1.1}
+.brand small{display:block;font-weight:700;font-size:.75rem}
+.side-close{display:none;margin-inline-start:auto}
+.side-body{padding:1rem;display:flex;flex-direction:column;gap:.9rem;flex:1}
+.side-title{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:.95rem;letter-spacing:.02em}
+.side-list{display:flex;flex-direction:column;gap:.8rem;padding-bottom:.4rem}
+.side-empty{border:var(--bw) dashed #000;padding:1rem;text-align:center;font-weight:700;background:var(--bg)}
+.side-foot{padding:1rem;border-top:var(--bw) solid #000;background:var(--bg);display:flex;flex-direction:column;gap:.7rem}
+.usage{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:.9rem}
+
+.subj{
+  display:flex;align-items:center;gap:.65rem;padding:.55rem .65rem;background:var(--c);
+  border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;text-decoration:none;font-weight:800;
+  transition:transform .08s,box-shadow .08s;border-radius:2px;position:relative;
+}
+.subj:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+.subj:active{transform:translate(4px,4px);box-shadow:0 0 0 #000}
+.subj.active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000;outline:var(--bw) solid #000;outline-offset:3px}
+.subj-ic{width:38px;height:38px;background:#fff;border:var(--bw) solid #000;display:grid;place-items:center;font-size:1.2rem;flex:none}
+.subj-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.02rem}
+.subj-count{background:#fff;border:var(--bw) solid #000;min-width:2.1rem;text-align:center;padding:0 .35rem;font-size:.9rem;line-height:1.55rem}
+
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{
+  position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:var(--bw) solid #000;
+  padding:.8rem 1.25rem;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;
+}
+.menu-btn{display:none}
+.search{position:relative;flex:1 1 260px;min-width:200px}
+.search .ic{position:absolute;inset-inline-start:.85rem;top:50%;transform:translateY(-50%);pointer-events:none}
+.search input{padding-inline-start:2.6rem;padding-inline-end:2.6rem}
+.search .clear{position:absolute;inset-inline-end:.45rem;top:50%;transform:translateY(-50%);padding:.15rem .35rem;box-shadow:none;border-width:2px}
+.search .clear:hover,.search .clear:active{transform:translateY(-50%)}
+.content{padding:1.5rem 1.25rem 3rem;max-width:1280px;width:100%;margin:0 auto}
+
+/* ---------- Primitives ---------- */
+.card{background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;border-radius:2px}
+.card.hover{transition:transform .08s,box-shadow .08s}
+.card.hover:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 #000}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;
+  background:#fff;color:#000;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;border-radius:2px;
+  padding:.5rem 1rem;font-weight:800;line-height:1.3;text-decoration:none;
+  transition:transform .08s,box-shadow .08s,background-color .08s;user-select:none;
+}
+.btn:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 #000}
+.btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;pointer-events:none}
+.btn-sm{padding:.3rem .65rem;font-size:.9rem}
+.btn-lg{padding:.75rem 1.4rem;font-size:1.1rem;font-weight:900}
+.btn-icon{padding:.45rem;width:2.5rem;height:2.5rem}
+.btn-yellow{background:var(--yellow)} .btn-coral{background:var(--coral)} .btn-mint{background:var(--mint)}
+.btn-purple{background:var(--purple)} .btn-blue{background:var(--blue)} .btn-black{background:#000;color:#fff}
+.btn-block{width:100%}
+
+.field{display:flex;flex-direction:column;gap:.35rem;font-weight:800}
+.field>span.lbl{font-size:.95rem}
+.field .hint{font-weight:600;font-size:.8rem;opacity:.75}
+.input,select.input{
+  width:100%;background:#fff;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;border-radius:2px;
+  padding:.6rem .8rem;font-weight:700;transition:box-shadow .08s,background-color .08s,transform .08s;
+}
+.input::placeholder{color:#555;font-weight:600}
+.input:focus{outline:none;background:#FFF9C4;box-shadow:6px 6px 0 #000;transform:translate(-1px,-1px)}
+select.input{cursor:pointer;padding-inline-end:.5rem}
+
+.badge{display:inline-flex;align-items:center;gap:.35rem;border:2px solid #000;background:#fff;padding:.05rem .55rem;font-weight:800;font-size:.82rem;line-height:1.5;border-radius:2px}
+.sticker{display:inline-block;background:#000;color:#fff;padding:.1rem .7rem;font-weight:900;transform:rotate(-3deg);border:var(--bw) solid #000}
+
+.grid{display:grid;gap:1.4rem;grid-template-columns:repeat(auto-fill,minmax(285px,1fr))}
+.grid-stats{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
+.section-title{display:flex;align-items:center;gap:.7rem;font-size:1.45rem;font-weight:900;margin:2.2rem 0 1.1rem;flex-wrap:wrap}
+.section-title:first-child{margin-top:0}
+.section-title .bar{flex:1;height:var(--bw);background:#000;min-width:30px}
+
+/* ---------- Home ---------- */
+.hero{background:var(--yellow);padding:1.6rem;display:flex;flex-direction:column;gap:.9rem;position:relative;overflow:hidden}
+.hero h1{font-size:clamp(1.7rem,4vw,2.6rem);font-weight:900;line-height:1.2}
+.hero p{font-size:1.05rem;max-width:60ch;font-weight:700}
+.hero .acts{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.3rem}
+.hero .deco{position:absolute;inset-inline-end:-18px;top:-18px;width:120px;height:120px;background:var(--coral);border:var(--bw) solid #000;transform:rotate(14deg);display:grid;place-items:center;font-size:3rem}
+.stat{padding:1.1rem;display:flex;flex-direction:column;gap:.35rem}
+.stat .k{font-weight:800;display:flex;align-items:center;gap:.5rem}
+.stat .v{font-family:'JetBrains Mono',monospace;direction:ltr;text-align:start;font-weight:800;font-size:2.2rem;line-height:1.1}
+.stat .s{font-size:.8rem;font-weight:700}
+
+.subj-card{display:flex;flex-direction:column;text-decoration:none;overflow:hidden}
+.subj-card .top{background:var(--c);padding:.9rem;display:flex;align-items:center;gap:.75rem;border-bottom:var(--bw) solid #000}
+.subj-card .big{width:54px;height:54px;background:#fff;border:var(--bw) solid #000;display:grid;place-items:center;font-size:1.7rem;flex:none}
+.subj-card h3{font-size:1.2rem;font-weight:900;overflow-wrap:anywhere;line-height:1.3}
+.subj-card .bot{padding:.9rem;display:flex;flex-direction:column;gap:.6rem}
+.progress{height:20px;border:var(--bw) solid #000;background:#fff;position:relative}
+.progress>i{display:block;height:100%;background:#000;width:0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+
+/* ---------- Subject page ---------- */
+.subj-head{background:var(--c);padding:1.2rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.subj-head .big{width:76px;height:76px;background:#fff;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;display:grid;place-items:center;font-size:2.4rem;flex:none}
+.subj-head h1{font-size:clamp(1.5rem,3.5vw,2.2rem);font-weight:900;line-height:1.2;overflow-wrap:anywhere}
+.subj-head .info{flex:1;min-width:200px;display:flex;flex-direction:column;gap:.55rem}
+.chips{display:flex;gap:.5rem;flex-wrap:wrap}
+.subj-head .acts{display:flex;gap:.6rem;flex-wrap:wrap}
+
+.dropzone{
+  margin-top:1.6rem;border:var(--bw) dashed #000;background:#fff;padding:1.6rem 1rem;text-align:center;cursor:pointer;
+  box-shadow:6px 6px 0 #000;transition:transform .08s,box-shadow .08s,background-color .08s;border-radius:2px;
+  background-image:repeating-linear-gradient(-45deg,rgba(255,222,0,.35) 0 12px,transparent 12px 24px);
+}
+.dropzone:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 #000}
+.dropzone.dragover{background-color:var(--mint);background-image:none;transform:translate(6px,6px);box-shadow:0 0 0 #000;border-style:solid}
+.dropzone .dz-ic{width:64px;height:64px;margin:0 auto .6rem;background:var(--yellow);border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;display:grid;place-items:center}
+.dropzone .dz-ic .ic{width:32px;height:32px}
+.dropzone h3{font-size:1.25rem;font-weight:900}
+.dropzone p{font-weight:700;margin:.2rem 0 .8rem}
+
+.toolbar{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:1.8rem 0 1.2rem}
+.tabs{display:flex;gap:.5rem;flex-wrap:wrap}
+.tab{cursor:pointer;background:#fff;border:var(--bw) solid #000;padding:.3rem .8rem;font-weight:800;box-shadow:3px 3px 0 #000;transition:transform .08s,box-shadow .08s;border-radius:2px;display:inline-flex;gap:.45rem;align-items:center}
+.tab:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.tab.on{background:#000;color:#fff;box-shadow:0 0 0 #000;transform:translate(3px,3px)}
+.sort{display:flex;align-items:center;gap:.5rem;font-weight:800}
+.sort select{width:auto;box-shadow:3px 3px 0 #000;padding:.3rem .6rem}
+.seg{display:inline-flex;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;background:#fff;border-radius:2px}
+.seg button{cursor:pointer;background:#fff;border:0;padding:.5rem .8rem;font-weight:800;white-space:nowrap}
+.seg button+button{border-inline-start:var(--bw) solid #000}
+.seg button.on{background:#000;color:#fff}
+
+/* ---------- Lecture card ---------- */
+.lec{display:flex;flex-direction:column;overflow:hidden;position:relative}
+.lec .strip{background:var(--c);border-bottom:var(--bw) solid #000;padding:.45rem .7rem;display:flex;gap:.5rem;align-items:center;justify-content:space-between;min-height:2.6rem}
+.lec .strip .l{display:flex;gap:.45rem;align-items:center;min-width:0;font-weight:800;font-size:.85rem}
+.lec .strip .l span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lec .body{padding:.9rem;display:flex;flex-direction:column;gap:.7rem;flex:1}
+.lec h3{font-size:1.12rem;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
+.lec .meta{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.85rem;font-weight:700}
+.lec .meta span{display:inline-flex;align-items:center;gap:.35rem}
+.lec .acts{display:flex;gap:.5rem;margin-top:auto;padding-top:.3rem}
+.lec .acts .btn-view{flex:1}
+.lec.is-read{background:#F2FFFC}
+.status{width:100%}
+
+/* ---------- Empty & Error ---------- */
+.empty{background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;padding:2.2rem 1.2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.8rem;border-radius:2px}
+.empty .art{display:flex;gap:.5rem;align-items:flex-end;margin-bottom:.4rem}
+.empty .art i{display:block;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000}
+.empty .art i:nth-child(1){width:44px;height:62px;background:var(--coral);transform:rotate(-6deg)}
+.empty .art i:nth-child(2){width:50px;height:84px;background:var(--yellow)}
+.empty .art i:nth-child(3){width:44px;height:70px;background:var(--mint);transform:rotate(5deg)}
+.empty h3{font-size:1.5rem;font-weight:900}
+.empty p{max-width:46ch;font-weight:700}
+.empty .acts{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center;margin-top:.3rem}
+
+/* ---------- Modal ---------- */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem;overflow-y:auto}
+.modal{
+  background:#fff;border:var(--bw) solid #000;box-shadow:8px 8px 0 #000;border-radius:2px;width:100%;max-width:540px;
+  max-height:calc(100vh - 2rem);overflow:auto;animation:pop .18s steps(4,end);
+}
+.modal-sm{max-width:450px}
+.modal-viewer{max-width:1180px;height:calc(100vh - 2rem);display:flex;flex-direction:column;overflow:hidden}
+@keyframes pop{from{transform:translate(10px,10px) scale(.97);opacity:.4}to{transform:none;opacity:1}}
+.modal-head{display:flex;align-items:center;gap:.7rem;padding:.8rem 1rem;border-bottom:var(--bw) solid #000;background:var(--yellow)}
+.modal-head h2{font-size:1.25rem;font-weight:900;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.modal-body{padding:1.1rem;display:flex;flex-direction:column;gap:1rem}
+.modal-foot{display:flex;gap:.7rem;flex-wrap:wrap;padding-top:.3rem}
+.modal-foot .grow{flex:1}
+.file-chip{display:flex;align-items:center;gap:.6rem;background:var(--bg);border:var(--bw) solid #000;padding:.55rem .7rem;font-weight:800}
+.file-chip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+.swatches{display:flex;gap:.7rem;flex-wrap:wrap}
+.swatch{width:46px;height:46px;border:var(--bw) solid #000;background:var(--c);cursor:pointer;box-shadow:3px 3px 0 #000;display:grid;place-items:center;transition:transform .08s,box-shadow .08s;border-radius:2px;padding:0}
+.swatch:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.swatch .ic{opacity:0;width:24px;height:24px;stroke-width:4}
+.swatch.on{transform:translate(3px,3px);box-shadow:0 0 0 #000;outline:var(--bw) solid #000;outline-offset:3px}
+.swatch.on .ic{opacity:1}
+.emojis{display:flex;gap:.45rem;flex-wrap:wrap}
+.emo{width:42px;height:42px;font-size:1.3rem;background:#fff;border:var(--bw) solid #000;cursor:pointer;box-shadow:3px 3px 0 #000;transition:transform .08s,box-shadow .08s;border-radius:2px;padding:0}
+.emo:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.emo.on{background:var(--yellow);transform:translate(3px,3px);box-shadow:0 0 0 #000}
+.viewer-frame{flex:1;width:100%;border:0;border-top:var(--bw) solid #000;background:#ddd;min-height:0}
+.viewer-head{background:var(--c,var(--yellow));flex-wrap:wrap}
+.viewer-head .vacts{display:flex;gap:.5rem;flex-wrap:wrap}
+.warn-box{background:var(--coral);border:var(--bw) solid #000;padding:.7rem .8rem;font-weight:800;display:flex;gap:.6rem}
+.prog-wrap .progress{height:26px}
+.prog-wrap .progress>i{background:var(--purple);border-inline-end:var(--bw) solid #000;transition:width .15s}
+
+/* ---------- Toasts ---------- */
+.toasts{position:fixed;bottom:1rem;inset-inline-start:1rem;z-index:200;display:flex;flex-direction:column;gap:.8rem;width:min(400px,calc(100vw - 2rem));pointer-events:none}
+.toast{
+  pointer-events:auto;display:flex;align-items:flex-start;gap:.7rem;background:var(--yellow);border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;
+  padding:.7rem .8rem;font-weight:800;border-radius:2px;animation:slide .22s steps(5,end);
+}
+.toast.success{background:var(--mint)} .toast.error{background:var(--coral)} .toast.info{background:var(--yellow)} .toast.warn{background:#FFB347}
+.toast .tx{flex:1;overflow-wrap:anywhere}
+.toast .x{background:#fff;border:2px solid #000;cursor:pointer;padding:.1rem;display:grid;place-items:center;box-shadow:none}
+.toast.leaving{opacity:0;transform:translateX(-20px);transition:all .15s}
+@keyframes slide{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
+
+.backdrop{display:none}
+.loading{display:grid;place-items:center;padding:4rem 1rem;font-weight:900;font-size:1.3rem}
+.loading .sq{width:44px;height:44px;background:var(--yellow);border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;margin:0 auto 1rem;animation:spin 1s steps(4,end) infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- Responsive ---------- */
+@media (max-width:960px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .sidebar{position:fixed;top:0;bottom:0;right:0;width:min(88vw,350px);height:100%;transform:translateX(102%);transition:transform .2s steps(6,end)}
+  .sidebar.open{transform:translateX(0)}
+  .backdrop.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:35}
+  .menu-btn{display:inline-flex}
+  .side-close{display:inline-flex}
+  .topbar{padding:.7rem .8rem}
+  .content{padding:1rem .8rem 3rem}
+}
+@media (max-width:560px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .grid-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stat .v{font-size:1.6rem}
+  .hero .deco{display:none}
+  .subj-head .big{width:60px;height:60px;font-size:1.9rem}
+  .toolbar{flex-direction:column;align-items:stretch}
+  .modal-foot .btn{flex:1}
+  .overlay{padding:.5rem}
+  .modal-viewer{height:calc(100vh - 1rem)}
+  .seg button{padding:.5rem .55rem;font-size:.9rem}
+}
+/* =====================================================================
+   PWA / موبايل / عارض PDF.js
+   ===================================================================== */
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+
+/* مناطق الأمان (notch / home indicator) */
+.sidebar{height:100vh;height:100dvh}
+.side-head{padding-top:calc(1rem + env(safe-area-inset-top,0px));padding-right:max(1rem,env(safe-area-inset-right,0px))}
+.side-body{padding-right:max(1rem,env(safe-area-inset-right,0px))}
+.side-foot{padding-bottom:calc(1rem + env(safe-area-inset-bottom,0px));padding-right:max(1rem,env(safe-area-inset-right,0px))}
+.topbar{padding-top:calc(.8rem + env(safe-area-inset-top,0px));padding-left:max(1.25rem,env(safe-area-inset-left,0px));padding-right:max(1.25rem,env(safe-area-inset-right,0px))}
+.content{padding-left:max(1.25rem,env(safe-area-inset-left,0px));padding-right:max(1.25rem,env(safe-area-inset-right,0px));padding-bottom:calc(3rem + env(safe-area-inset-bottom,0px))}
+.toasts{bottom:calc(1rem + env(safe-area-inset-bottom,0px));inset-inline-start:max(1rem,env(safe-area-inset-left,0px))}
+.overlay{padding:max(1rem,env(safe-area-inset-top,0px)) max(1rem,env(safe-area-inset-right,0px)) max(1rem,env(safe-area-inset-bottom,0px)) max(1rem,env(safe-area-inset-left,0px))}
+@supports (height:100dvh){
+  .modal{max-height:calc(100dvh - 2rem)}
+  .modal-viewer{height:calc(100dvh - 2rem)}
+}
+@media (max-width:960px){
+  .topbar{padding-left:max(.8rem,env(safe-area-inset-left,0px));padding-right:max(.8rem,env(safe-area-inset-right,0px))}
+  .content{padding-left:max(.8rem,env(safe-area-inset-left,0px));padding-right:max(.8rem,env(safe-area-inset-right,0px))}
+  .sidebar{overscroll-behavior:contain}
+}
+
+/* أهداف لمس مريحة (44px على الأقل) على شاشات اللمس */
+@media (pointer:coarse){
+  .btn,.tab,.seg button,.input,select.input{min-height:44px}
+  .btn-icon{min-width:44px;width:44px;height:44px}
+  .swatch{width:48px;height:48px}
+  .emo{width:46px;height:46px}
+  .subj{min-height:56px}
+  .search .clear{min-width:44px;min-height:44px;border-width:0;background:transparent}
+  .toast .x{min-width:44px;min-height:44px}
+  .pageind input{min-height:36px}
+}
+
+/* زر التثبيت + بادج عدم الاتصال */
+.install-btn{font-weight:900;min-height:44px;min-width:44px}
+.btn-icon{flex:none}
+@media (pointer:coarse){.btn-sm{min-width:44px}}
+@media (min-width:701px){.modal-viewer{max-width:1040px}}
+@media (max-width:700px){
+  .install-btn{width:44px;padding:0}
+  .install-btn .inst-lbl,.offline-badge .off-lbl{display:none}
+  .offline-badge{padding:.25rem .5rem}
+  .topbar{gap:.6rem}
+  .topbar .search{order:1;flex:1 1 0;min-width:0}
+  .install-btn,.offline-badge{order:2}
+  #scopeSeg{order:3;flex:1 1 100%;display:flex}
+  #scopeSeg button{flex:1}
+  .subj-head .acts{width:100%}
+  .subj-head .acts .btn{flex:1 1 auto}
+  body.viewer-open .toasts{bottom:auto;top:calc(4.6rem + env(safe-area-inset-top,0px))}
+}
+.offline-badge{background:var(--coral);border-width:3px;padding:.25rem .7rem;font-size:.9rem;min-height:44px;box-shadow:4px 4px 0 #000}
+
+/* شريط إرشاد iOS */
+.ios-banner{
+  position:fixed;z-index:90;left:max(.75rem,env(safe-area-inset-left,0px));right:max(.75rem,env(safe-area-inset-right,0px));
+  bottom:calc(.75rem + env(safe-area-inset-bottom,0px));max-width:520px;margin-inline:auto;
+  background:var(--yellow);border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;padding:.8rem .9rem;border-radius:2px;
+}
+.ib-title{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-weight:900;font-size:1.05rem;margin-bottom:.4rem}
+.steps{list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:.55rem;padding:0}
+.steps li{counter-increment:st;display:flex;gap:.6rem;align-items:flex-start;font-weight:700;line-height:1.5}
+.steps li::before{content:counter(st);flex:none;width:1.7rem;height:1.7rem;display:grid;place-items:center;background:#000;color:#fff;font-family:'JetBrains Mono',monospace;font-weight:800;margin-top:.05rem}
+.share-ic{display:inline-grid;place-items:center;vertical-align:middle;width:1.7rem;height:1.7rem;background:#fff;border:2px solid #000;margin-inline:.15rem}
+.share-ic svg{width:1.05rem;height:1.05rem}
+body.has-banner .toasts{bottom:calc(11.5rem + env(safe-area-inset-bottom,0px))}
+body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,0px))}
+
+/* مؤشر التخزين */
+.storage{display:flex;flex-direction:column;gap:.45rem}
+.meter{height:18px}
+.meter>i{background:var(--purple);border-inline-end:var(--bw) solid #000;min-width:0}
+.meter.high>i{background:var(--coral)}
+.storage-lines{display:flex;flex-direction:column;gap:.1rem;font-size:.78rem;font-weight:700}
+.storage-lines div{display:flex;justify-content:space-between;gap:.5rem}
+.storage-lines .note{display:block;font-weight:600;opacity:.85}
+
+/* ---------- عارض PDF.js ---------- */
+.viewer-head{padding-top:.7rem}
+.viewer-head h2{font-size:1.1rem}
+.pdfbar{display:flex;gap:.6rem 1rem;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:.5rem .7rem;background:#fff;border-bottom:var(--bw) solid #000}
+.pdfbar .grp{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
+.pageind{display:inline-flex;align-items:center;gap:.4rem;font-weight:800;border:var(--bw) solid #000;padding:.15rem .55rem;background:var(--bg);min-height:2.5rem;box-shadow:3px 3px 0 #000}
+.pageind input{width:3.8rem;border:2px solid #000;background:#fff;font-family:'JetBrains Mono',monospace;font-weight:800;text-align:center;padding:.1rem .2rem;direction:ltr;border-radius:0;-moz-appearance:textfield}
+.pageind input:focus{outline:none;background:#FFF9C4}
+.zoomlbl{min-width:4.2rem;text-align:center;border-width:3px;min-height:2.5rem;display:inline-flex;align-items:center;justify-content:center;padding:0 .5rem;box-shadow:3px 3px 0 #000}
+.pdf-wrap{position:relative;flex:1;min-height:0;display:flex}
+.pdf-scroll{
+  flex:1;min-width:0;min-height:0;overflow:auto;position:relative;direction:ltr;padding:14px;outline:none;
+  background-color:#E8E2CF;background-image:radial-gradient(rgba(0,0,0,.22) 1.2px,transparent 1.2px);background-size:18px 18px;
+  touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
+}
+.pdf-pages{width:max-content;min-width:100%}
+.pdf-page{position:relative;background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;margin:0 auto 22px;box-sizing:content-box}
+.pdf-page::before{content:attr(data-n);position:absolute;inset:0;display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-weight:800;font-size:2rem;color:rgba(0,0,0,.18)}
+.pdf-page canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#fff}
+.pdf-msg{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;background:rgba(255,253,245,.94);z-index:3;text-align:center}
+.pdf-msg .box{background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;padding:1.2rem;max-width:420px;width:100%;display:flex;flex-direction:column;gap:.8rem;align-items:center}
+.pdf-msg .box h3{font-weight:900;font-size:1.25rem}
+.pdf-msg .box .acts{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;width:100%}
+.pdf-msg .box form{display:flex;flex-direction:column;gap:.7rem;width:100%}
+.pdf-msg .err{background:var(--coral);border:var(--bw) solid #000;padding:.3rem .6rem;font-weight:800}
+
+@media (max-width:700px){
+  .viewer-overlay{padding:0}
+  .modal-viewer{height:100vh;height:100dvh;max-height:100dvh;max-width:none;border-width:0;box-shadow:none}
+  .viewer-head{padding-top:calc(.6rem + env(safe-area-inset-top,0px));padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px))}
+  .viewer-head .vlbl{display:none}
+  .pdfbar{padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px));padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px));order:3;border-bottom:0;border-top:var(--bw) solid #000}
+  .pdf-wrap{order:2}
+  .modal-viewer{display:flex;flex-direction:column}
+  .pdf-scroll{padding:10px}
+  .pdfbar .fitlbl{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<noscript><div style="padding:2rem;font-weight:900;background:#FF5E5B;border-bottom:3px solid #000">يلزم تفعيل JavaScript لتشغيل هذا التطبيق.</div></noscript>
+
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="قائمة المواد">
+    <div class="side-head">
+      <div class="logo" aria-hidden="true">📚</div>
+      <div class="brand">مكتبة المحاضرات<small>PDF • RTL • Offline</small></div>
+      <button class="btn btn-sm btn-icon btn-white side-close" data-action="close-sidebar" aria-label="إغلاق القائمة"><i data-lucide="x" class="ic"></i></button>
+    </div>
+    <div class="side-body">
+      <a href="#/" id="navHome" class="btn btn-block btn-lg" style="justify-content:flex-start"><i data-lucide="home" class="ic"></i> الصفحة الرئيسية</a>
+      <button class="btn btn-block btn-lg btn-coral" data-action="add-subject"><i data-lucide="plus" class="ic"></i> مادة جديدة</button>
+      <div class="side-title"><span>المواد الدراسية</span><span class="badge mono" id="subjCountBadge">0</span></div>
+      <nav class="side-list" id="subjectList" aria-label="المواد"></nav>
+    </div>
+    <div class="side-foot">
+      <div class="storage" id="storageBox">
+        <div class="usage"><span>حجم محاضراتك</span><span class="mono badge" id="sideUsage">0 B</span></div>
+        <div class="progress meter" role="progressbar" aria-label="استهلاك مساحة التخزين" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storageMeter"><i id="storageBar" style="width:0%"></i></div>
+        <div class="storage-lines" id="storageLines"></div>
+      </div>
+      <button class="btn btn-sm btn-mint btn-block" data-action="export"><i data-lucide="download" class="ic"></i> تصدير نسخة كاملة</button>
+      <button class="btn btn-sm btn-purple btn-block" data-action="import"><i data-lucide="upload" class="ic"></i> استيراد (نسخة كاملة أو مادة)</button>
+    </div>
+  </aside>
+  <div class="backdrop" id="backdrop" data-action="close-sidebar"></div>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-icon btn-yellow menu-btn" data-action="open-sidebar" aria-label="فتح القائمة"><i data-lucide="menu" class="ic"></i></button>
+      <div class="search">
+        <i data-lucide="search" class="ic"></i>
+        <input id="searchInput" class="input" type="search" placeholder="ابحث عن محاضرة بالاسم أو الوسم…" autocomplete="off" aria-label="بحث عن المحاضرات">
+        <button class="btn clear" data-action="clear-search" id="clearSearch" aria-label="مسح البحث" hidden><i data-lucide="x" class="ic"></i></button>
+      </div>
+      <div class="seg" id="scopeSeg" role="group" aria-label="نطاق البحث" hidden>
+        <button data-action="set-scope" data-value="current" class="on">هذه المادة</button>
+        <button data-action="set-scope" data-value="all">كل المواد</button>
+      </div>
+      <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> بدون اتصال</span></span>
+      <button class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت التطبيق</span></button>
+    </header>
+    <main class="content" id="view" aria-live="polite">
+      <div class="loading"><div><div class="sq"></div>جاري التحميل…</div></div>
+    </main>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden>
+<input type="file" id="importInput" accept=".json,application/json" hidden>
+<div id="modalRoot"></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<!-- شريط إرشادي لتثبيت التطبيق على iPhone / iPad (Safari) -->
+<div class="ios-banner" id="iosBanner" hidden role="dialog" aria-label="تثبيت التطبيق على iOS">
+  <div class="ib-title"><span>📲 ثبّت التطبيق على جهازك</span><button class="btn btn-sm btn-icon" data-action="dismiss-ios" aria-label="إغلاق الإرشاد"><i data-lucide="x" class="ic"></i></button></div>
+  <div id="iosBannerSteps"></div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* =====================================================================
+   ثوابت وأدوات مساعدة
+   ===================================================================== */
+const DB_NAME = 'pdf-controller-db';
+const DB_VERSION = 1;
+const COLORS = [
+  { hex: '#FFDE00', name: 'أصفر' },
+  { hex: '#FF5E5B', name: 'مرجاني' },
+  { hex: '#00F5D4', name: 'نعناعي' },
+  { hex: '#A855F7', name: 'بنفسجي' },
+  { hex: '#3B82F6', name: 'كوبالت' }
+];
+const EMOJIS = ['📘','📚','🧮','🔬','💻','⚖️','🧬','🏛️','📐','🩺','🌍','🎨','⚡','🧠','⚙️','💊'];
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+const ic = (name, cls = '') => `<i data-lucide="${name}" class="ic ${cls}"></i>`;
+const safeColor = c => (typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c)) ? c : COLORS[0].hex;
+const refreshIcons = () => { try { if (window.lucide && window.lucide.createIcons) window.lucide.createIcons(); } catch (e) { /* الأيقونات اختيارية */ } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function formatSize(bytes) {
+  bytes = Number(bytes) || 0;
+  if (bytes < 1024) return bytes + ' B';
+  const units = ['KB', 'MB', 'GB', 'TB'];
+  let i = -1;
+  do { bytes /= 1024; i++; } while (bytes >= 1024 && i < units.length - 1);
+  return bytes.toFixed(bytes >= 100 ? 0 : 1) + ' ' + units[i];
+}
+function formatDate(ts) {
+  try { return new Date(ts).toLocaleDateString('en-GB'); } catch (e) { return '—'; }
+}
+function normalize(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+}
+function stripExt(name) { return String(name || '').replace(/\.pdf$/i, '').replace(/_/g, ' ').trim(); }
+function friendlyError(e) {
+  const n = e && (e.name || '');
+  if (n === 'QuotaExceededError') return 'المساحة المتاحة في المتصفح ممتلئة. احذف بعض الملفات أو حرّر مساحة.';
+  if (n === 'InvalidStateError') return 'قاعدة البيانات غير متاحة (قد يكون التصفح الخاص مفعّلاً).';
+  if (n === 'SecurityError') return 'المتصفح يمنع الوصول إلى التخزين الدائم في هذا الوضع.';
+  return (e && e.message) ? e.message : 'حدث خطأ غير متوقع.';
+}
+
+/* =====================================================================
+   الحالة العامة
+   ===================================================================== */
+const state = {
+  db: null, dbError: null,
+  subjects: [], lectures: [],
+  route: { name: 'home' },
+  query: '', scope: 'current', filter: 'all', sort: 'newest',
+  busy: false, estimate: null
+};
+
+/* =====================================================================
+   Toasts
+   ===================================================================== */
+function toast(message, type = 'info', ttl = 4800) {
+  const box = $('#toasts');
+  while (box.children.length >= 4) box.firstElementChild.remove();
+  const icons = { success: 'check-circle-2', error: 'alert-octagon', info: 'info', warn: 'alert-triangle' };
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.innerHTML = `${ic(icons[type] || 'info')}<div class="tx">${esc(message)}</div><button class="x" aria-label="إغلاق التنبيه">${ic('x')}</button>`;
+  const remove = () => { el.classList.add('leaving'); setTimeout(() => el.remove(), 160); };
+  el.querySelector('.x').addEventListener('click', remove);
+  box.appendChild(el);
+  refreshIcons();
+  if (ttl) setTimeout(remove, ttl);
+}
+
+/* =====================================================================
+   IndexedDB
+   ===================================================================== */
+function openDB() {
+  return new Promise((resolve, reject) => {
+    if (!('indexedDB' in window) || !window.indexedDB) return reject(new Error('المتصفح لا يدعم IndexedDB.'));
+    let req;
+    try { req = indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { return reject(e); }
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('subjects')) db.createObjectStore('subjects', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('lectures')) {
+        const st = db.createObjectStore('lectures', { keyPath: 'id' });
+        st.createIndex('subjectId', 'subjectId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => { db.close(); toast('تم تحديث قاعدة البيانات من تبويب آخر. أعد تحميل الصفحة.', 'warn', 8000); };
+      resolve(db);
+    };
+    req.onerror = () => reject(req.error || new Error('فشل فتح قاعدة البيانات.'));
+    req.onblocked = () => reject(new Error('فتح قاعدة البيانات محجوب بسبب تبويب آخر. أغلق التبويبات الأخرى وأعد المحاولة.'));
+  });
+}
+const reqP = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const txDone = tx => new Promise((res, rej) => {
+  tx.oncomplete = () => res();
+  tx.onerror = () => rej(tx.error);
+  tx.onabort = () => rej(tx.error || new Error('تم إلغاء العملية.'));
+});
+const dbGetAll = store => reqP(state.db.transaction(store, 'readonly').objectStore(store).getAll());
+async function dbPutSubjects(list) {
+  const tx = state.db.transaction('subjects', 'readwrite');
+  list.forEach(s => tx.objectStore('subjects').put(s));
+  await txDone(tx);
+}
+async function dbPutLecture(meta, blob) {
+  const tx = state.db.transaction(['lectures', 'files'], 'readwrite');
+  tx.objectStore('lectures').put(meta);
+  if (blob) tx.objectStore('files').put(blob, meta.id);
+  await txDone(tx);
+}
+async function dbDeleteLecture(id) {
+  const tx = state.db.transaction(['lectures', 'files'], 'readwrite');
+  tx.objectStore('lectures').delete(id);
+  tx.objectStore('files').delete(id);
+  await txDone(tx);
+}
+async function dbDeleteSubject(id) {
+  const ids = state.lectures.filter(l => l.subjectId === id).map(l => l.id);
+  const tx = state.db.transaction(['subjects', 'lectures', 'files'], 'readwrite');
+  tx.objectStore('subjects').delete(id);
+  ids.forEach(lid => { tx.objectStore('lectures').delete(lid); tx.objectStore('files').delete(lid); });
+  await txDone(tx);
+}
+const dbGetFile = id => reqP(state.db.transaction('files', 'readonly').objectStore('files').get(id));
+async function loadAll() {
+  state.subjects = await dbGetAll('subjects');
+  state.lectures = await dbGetAll('lectures');
+}
+function requireDB() {
+  if (state.db) return true;
+  toast('قاعدة البيانات غير متاحة حالياً، لا يمكن تنفيذ هذا الإجراء.', 'error');
+  return false;
+}
+async function refreshEstimate() {
+  try {
+    if (navigator.storage && navigator.storage.estimate) {
+      state.estimate = await navigator.storage.estimate();
+    }
+    if (navigator.storage && navigator.storage.persisted) {
+      state.persisted = await navigator.storage.persisted();
+    }
+    renderStorage();
+    if (state.route.name === 'home' && !state.query) renderMain();
+  } catch (e) { /* غير مهم */ }
+}
+function renderStorage() {
+  const mine = totalSize();
+  $('#sideUsage').textContent = formatSize(mine);
+  const e = state.estimate;
+  const bar = $('#storageBar'), meter = $('#storageMeter'), lines = $('#storageLines');
+  if (e && e.quota) {
+    const used = e.usage || 0, free = Math.max(0, e.quota - used);
+    const pct = Math.min(100, used / e.quota * 100);
+    bar.style.width = (used > 0 ? Math.max(pct, 2) : 0) + '%';
+    meter.classList.toggle('high', pct >= 85);
+    meter.setAttribute('aria-valuenow', Math.round(pct));
+    lines.innerHTML =
+      `<div><span>المستخدم (التطبيق كاملاً)</span><span class="mono">${esc(formatSize(used))}</span></div>` +
+      `<div><span>المتبقي</span><span class="mono">${esc(formatSize(free))}</span></div>` +
+      `<div><span>الحصة الكلية</span><span class="mono">${esc(formatSize(e.quota))}</span></div>` +
+      (state.persisted === true ? `<span class="note">✔ تخزين دائم: لن يحذفه المتصفح تلقائياً.</span>`
+        : state.persisted === false ? `<span class="note">⚠ قد يحذف المتصفح البيانات عند نقص المساحة. ثبّت التطبيق وصدّر نسخة احتياطية.</span>` : '');
+  } else {
+    bar.style.width = '0%';
+    meter.setAttribute('aria-valuenow', 0);
+    lines.innerHTML = `<span class="note">تقدير المساحة المتبقية غير مدعوم في هذا المتصفح.</span>`;
+  }
+}
+
+/* =====================================================================
+   بيانات مشتقة
+   ===================================================================== */
+const subjectById = id => state.subjects.find(s => s.id === id);
+const totalSize = () => state.lectures.reduce((a, l) => a + (l.size || 0), 0);
+function counts() {
+  const m = {};
+  state.lectures.forEach(l => { m[l.subjectId] = (m[l.subjectId] || 0) + 1; });
+  return m;
+}
+function matchesQuery(l, q, withSubject) {
+  if (!q) return true;
+  const n = normalize(q);
+  let hay = normalize(l.name) + ' ' + normalize(l.tag) + ' ' + normalize(l.originalName);
+  if (withSubject) { const s = subjectById(l.subjectId); if (s) hay += ' ' + normalize(s.name); }
+  return n.split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+function sortLectures(list) {
+  const col = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
+  const a = list.slice();
+  switch (state.sort) {
+    case 'oldest': a.sort((x, y) => x.createdAt - y.createdAt); break;
+    case 'name': a.sort((x, y) => col.compare(x.name, y.name)); break;
+    case 'tag': a.sort((x, y) => {
+      if (!x.tag && !y.tag) return x.createdAt - y.createdAt;
+      if (!x.tag) return 1; if (!y.tag) return -1;
+      return col.compare(x.tag, y.tag);
+    }); break;
+    default: a.sort((x, y) => y.createdAt - x.createdAt);
+  }
+  return a;
+}
+
+/* =====================================================================
+   النوافذ المنبثقة
+   ===================================================================== */
+let current = null;
+function openModal({ html, cls = '', overlayCls = '', onClose, locked = false }) {
+  closeModal();
+  const overlay = document.createElement('div');
+  overlay.className = 'overlay ' + overlayCls;
+  overlay.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  $('#modalRoot').appendChild(overlay);
+  document.body.classList.add('no-scroll');
+  current = { overlay, onClose, locked, prevFocus: document.activeElement };
+  overlay.addEventListener('mousedown', e => { if (e.target === overlay && current && !current.locked) closeModal(); });
+  overlay.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeModal(); });
+  refreshIcons();
+  const f = overlay.querySelector('[autofocus]') || overlay.querySelector('input:not([type=hidden]),textarea,select');
+  if (f) setTimeout(() => { try { f.focus(); if (f.select) f.select(); } catch (e) {} }, 40);
+  return overlay.firstElementChild;
+}
+function closeModal() {
+  if (!current) return;
+  const c = current; current = null;
+  c.overlay.remove();
+  document.body.classList.remove('no-scroll');
+  try { if (c.prevFocus && c.prevFocus.isConnected) c.prevFocus.focus(); } catch (e) {}
+  try { if (c.onClose) c.onClose(); } catch (e) { console.error(e); }
+}
+function confirmDialog({ title, message, confirmText = 'تأكيد', danger = true, icon = 'alert-triangle' }) {
+  return new Promise(resolve => {
+    let done = false;
+    const fin = v => { if (!done) { done = true; resolve(v); } };
+    const m = openModal({
+      cls: 'modal-sm', onClose: () => fin(false),
+      html: `
+        <div class="modal-head" style="background:${danger ? 'var(--coral)' : 'var(--mint)'}">
+          ${ic(icon)}<h2>${esc(title)}</h2>
+          <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-weight:700;overflow-wrap:anywhere">${esc(message)}</p>
+          <div class="modal-foot">
+            <button class="btn grow ${danger ? 'btn-coral' : 'btn-mint'} btn-lg" data-ok autofocus>${esc(confirmText)}</button>
+            <button class="btn grow btn-lg" data-close>إلغاء</button>
+          </div>
+        </div>`
+    });
+    m.querySelector('[data-ok]').addEventListener('click', () => { fin(true); closeModal(); });
+  });
+}
+function progressModal(title) {
+  const m = openModal({
+    locked: true, cls: 'modal-sm',
+    html: `
+      <div class="modal-head" style="background:var(--purple)">${ic('loader')}<h2>${esc(title)}</h2></div>
+      <div class="modal-body prog-wrap">
+        <div class="progress"><i id="pgBar" style="width:0%"></i></div>
+        <div class="row"><span id="pgLabel" style="font-weight:800">يرجى الانتظار…</span><span class="mono badge" id="pgNum">0/0</span></div>
+        <div class="warn-box">${ic('alert-triangle')}<span>لا تغلق الصفحة أثناء تنفيذ العملية.</span></div>
+      </div>`
+  });
+  return {
+    update(done, total, label) {
+      const pct = total ? Math.round(done / total * 100) : 0;
+      m.querySelector('#pgBar').style.width = pct + '%';
+      m.querySelector('#pgNum').textContent = done + '/' + total;
+      if (label) m.querySelector('#pgLabel').textContent = label;
+    },
+    close: closeModal
+  };
+}
+
+/* =====================================================================
+   التوجيه
+   ===================================================================== */
+function parseHash() {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [a, b] = h.split('/');
+  if (a === 'subject' && b) {
+    let id = b; try { id = decodeURIComponent(b); } catch (e) {}
+    if (subjectById(id)) return { name: 'subject', id };
+  }
+  return { name: 'home' };
+}
+function closeSidebar() { $('#sidebar').classList.remove('open'); $('#backdrop').classList.remove('show'); syncSidebarA11y(); }
+function openSidebar() { $('#sidebar').classList.add('open'); $('#backdrop').classList.add('show'); syncSidebarA11y(); }
+function syncSidebarA11y() {
+  const sb = $('#sidebar');
+  const mobile = window.matchMedia('(max-width:960px)').matches;
+  const open = sb.classList.contains('open');
+  if (mobile && !open) { sb.setAttribute('inert', ''); sb.setAttribute('aria-hidden', 'true'); }
+  else { sb.removeAttribute('inert'); sb.removeAttribute('aria-hidden'); }
+}
+
+/* =====================================================================
+   العرض (Rendering)
+   ===================================================================== */
+function renderAll() { renderSidebar(); renderMain(); }
+
+function renderSidebar() {
+  const c = counts();
+  const list = state.subjects.slice().sort((a, b) => a.createdAt - b.createdAt);
+  $('#subjCountBadge').textContent = list.length;
+  $('#subjectList').innerHTML = list.length ? list.map(s => {
+    const active = state.route.name === 'subject' && state.route.id === s.id;
+    return `<a class="subj ${active ? 'active' : ''}" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)}" ${active ? 'aria-current="page"' : ''}>
+      <span class="subj-ic" aria-hidden="true">${esc(s.icon || '📘')}</span>
+      <span class="subj-name" title="${esc(s.name)}">${esc(s.name)}</span>
+      <span class="subj-count mono" title="عدد المحاضرات">${c[s.id] || 0}</span>
+    </a>`;
+  }).join('') : `<div class="side-empty">لا توجد مواد بعد.<br>أضف أول مادة للبدء 👆</div>`;
+  $('#navHome').classList.toggle('btn-yellow', state.route.name === 'home');
+  renderStorage();
+  refreshIcons();
+}
+
+function updateTopbar() {
+  const inSubject = state.route.name === 'subject';
+  $('#scopeSeg').hidden = !(inSubject && state.query);
+  $$('#scopeSeg button').forEach(b => b.classList.toggle('on', b.dataset.value === state.scope));
+  $('#clearSearch').hidden = !state.query;
+}
+
+function renderMain() {
+  const el = $('#view');
+  const q = state.query;
+  let html;
+  if (state.dbError) html = dbErrorView();
+  else if (q && (state.route.name === 'home' || state.scope === 'all')) html = searchView();
+  else if (state.route.name === 'subject') html = subjectView();
+  else html = homeView();
+  el.innerHTML = html;
+  updateTopbar();
+  refreshIcons();
+}
+
+function emptyView({ title, text, actions = '' }) {
+  return `<div class="empty"><div class="art" aria-hidden="true"><i></i><i></i><i></i></div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="acts">${actions}</div></div>`;
+}
+function dbErrorView() {
+  return `<div class="empty" style="background:var(--coral)">
+    <div style="font-size:3rem">⚠️</div><h3>تعذّر فتح قاعدة البيانات</h3>
+    <p>${esc(friendlyError(state.dbError))}</p>
+    <p style="font-weight:700">يحتاج التطبيق إلى IndexedDB لحفظ الملفات. تأكد من عدم استخدام وضع التصفح الخاص ومن السماح بالتخزين للموقع.</p>
+    <div class="acts"><button class="btn btn-lg btn-yellow" data-action="retry-db">${ic('refresh-cw')} إعادة المحاولة</button></div></div>`;
+}
+
+function homeView() {
+  const subjects = state.subjects.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const c = counts();
+  const readCount = state.lectures.filter(l => l.read).length;
+  const free = state.estimate && state.estimate.quota ? Math.max(0, state.estimate.quota - (state.estimate.usage || 0)) : null;
+  const quota = free !== null ? 'المتبقي: ' + formatSize(free) : 'محفوظة محلياً في متصفحك';
+  const hero = `
+    <section class="card hero">
+      <div class="deco" aria-hidden="true">📄</div>
+      <span class="sticker" style="align-self:flex-start">PDF Library</span>
+      <h1>أهلاً بك في مكتبة محاضراتك 👋</h1>
+      <p>نظّم محاضرات الجامعة حسب المواد، تابع ما قرأته، واعرض ملفاتك مباشرة. كل شيء محفوظ على جهازك بشكل دائم ولا يحتاج إنترنت.</p>
+      <div class="acts">
+        <button class="btn btn-lg btn-coral" data-action="add-subject">${ic('plus')} إضافة مادة جديدة</button>
+        <button class="btn btn-lg" data-action="import">${ic('upload')} استيراد نسخة احتياطية</button>
+      </div>
+    </section>`;
+  const stats = `
+    <div class="grid grid-stats" style="margin-top:1.6rem">
+      <div class="card stat" style="background:var(--yellow)"><div class="k">${ic('folder')} إجمالي المواد</div><div class="v">${state.subjects.length}</div><div class="s">مادة دراسية</div></div>
+      <div class="card stat" style="background:var(--mint)"><div class="k">${ic('file-text')} إجمالي المحاضرات</div><div class="v">${state.lectures.length}</div><div class="s">ملف PDF</div></div>
+      <div class="card stat" style="background:var(--purple)"><div class="k">${ic('check-circle-2')} تمت قراءتها</div><div class="v">${readCount}</div><div class="s">من أصل ${state.lectures.length}</div></div>
+      <div class="card stat" style="background:var(--blue)"><div class="k">${ic('hard-drive')} المساحة المستخدمة</div><div class="v" style="font-size:1.8rem">${esc(formatSize(totalSize()))}</div><div class="s">${esc(quota)}</div></div>
+    </div>`;
+  if (!subjects.length) {
+    return hero + stats + `<h2 class="section-title">موادك <span class="bar"></span></h2>` + emptyView({
+      title: 'لا توجد مواد بعد',
+      text: 'ابدأ بإنشاء أول مادة دراسية، ثم ارفع محاضراتك إليها بالسحب والإفلات.',
+      actions: `<button class="btn btn-lg btn-yellow" data-action="add-subject">${ic('plus')} أنشئ أول مادة</button>`
+    });
+  }
+  const cards = subjects.map(s => {
+    const total = c[s.id] || 0;
+    const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
+    const pct = total ? Math.round(read / total * 100) : 0;
+    return `<a class="card hover subj-card" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)};color:#000;text-decoration:none">
+      <div class="top"><div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div><h3>${esc(s.name)}</h3></div>
+      <div class="bot">
+        <div class="row"><span class="badge">${ic('file-text')} <span class="mono">${total}</span> محاضرة</span><span class="mono badge">${pct}%</span></div>
+        <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+        <span style="font-size:.82rem;font-weight:700">تمت قراءة <span class="mono">${read}/${total}</span></span>
+      </div></a>`;
+  }).join('');
+  const recent = state.lectures.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
+  return hero + stats +
+    `<h2 class="section-title">${ic('layers')} موادك <span class="bar"></span></h2><div class="grid">${cards}</div>` +
+    (recent.length ? `<h2 class="section-title">${ic('clock')} أحدث المحاضرات <span class="bar"></span></h2><div class="grid">${recent.map(l => lectureCard(l, true)).join('')}</div>` : '');
+}
+
+function subjectView() {
+  const s = subjectById(state.route.id);
+  if (!s) return homeView();
+  const all = state.lectures.filter(l => l.subjectId === s.id);
+  const read = all.filter(l => l.read).length;
+  const size = all.reduce((a, l) => a + (l.size || 0), 0);
+  let list = all.filter(l => matchesQuery(l, state.query, false));
+  if (state.filter === 'read') list = list.filter(l => l.read);
+  if (state.filter === 'unread') list = list.filter(l => !l.read);
+  list = sortLectures(list);
+
+  const head = `
+    <section class="card subj-head" style="--c:${safeColor(s.color)}">
+      <div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div>
+      <div class="info">
+        <h1>${esc(s.name)}</h1>
+        <div class="chips">
+          <span class="badge">${ic('file-text')} <span class="mono">${all.length}</span> محاضرة</span>
+          <span class="badge">${ic('check')} <span class="mono">${read}/${all.length}</span> مقروءة</span>
+          <span class="badge">${ic('hard-drive')} <span class="mono">${esc(formatSize(size))}</span></span>
+        </div>
+      </div>
+      <div class="acts">
+        <button class="btn btn-sm" data-action="edit-subject" data-id="${esc(s.id)}">${ic('pencil')} تعديل</button>
+        <button class="btn btn-sm btn-mint" data-action="export-subject" data-id="${esc(s.id)}">${ic('share-2')} تصدير المادة</button>
+        <button class="btn btn-sm btn-coral" data-action="delete-subject" data-id="${esc(s.id)}">${ic('trash-2')} حذف المادة</button>
+      </div>
+    </section>`;
+  const dz = `
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="رفع ملفات PDF">
+      <div class="dz-ic">${ic('file-up')}</div>
+      <h3>اسحب ملفات PDF وأفلتها هنا</h3>
+      <p>أو اضغط لاختيار الملفات من جهازك — ملفات <span class="mono">.pdf</span> فقط</p>
+      <span class="btn btn-yellow" aria-hidden="true">${ic('upload')} اختيار ملفات</span>
+    </div>`;
+  const tab = (v, label, n) => `<button class="tab ${state.filter === v ? 'on' : ''}" data-action="set-filter" data-value="${v}">${label} <span class="mono">${n}</span></button>`;
+  const tools = `
+    <div class="toolbar">
+      <div class="tabs" role="group" aria-label="تصفية حسب حالة الدراسة">
+        ${tab('all', 'الكل', all.length)}${tab('unread', 'غير مقروءة', all.length - read)}${tab('read', 'تمت القراءة', read)}
+      </div>
+      <label class="sort">ترتيب:
+        <select class="input" id="sortSelect" aria-label="ترتيب المحاضرات">
+          <option value="newest" ${state.sort === 'newest' ? 'selected' : ''}>الأحدث أولاً</option>
+          <option value="oldest" ${state.sort === 'oldest' ? 'selected' : ''}>الأقدم أولاً</option>
+          <option value="name" ${state.sort === 'name' ? 'selected' : ''}>الاسم (أ-ي)</option>
+          <option value="tag" ${state.sort === 'tag' ? 'selected' : ''}>رقم/وسم المحاضرة</option>
+        </select>
+      </label>
+    </div>`;
+  let body;
+  if (!all.length) {
+    body = emptyView({ title: 'لا توجد محاضرات في هذه المادة', text: 'ارفع أول ملف PDF بالسحب والإفلات في المنطقة أعلاه أو اضغط الزر أدناه.',
+      actions: `<button class="btn btn-lg btn-yellow" data-action="pick-files">${ic('upload')} رفع محاضرة</button>` });
+  } else if (!list.length) {
+    body = emptyView({ title: 'لا توجد نتائج مطابقة', text: state.query ? `لم نجد محاضرات تطابق «${state.query}» في هذه المادة.` : 'لا توجد محاضرات بهذه الحالة.',
+      actions: `<button class="btn btn-lg" data-action="reset-filters">${ic('rotate-ccw')} إعادة ضبط التصفية</button>` +
+        (state.query ? `<button class="btn btn-lg btn-mint" data-action="set-scope" data-value="all">${ic('search')} ابحث في كل المواد</button>` : '') });
+  } else {
+    body = `<div class="grid">${list.map(l => lectureCard(l, false)).join('')}</div>`;
+  }
+  return head + dz + tools + body;
+}
+
+function searchView() {
+  const q = state.query;
+  const list = sortLectures(state.lectures.filter(l => matchesQuery(l, q, true)));
+  const title = `<h2 class="section-title">${ic('search')} نتائج البحث عن «${esc(q)}» <span class="badge mono">${list.length}</span> <span class="bar"></span></h2>`;
+  if (!list.length) return title + emptyView({ title: 'لا توجد نتائج', text: 'جرّب كلمات مختلفة أو تحقق من الإملاء. البحث يشمل اسم المحاضرة، الوسم، واسم الملف الأصلي واسم المادة.',
+    actions: `<button class="btn btn-lg btn-yellow" data-action="clear-search">${ic('x')} مسح البحث</button>` });
+  return title + `<div class="grid">${list.map(l => lectureCard(l, true)).join('')}</div>`;
+}
+
+function lectureCard(l, showSubject) {
+  const s = subjectById(l.subjectId) || { color: '#FFFFFF', icon: '📄', name: 'بدون مادة' };
+  const left = showSubject
+    ? `<span aria-hidden="true">${esc(s.icon || '📘')}</span><a class="t" href="#/subject/${encodeURIComponent(l.subjectId)}" title="${esc(s.name)}" style="text-decoration:underline">${esc(s.name)}</a>`
+    : `${ic('file-text')}<span class="t">PDF</span>`;
+  const tag = l.tag ? `<span class="badge" style="background:#fff" title="رقم / وسم المحاضرة"><span class="mono">${esc(l.tag)}</span></span>` : '';
+  const resume = l.lastPage > 1 ? (l.pages ? `${l.lastPage}/${l.pages}` : String(l.lastPage)) : '';
+  return `
+    <article class="card lec ${l.read ? 'is-read' : ''}" style="--c:${safeColor(s.color)}">
+      <div class="strip"><div class="l">${left}</div>${tag}</div>
+      <div class="body">
+        <h3>${esc(l.name)}</h3>
+        <div class="meta">
+          <span title="حجم الملف">${ic('hard-drive')}<span class="mono">${esc(formatSize(l.size))}</span></span>
+          <span title="تاريخ الإضافة">${ic('calendar')}<span class="mono">${esc(formatDate(l.createdAt))}</span></span>
+          ${resume ? `<span title="آخر صفحة وصلت إليها">${ic('bookmark')}<span class="mono">${resume}</span></span>` : ''}
+        </div>
+        <button class="btn btn-sm status ${l.read ? 'btn-mint' : ''}" data-action="toggle-read" data-id="${esc(l.id)}" aria-pressed="${l.read ? 'true' : 'false'}">
+          ${l.read ? ic('check-circle-2') + ' تمت القراءة' : ic('circle') + ' غير مقروءة'}
+        </button>
+        <div class="acts">
+          <button class="btn btn-sm btn-yellow btn-view" data-action="view" data-id="${esc(l.id)}">${ic(l.lastPage > 1 ? 'book-open' : 'eye')} ${l.lastPage > 1 ? 'متابعة القراءة' : 'عرض'}</button>
+          <button class="btn btn-sm btn-icon" data-action="rename" data-id="${esc(l.id)}" title="إعادة تسمية" aria-label="إعادة تسمية">${ic('pencil')}</button>
+          <button class="btn btn-sm btn-icon btn-blue" data-action="download" data-id="${esc(l.id)}" title="تحميل" aria-label="تحميل">${ic('download')}</button>
+          <button class="btn btn-sm btn-icon btn-coral" data-action="delete" data-id="${esc(l.id)}" title="حذف" aria-label="حذف">${ic('trash-2')}</button>
+        </div>
+      </div>
+    </article>`;
+}
+
+/* =====================================================================
+   المواد: إضافة / تعديل / حذف
+   ===================================================================== */
+function openSubjectForm(subject) {
+  if (!requireDB()) return;
+  const editing = !!subject;
+  let color = safeColor(subject ? subject.color : COLORS[0].hex);
+  let icon = subject ? (subject.icon || '') : '📘';
+  const m = openModal({
+    html: `
+      <div class="modal-head" style="background:${editing ? 'var(--mint)' : 'var(--yellow)'}">
+        ${ic(editing ? 'pencil' : 'plus')}<h2>${editing ? 'تعديل المادة' : 'مادة جديدة'}</h2>
+        <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button>
+      </div>
+      <form class="modal-body" novalidate>
+        <label class="field"><span class="lbl">اسم المادة *</span>
+          <input class="input" name="name" maxlength="60" required placeholder="مثال: الفيزياء العامة" value="${esc(subject ? subject.name : '')}" autocomplete="off">
+        </label>
+        <div class="field"><span class="lbl">لون المادة</span>
+          <div class="swatches" role="radiogroup" aria-label="لون المادة">
+            ${COLORS.map(c => `<button type="button" class="swatch ${c.hex === color ? 'on' : ''}" data-color="${c.hex}" style="--c:${c.hex}" role="radio" aria-checked="${c.hex === color}" aria-label="${c.name}" title="${c.name}">${ic('check')}</button>`).join('')}
+          </div>
+        </div>
+        <div class="field"><span class="lbl">الأيقونة (اختياري)</span>
+          <div class="emojis">${EMOJIS.map(e => `<button type="button" class="emo ${e === icon ? 'on' : ''}" data-emoji="${e}" aria-label="أيقونة ${e}">${e}</button>`).join('')}</div>
+          <input class="input" name="icon" maxlength="6" placeholder="أو اكتب رمزاً/إيموجي/حرفاً بنفسك" value="${esc(icon)}" style="margin-top:.4rem" autocomplete="off">
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-lg grow btn-yellow" type="submit">${ic('save')} ${editing ? 'حفظ التعديلات' : 'إنشاء المادة'}</button>
+          <button class="btn btn-lg" type="button" data-close>إلغاء</button>
+        </div>
+      </form>`
+  });
+  const form = m.querySelector('form');
+  const iconInput = form.elements.icon;
+  m.querySelector('.swatches').addEventListener('click', e => {
+    const b = e.target.closest('[data-color]'); if (!b) return;
+    color = b.dataset.color;
+    $$('.swatch', m).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+  });
+  m.querySelector('.emojis').addEventListener('click', e => {
+    const b = e.target.closest('[data-emoji]'); if (!b) return;
+    icon = b.dataset.emoji; iconInput.value = icon;
+    $$('.emo', m).forEach(x => x.classList.toggle('on', x === b));
+  });
+  iconInput.addEventListener('input', () => {
+    icon = iconInput.value;
+    $$('.emo', m).forEach(x => x.classList.toggle('on', x.dataset.emoji === icon));
+  });
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = form.elements.name.value.trim();
+    if (!name) { toast('اكتب اسم المادة أولاً.', 'error'); form.elements.name.focus(); return; }
+    const dup = state.subjects.some(s => normalize(s.name) === normalize(name) && (!subject || s.id !== subject.id));
+    if (dup) { toast('توجد مادة بنفس الاسم بالفعل.', 'error'); form.elements.name.focus(); return; }
+    const chosenIcon = Array.from(iconInput.value.trim()).slice(0, 3).join('');
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    const rec = subject
+      ? { ...subject, name, color, icon: chosenIcon }
+      : { id: uid(), name, color, icon: chosenIcon, createdAt: Date.now() };
+    try {
+      await dbPutSubjects([rec]);
+      if (subject) state.subjects = state.subjects.map(s => s.id === rec.id ? rec : s);
+      else state.subjects.push(rec);
+      closeModal();
+      toast(editing ? 'تم تحديث المادة.' : 'تمت إضافة المادة بنجاح.', 'success');
+      if (!editing) location.hash = '#/subject/' + encodeURIComponent(rec.id);
+      else renderAll();
+    } catch (err) {
+      btn.disabled = false;
+      toast('تعذّر حفظ المادة: ' + friendlyError(err), 'error');
+    }
+  });
+}
+
+async function deleteSubject(id) {
+  if (!requireDB()) return;
+  const s = subjectById(id); if (!s) return;
+  const lecs = state.lectures.filter(l => l.subjectId === id);
+  const size = lecs.reduce((a, l) => a + (l.size || 0), 0);
+  const ok = await confirmDialog({
+    title: 'حذف المادة نهائياً؟',
+    message: `سيتم حذف مادة «${s.name}» مع جميع محاضراتها (${lecs.length} ملف، ${formatSize(size)}) من المتصفح. لا يمكن التراجع عن هذا الإجراء.`,
+    confirmText: 'نعم، احذف كل شيء'
+  });
+  if (!ok) return;
+  try {
+    await dbDeleteSubject(id);
+    state.subjects = state.subjects.filter(x => x.id !== id);
+    state.lectures = state.lectures.filter(l => l.subjectId !== id);
+    toast('تم حذف المادة وكل ملفاتها.', 'success');
+    if (state.route.name === 'subject' && state.route.id === id) {
+      state.route = { name: 'home' };
+      if (location.hash !== '#/') location.hash = '#/';
+    }
+    renderAll();
+    refreshEstimate();
+  } catch (err) { toast('فشل حذف المادة: ' + friendlyError(err), 'error'); }
+}
+
+/* =====================================================================
+   المحاضرات: رفع
+   ===================================================================== */
+async function looksLikePdf(file) {
+  try { return (await file.slice(0, 1024).text()).includes('%PDF-'); } catch (e) { return false; }
+}
+
+async function handleFiles(files, subjectId) {
+  if (!requireDB()) return;
+  if (!files.length) return;
+  if (!subjectById(subjectId)) { toast('المادة غير موجودة.', 'error'); return; }
+  if (state.busy) { toast('هناك عملية جارية، انتظر حتى تنتهي.', 'warn'); return; }
+  const valid = [], rejected = [];
+  for (const f of files) {
+    const nameOk = /\.pdf$/i.test(f.name), typeOk = f.type === 'application/pdf';
+    if (!nameOk && !typeOk) { rejected.push(f.name + ' (ليس PDF)'); continue; }
+    if (f.size === 0) { rejected.push(f.name + ' (ملف فارغ)'); continue; }
+    if (!(await looksLikePdf(f))) { rejected.push(f.name + ' (ملف تالف أو غير صالح)'); continue; }
+    valid.push(f);
+  }
+  if (rejected.length) {
+    toast(`تم رفض ${rejected.length} ملف — يُسمح بملفات PDF فقط: ${rejected.slice(0, 3).join('، ')}${rejected.length > 3 ? '…' : ''}`, 'error', 8000);
+  }
+  if (!valid.length) return;
+
+  state.busy = true;
+  let saved = 0, aborted = false;
+  try {
+    for (let i = 0; i < valid.length; i++) {
+      const f = valid[i];
+      const res = await askLectureInfo(f, i + 1, valid.length);
+      if (res.action === 'cancel') { aborted = true; break; }
+      if (res.action === 'skip') continue;
+      const meta = {
+        id: uid(), subjectId, name: res.name, tag: res.tag, originalName: f.name,
+        size: f.size, type: 'application/pdf', createdAt: Date.now(), read: false
+      };
+      try {
+        const blob = new Blob([f], { type: 'application/pdf' });
+        await dbPutLecture(meta, blob);
+        state.lectures.push(meta);
+        saved++;
+        renderAll();
+      } catch (err) {
+        toast(`تعذّر حفظ «${f.name}»: ${friendlyError(err)}`, 'error', 8000);
+        if (err && err.name === 'QuotaExceededError') { aborted = true; break; }
+      }
+    }
+  } finally {
+    state.busy = false;
+    closeModal();
+  }
+  if (saved) {
+    toast(`تم حفظ ${saved} محاضرة بنجاح.`, 'success');
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+    refreshEstimate();
+  } else if (aborted) toast('تم إلغاء الرفع.', 'info');
+}
+
+function askLectureInfo(file, idx, total) {
+  return new Promise(resolve => {
+    let done = false;
+    const fin = v => { if (!done) { done = true; resolve(v); } };
+    const m = openModal({
+      onClose: () => fin({ action: 'cancel' }),
+      html: `
+        <div class="modal-head">
+          ${ic('file-plus-2')}<h2>إضافة محاضرة</h2>
+          ${total > 1 ? `<span class="badge mono">${idx}/${total}</span>` : ''}
+          <button class="btn btn-sm btn-icon" data-close aria-label="إلغاء الرفع">${ic('x')}</button>
+        </div>
+        <form class="modal-body" novalidate>
+          <div class="file-chip">${ic('file-text')}<span class="nm mono" title="${esc(file.name)}">${esc(file.name)}</span><span class="badge mono">${esc(formatSize(file.size))}</span></div>
+          <label class="field"><span class="lbl">اسم المحاضرة *</span>
+            <input class="input" name="title" maxlength="120" required value="${esc(stripExt(file.name))}" autocomplete="off" autofocus>
+            <span class="hint">تم اقتراح اسم الملف الأصلي، يمكنك تعديله.</span>
+          </label>
+          <label class="field"><span class="lbl">رقم أو وسم المحاضرة (اختياري)</span>
+            <input class="input" name="tag" maxlength="30" placeholder="مثال: م3 أو Lecture 3 أو ملخص" autocomplete="off">
+          </label>
+          <div class="modal-foot">
+            <button class="btn btn-lg btn-mint grow" type="submit">${ic('save')} حفظ</button>
+            ${total > 1 ? `<button class="btn btn-lg" type="button" data-skip>${ic('skip-forward')} تخطي</button>` : ''}
+            <button class="btn btn-lg btn-coral" type="button" data-close>${total > 1 ? 'إلغاء الكل' : 'إلغاء'}</button>
+          </div>
+        </form>`
+    });
+    const form = m.querySelector('form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const name = form.elements.title.value.trim();
+      if (!name) { toast('اكتب اسماً للمحاضرة.', 'error'); form.elements.title.focus(); return; }
+      form.querySelector('[type=submit]').disabled = true;
+      fin({ action: 'save', name, tag: form.elements.tag.value.trim() });
+    });
+    const skip = m.querySelector('[data-skip]');
+    if (skip) skip.addEventListener('click', () => fin({ action: 'skip' }));
+  });
+}
+
+/* =====================================================================
+   المحاضرات: عرض / إعادة تسمية / تحميل / حذف / حالة القراءة
+   ===================================================================== */
+const pendingUrls = new Set();
+function scheduleRevoke(url, ms) {
+  pendingUrls.add(url);
+  setTimeout(() => { URL.revokeObjectURL(url); pendingUrls.delete(url); }, ms);
+}
+window.addEventListener('pagehide', () => { pendingUrls.forEach(u => URL.revokeObjectURL(u)); pendingUrls.clear(); });
+
+/* ---------------------------------------------------------------------
+   عارض PDF.js (Canvas) — يعمل بسلاسة على Android و iOS والكمبيوتر
+   - عرض متواصل للصفحات مع رسم كسول (Lazy) لتوفير الذاكرة
+   - تكبير/تصغير/ملاءمة العرض + قرص الأصابع (Pinch) + Ctrl+عجلة الماوس
+   - حفظ آخر صفحة تلقائياً في IndexedDB واستئناف القراءة منها
+   --------------------------------------------------------------------- */
+let viewerHist = false;
+window.addEventListener('popstate', () => {
+  // زر الرجوع في الموبايل يغلق العارض بدل مغادرة التطبيق
+  if (viewerHist && current && current.isViewer) { viewerHist = false; closeModal(); }
+});
+
+async function viewLecture(id) {
+  if (!requireDB()) return;
+  const l = state.lectures.find(x => x.id === id); if (!l) return;
+  let blob;
+  try { blob = await dbGetFile(id); } catch (e) { toast('تعذّر قراءة الملف: ' + friendlyError(e), 'error'); return; }
+  if (!blob) { toast('الملف غير موجود في قاعدة البيانات.', 'error'); return; }
+  if (!window.pdfjsLib) {
+    toast('تعذّر تحميل مكتبة PDF.js — سيُستخدم عارض المتصفح المدمج.', 'warn', 6000);
+    return viewLectureIframe(id);
+  }
+  openPdfViewer(l, blob);
+}
+
+function openPdfViewer(l, blob) {
+  const id = l.id;
+  const s = subjectById(l.subjectId);
+  const pages = [];
+  let pdfDoc = null, loadingTask = null, io = null, ro = null;
+  let closed = false, numPages = 0, scale = 1, fitMode = true, generation = 0;
+  let baseW = 612, baseH = 792;
+  let curPage = Math.max(1, Number(l.lastPage) || 1);
+  let saveTimer = null, rafPending = false, resizeTimer = null, lastWheel = 0, pinch = null, lastClientW = 0;
+
+  const m = openModal({
+    cls: 'modal-viewer', overlayCls: 'viewer-overlay', onClose: cleanup,
+    html: `
+      <div class="modal-head viewer-head" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
+        ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
+        <div class="vacts">
+          <button class="btn btn-sm" data-v="tab" aria-label="فتح في تبويب جديد" title="فتح في تبويب جديد">${ic('external-link')}<span class="vlbl"> فتح في تبويب</span></button>
+          <button class="btn btn-sm btn-blue" data-v="dl" aria-label="تحميل" title="تحميل">${ic('download')}<span class="vlbl"> تحميل</span></button>
+          <button class="btn btn-sm btn-icon btn-coral" data-close aria-label="إغلاق العارض" title="إغلاق">${ic('x')}</button>
+        </div>
+      </div>
+      <div class="pdfbar">
+        <div class="grp">
+          <button class="btn btn-sm btn-icon" data-v="prev" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled>${ic('chevron-up')}</button>
+          <label class="pageind">صفحة <input id="pgInput" inputmode="numeric" pattern="[0-9]*" value="${curPage}" aria-label="رقم الصفحة" autocomplete="off"> من <span class="mono" id="pgTotal">…</span></label>
+          <button class="btn btn-sm btn-icon" data-v="next" aria-label="الصفحة التالية" title="الصفحة التالية" disabled>${ic('chevron-down')}</button>
+        </div>
+        <div class="grp">
+          <button class="btn btn-sm btn-icon" data-v="zout" aria-label="تصغير" title="تصغير (-)">${ic('zoom-out')}</button>
+          <span class="badge mono zoomlbl" id="zoomLbl" aria-live="polite">100%</span>
+          <button class="btn btn-sm btn-icon" data-v="zin" aria-label="تكبير" title="تكبير (+)">${ic('zoom-in')}</button>
+          <button class="btn btn-sm btn-yellow" data-v="fit" aria-label="ملاءمة العرض" title="ملاءمة العرض (0)">${ic('move-horizontal')}<span class="fitlbl"> ملاءمة العرض</span></button>
+        </div>
+      </div>
+      <div class="pdf-wrap">
+        <div class="pdf-scroll" tabindex="0" aria-label="صفحات المحاضرة"><div class="pdf-pages"></div></div>
+        <div class="pdf-msg"></div>
+      </div>`
+  });
+  current.isViewer = true;
+  document.body.classList.add('viewer-open');
+  try { history.pushState({ viewer: 1 }, ''); viewerHist = true; } catch (e) { viewerHist = false; }
+
+  const scrollEl = m.querySelector('.pdf-scroll');
+  const pagesEl = m.querySelector('.pdf-pages');
+  const msgEl = m.querySelector('.pdf-msg');
+  const pgInput = m.querySelector('#pgInput');
+  const pgTotal = m.querySelector('#pgTotal');
+  const zoomLbl = m.querySelector('#zoomLbl');
+  const prevBtn = m.querySelector('[data-v="prev"]');
+  const nextBtn = m.querySelector('[data-v="next"]');
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  /* ----- رسائل داخل العارض ----- */
+  function showLoading(text) {
+    msgEl.hidden = false;
+    msgEl.innerHTML = `<div class="box"><div class="loading" style="padding:.4rem"><div><div class="sq"></div>${esc(text)}</div></div></div>`;
+  }
+  function hideMsg() { msgEl.hidden = true; msgEl.innerHTML = ''; }
+  function showError(err) {
+    const n = err && err.name;
+    let text = 'تعذّر فتح الملف.';
+    if (n === 'PasswordException') text = 'لم تُدخل كلمة المرور الصحيحة للملف.';
+    else if (n === 'InvalidPDFException') text = 'الملف تالف أو ليس PDF صالحاً.';
+    else if (n === 'MissingPDFException') text = 'الملف غير موجود.';
+    else if (err && err.message) text = 'تعذّر فتح الملف: ' + err.message;
+    msgEl.hidden = false;
+    msgEl.innerHTML = `<div class="box"><div style="font-size:2.4rem">⚠️</div><h3>${esc(text)}</h3>
+      <div class="acts">
+        <button class="btn btn-sm" data-v="iframe">${ic('file-text')} عارض المتصفح</button>
+        <button class="btn btn-sm" data-v="tab">${ic('external-link')} فتح في تبويب</button>
+        <button class="btn btn-sm btn-blue" data-v="dl">${ic('download')} تحميل</button>
+      </div></div>`;
+    refreshIcons();
+  }
+  function askPassword(update, reason) {
+    msgEl.hidden = false;
+    msgEl.innerHTML = `<div class="box"><div style="font-size:2.4rem">🔒</div><h3>الملف محمي بكلمة مرور</h3>
+      ${reason === 2 ? '<div class="err">كلمة المرور غير صحيحة، حاول مجدداً.</div>' : ''}
+      <form novalidate>
+        <input class="input" type="password" name="pw" placeholder="أدخل كلمة المرور" autocomplete="off" aria-label="كلمة المرور">
+        <button class="btn btn-yellow btn-lg" type="submit">${ic('lock-open')} فتح الملف</button>
+      </form></div>`;
+    refreshIcons();
+    const form = msgEl.querySelector('form');
+    const inp = form.elements.pw;
+    setTimeout(() => inp.focus(), 30);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const v = inp.value;
+      if (!v) { inp.focus(); return; }
+      showLoading('جاري فتح الملف…');
+      update(v);
+    });
+  }
+
+  /* ----- حفظ آخر صفحة ----- */
+  function flush() {
+    clearTimeout(saveTimer);
+    if (!numPages) return Promise.resolve();
+    const cur = state.lectures.find(x => x.id === id);
+    if (!cur || (cur.lastPage === curPage && cur.pages === numPages)) return Promise.resolve();
+    const rec = { ...cur, lastPage: curPage, pages: numPages };
+    state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+    return dbPutLecture(rec, null).catch(err => console.warn('تعذّر حفظ آخر صفحة', err));
+  }
+  const schedulePersist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 800); };
+
+  /* ----- الصفحات ----- */
+  function updateNav() {
+    prevBtn.disabled = !numPages || curPage <= 1;
+    nextBtn.disabled = !numPages || curPage >= numPages;
+  }
+  function setPage(n) {
+    curPage = n;
+    if (document.activeElement !== pgInput) pgInput.value = n;
+    updateNav();
+    schedulePersist();
+  }
+  function pageFromScroll() {
+    const mid = scrollEl.scrollTop + scrollEl.clientHeight * 0.3;
+    let lo = 0, hi = pages.length - 1;
+    while (lo < hi) {
+      const k = (lo + hi + 1) >> 1;
+      if (pages[k].el.offsetTop <= mid) lo = k; else hi = k - 1;
+    }
+    return lo + 1;
+  }
+  function goTo(n, behavior) {
+    if (!numPages) return;
+    n = clamp(Math.round(n) || 1, 1, numPages);
+    const p = pages[n - 1];
+    const smooth = behavior === 'smooth' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scrollEl.scrollTo({ top: Math.max(0, p.el.offsetTop - 10), behavior: smooth ? 'smooth' : 'auto' });
+    setPage(n);
+  }
+  function prevPage() {
+    const p = pages[curPage - 1];
+    if (p && scrollEl.scrollTop - p.el.offsetTop > 40) goTo(curPage, 'smooth'); else goTo(curPage - 1, 'smooth');
+  }
+
+  function releasePage(p) {
+    p.wanted = false;
+    if (p.task) { try { p.task.cancel(); } catch (e) {} p.task = null; }
+    if (p.canvas) { p.canvas.width = 0; p.canvas.height = 0; p.canvas.remove(); p.canvas = null; }
+    p.rendered = false;
+  }
+  async function renderPage(p) {
+    if (closed || p.rendered) return;
+    if (p.rendering && p.renderGen === generation) return;
+    const gen = generation, myScale = scale;
+    p.rendering = true; p.renderGen = gen;
+    let page = null;
+    try {
+      page = await pdfDoc.getPage(p.n);
+      if (closed || gen !== generation || !p.wanted) return;
+      const unit = page.getViewport({ scale: 1 });
+      p.bw = unit.width; p.bh = unit.height;
+      const vp = page.getViewport({ scale: myScale });
+      const cssW = Math.round(vp.width), cssH = Math.round(vp.height);
+      p.el.style.width = cssW + 'px'; p.el.style.height = cssH + 'px';
+      let os = Math.min(window.devicePixelRatio || 1, 2.5);
+      const MAX_PIXELS = 16000000; // حد آمن لذاكرة الكانفاس على iOS/Android
+      if (cssW * cssH * os * os > MAX_PIXELS) os = Math.sqrt(MAX_PIXELS / (cssW * cssH));
+      os = Math.max(os, 0.5);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.floor(vp.width * os));
+      canvas.height = Math.max(1, Math.floor(vp.height * os));
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const task = page.render({ canvasContext: ctx, viewport: vp, transform: os !== 1 ? [os, 0, 0, os, 0, 0] : null, background: '#ffffff' });
+      p.task = task;
+      try { await task.promise; } finally { if (p.task === task) p.task = null; }
+      if (closed || gen !== generation || !p.wanted) { canvas.width = 0; canvas.height = 0; return; }
+      p.el.appendChild(canvas);
+      p.canvas = canvas; p.rendered = true;
+    } catch (err) {
+      if (!(err && err.name === 'RenderingCancelledException') && !closed) {
+        console.error('فشل رسم الصفحة', p.n, err);
+        p.el.dataset.n = '⚠ ' + p.n;
+      }
+    } finally {
+      if (page) { try { page.cleanup(); } catch (e) {} }
+      if (p.renderGen === gen) p.rendering = false;
+    }
+  }
+  function observe() {
+    if (io) io.disconnect();
+    io = new IntersectionObserver(entries => {
+      entries.forEach(en => {
+        const p = en.target.__p; if (!p) return;
+        if (en.isIntersecting) { p.wanted = true; renderPage(p); }
+        else { p.wanted = false; releasePage(p); }
+      });
+    }, { root: scrollEl, rootMargin: '60% 0px 60% 0px' });
+    pages.forEach(p => io.observe(p.el));
+  }
+  function updateZoomLabel() { zoomLbl.textContent = Math.round(scale * 100) + '%'; }
+  function layoutAll() {
+    generation++;
+    pages.forEach(p => {
+      releasePage(p);
+      p.el.style.width = Math.round((p.bw || baseW) * scale) + 'px';
+      p.el.style.height = Math.round((p.bh || baseH) * scale) + 'px';
+    });
+    observe();
+    updateZoomLabel();
+  }
+  function fitScale() {
+    const cs = getComputedStyle(scrollEl);
+    const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const avail = scrollEl.clientWidth - pad - 12; // حدود الصفحة + الظل
+    return clamp(avail / baseW, 0.2, 3);
+  }
+  function setScale(ns, cx, cy, manual) {
+    if (cx === undefined) cx = scrollEl.clientWidth / 2;
+    if (cy === undefined) cy = scrollEl.clientHeight / 2;
+    ns = clamp(ns, 0.25, 5);
+    if (manual !== false) fitMode = false;
+    if (Math.abs(ns - scale) < 0.001) return;
+    const rx = (scrollEl.scrollLeft + cx) / Math.max(1, scrollEl.scrollWidth);
+    const ry = (scrollEl.scrollTop + cy) / Math.max(1, scrollEl.scrollHeight);
+    scale = ns;
+    layoutAll();
+    scrollEl.scrollLeft = rx * scrollEl.scrollWidth - cx;
+    scrollEl.scrollTop = ry * scrollEl.scrollHeight - cy;
+  }
+  const zoomBy = f => setScale(scale * f);
+  function fitWidth() { fitMode = true; setScale(fitScale(), undefined, undefined, false); updateZoomLabel(); }
+
+  /* ----- الأحداث ----- */
+  function openTab() {
+    const u = URL.createObjectURL(blob);
+    const w = window.open(u, '_blank');
+    if (!w) { URL.revokeObjectURL(u); toast('المتصفح منع النافذة المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع.', 'warn'); }
+    else scheduleRevoke(u, 10 * 60 * 1000);
+  }
+  m.addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    switch (b.dataset.v) {
+      case 'prev': prevPage(); break;
+      case 'next': goTo(curPage + 1, 'smooth'); break;
+      case 'zin': zoomBy(1.25); break;
+      case 'zout': zoomBy(0.8); break;
+      case 'fit': fitWidth(); break;
+      case 'tab': openTab(); break;
+      case 'dl': downloadLecture(id); break;
+      case 'iframe': closeModal(); viewLectureIframe(id); break;
+    }
+  });
+  pgInput.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pgInput.blur(); } });
+  pgInput.addEventListener('focus', () => pgInput.select());
+  pgInput.addEventListener('change', () => {
+    const v = parseInt(pgInput.value, 10);
+    if (!numPages || isNaN(v)) { pgInput.value = curPage; return; }
+    goTo(v, 'auto'); pgInput.value = curPage;
+  });
+  scrollEl.addEventListener('scroll', () => {
+    if (rafPending || !numPages) return;
+    rafPending = true;
+    requestAnimationFrame(() => {
+      rafPending = false;
+      if (closed) return;
+      const n = pageFromScroll();
+      if (n !== curPage) setPage(n);
+    });
+  }, { passive: true });
+  scrollEl.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const now = Date.now(); if (now - lastWheel < 90) return; lastWheel = now;
+    const r = scrollEl.getBoundingClientRect();
+    setScale(scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+
+  // قرص الأصابع (Pinch Zoom): معاينة فورية بـ CSS ثم إعادة رسم نقية عند الإفلات
+  const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  scrollEl.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2 || !numPages) return;
+    const r = scrollEl.getBoundingClientRect();
+    const a = e.touches[0], b = e.touches[1];
+    const cx = (a.clientX + b.clientX) / 2 - r.left, cy = (a.clientY + b.clientY) / 2 - r.top;
+    pinch = { d0: dist(a, b), s0: scale, cx, cy, f: 1 };
+    pagesEl.style.transformOrigin = (scrollEl.scrollLeft + cx - pagesEl.offsetLeft) + 'px ' + (scrollEl.scrollTop + cy - pagesEl.offsetTop) + 'px';
+  }, { passive: true });
+  scrollEl.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    let f = dist(e.touches[0], e.touches[1]) / pinch.d0;
+    f = clamp(f, 0.25 / pinch.s0, 5 / pinch.s0);
+    pinch.f = f;
+    pagesEl.style.transform = 'scale(' + f + ')';
+  }, { passive: false });
+  const endPinch = e => {
+    if (!pinch || e.touches.length >= 2) return;
+    const { f, s0, cx, cy } = pinch;
+    pinch = null;
+    pagesEl.style.transform = ''; pagesEl.style.transformOrigin = '';
+    if (Math.abs(f - 1) > 0.02) setScale(s0 * f, cx, cy, true);
+  };
+  scrollEl.addEventListener('touchend', endPinch, { passive: true });
+  scrollEl.addEventListener('touchcancel', endPinch, { passive: true });
+
+  const onKey = e => {
+    if (closed || !current || !current.isViewer) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(1.2); }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomBy(1 / 1.2); }
+    else if (e.key === '0') { e.preventDefault(); fitWidth(); }
+  };
+  document.addEventListener('keydown', onKey);
+  const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', flush);
+
+  if ('ResizeObserver' in window) {
+    ro = new ResizeObserver(() => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (closed || !numPages) return;
+        const w = scrollEl.clientWidth;
+        if (w === lastClientW) return;
+        lastClientW = w;
+        if (fitMode) setScale(fitScale(), undefined, undefined, false);
+      }, 150);
+    });
+    ro.observe(scrollEl);
+  }
+
+  /* ----- إغلاق وتحرير الذاكرة ----- */
+  function cleanup() {
+    if (closed) return;
+    closed = true;
+    document.body.classList.remove('viewer-open');
+    clearTimeout(saveTimer); clearTimeout(resizeTimer);
+    flush();
+    document.removeEventListener('keydown', onKey);
+    document.removeEventListener('visibilitychange', onHide);
+    window.removeEventListener('pagehide', flush);
+    try { if (io) io.disconnect(); } catch (e) {}
+    try { if (ro) ro.disconnect(); } catch (e) {}
+    pages.forEach(releasePage);
+    pages.length = 0;
+    try { if (loadingTask) loadingTask.destroy(); else if (pdfDoc) pdfDoc.destroy(); } catch (e) {}
+    pdfDoc = null; loadingTask = null;
+    if (viewerHist) { viewerHist = false; try { history.back(); } catch (e) {} }
+    renderAll();
+  }
+
+  /* ----- التحميل ----- */
+  (async function load() {
+    showLoading('جاري فتح المحاضرة…');
+    try {
+      const data = new Uint8Array(await blob.arrayBuffer());
+      if (closed) return;
+      loadingTask = pdfjsLib.getDocument({ data, isEvalSupported: false });
+      loadingTask.onPassword = (update, reason) => { if (!closed) askPassword(update, reason); };
+      pdfDoc = await loadingTask.promise;
+      if (closed) { try { loadingTask.destroy(); } catch (e) {} return; }
+      numPages = pdfDoc.numPages;
+      const p1 = await pdfDoc.getPage(1);
+      const v1 = p1.getViewport({ scale: 1 });
+      baseW = v1.width; baseH = v1.height;
+      try { p1.cleanup(); } catch (e) {}
+      if (closed) return;
+      pgTotal.textContent = numPages;
+      for (let n = 1; n <= numPages; n++) {
+        const el = document.createElement('div');
+        el.className = 'pdf-page'; el.dataset.n = n;
+        const p = { n, el, canvas: null, task: null, rendered: false, rendering: false, wanted: false, bw: 0, bh: 0, renderGen: -1 };
+        el.__p = p;
+        pagesEl.appendChild(el);
+        pages.push(p);
+      }
+      curPage = clamp(curPage, 1, numPages);
+      scale = fitScale(); fitMode = true; lastClientW = scrollEl.clientWidth;
+      hideMsg();
+      layoutAll();
+      goTo(curPage, 'auto');
+      pgInput.value = curPage;
+      updateNav();
+      try { scrollEl.focus({ preventScroll: true }); } catch (e) {}
+      flush();
+      if (curPage > 1) toast('نكمل من الصفحة ' + curPage + ' 📖', 'info', 2200);
+    } catch (err) {
+      if (closed) return;
+      console.error(err);
+      showError(err);
+    }
+  })();
+}
+
+async function viewLectureIframe(id) {
+  if (!requireDB()) return;
+  const l = state.lectures.find(x => x.id === id); if (!l) return;
+  let blob;
+  try { blob = await dbGetFile(id); } catch (e) { toast('تعذّر قراءة الملف: ' + friendlyError(e), 'error'); return; }
+  if (!blob) { toast('الملف غير موجود في قاعدة البيانات.', 'error'); return; }
+  const s = subjectById(l.subjectId);
+  let url = URL.createObjectURL(blob);
+  const m = openModal({
+    cls: 'modal-viewer',
+    onClose: () => {
+      if (url) { URL.revokeObjectURL(url); url = null; }
+    },
+    html: `
+      <div class="modal-head viewer-head" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
+        ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
+        <div class="vacts">
+          <button class="btn btn-sm" data-vact="tab">${ic('external-link')} فتح في تبويب جديد</button>
+          <button class="btn btn-sm btn-blue" data-vact="dl">${ic('download')} تحميل</button>
+          <button class="btn btn-sm btn-icon btn-coral" data-close aria-label="إغلاق العارض">${ic('x')}</button>
+        </div>
+      </div>
+      <iframe class="viewer-frame" title="${esc(l.name)}" src="${url}"></iframe>`
+  });
+  const frame = m.querySelector('iframe');
+  // تحرير الذاكرة: تفريغ الـ iframe ثم إبطال الرابط عند الإغلاق
+  const baseClose = current.onClose;
+  current.onClose = () => { try { frame.src = 'about:blank'; } catch (e) {} baseClose(); };
+  m.querySelector('[data-vact="tab"]').addEventListener('click', () => {
+    const u2 = URL.createObjectURL(blob);
+    const w = window.open(u2, '_blank');
+    if (!w) { URL.revokeObjectURL(u2); toast('المتصفح منع النافذة المنبثقة. اسمح بالنوافذ المنبثقة لهذا الموقع.', 'warn'); }
+    else scheduleRevoke(u2, 10 * 60 * 1000);
+  });
+  m.querySelector('[data-vact="dl"]').addEventListener('click', () => downloadLecture(id));
+}
+
+function renameLecture(id) {
+  if (!requireDB()) return;
+  const l = state.lectures.find(x => x.id === id); if (!l) return;
+  const m = openModal({
+    html: `
+      <div class="modal-head" style="background:var(--purple)">${ic('pencil')}<h2>إعادة تسمية المحاضرة</h2>
+        <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button></div>
+      <form class="modal-body" novalidate>
+        <label class="field"><span class="lbl">اسم المحاضرة *</span>
+          <input class="input" name="title" maxlength="120" required value="${esc(l.name)}" autocomplete="off" autofocus></label>
+        <label class="field"><span class="lbl">رقم أو وسم المحاضرة</span>
+          <input class="input" name="tag" maxlength="30" value="${esc(l.tag || '')}" autocomplete="off"></label>
+        <div class="modal-foot">
+          <button class="btn btn-lg btn-yellow grow" type="submit">${ic('save')} حفظ</button>
+          <button class="btn btn-lg" type="button" data-close>إلغاء</button>
+        </div>
+      </form>`
+  });
+  const form = m.querySelector('form');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const name = form.elements.title.value.trim();
+    if (!name) { toast('اسم المحاضرة لا يمكن أن يكون فارغاً.', 'error'); return; }
+    const rec = { ...l, name, tag: form.elements.tag.value.trim() };
+    form.querySelector('[type=submit]').disabled = true;
+    try {
+      await dbPutLecture(rec, null);
+      state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+      closeModal(); renderAll();
+      toast('تم تحديث بيانات المحاضرة.', 'success');
+    } catch (err) {
+      form.querySelector('[type=submit]').disabled = false;
+      toast('تعذّر الحفظ: ' + friendlyError(err), 'error');
+    }
+  });
+}
+
+async function downloadLecture(id) {
+  if (!requireDB()) return;
+  const l = state.lectures.find(x => x.id === id); if (!l) return;
+  try {
+    const blob = await dbGetFile(id);
+    if (!blob) { toast('الملف غير موجود في قاعدة البيانات.', 'error'); return; }
+    const fname = (l.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'lecture') + '.pdf';
+    saveBlobAs(blob, fname);
+    toast('بدأ تحميل الملف.', 'success', 2500);
+  } catch (e) { toast('فشل التحميل: ' + friendlyError(e), 'error'); }
+}
+function saveBlobAs(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.style.display = 'none';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+async function deleteLecture(id) {
+  if (!requireDB()) return;
+  const l = state.lectures.find(x => x.id === id); if (!l) return;
+  const ok = await confirmDialog({ title: 'حذف المحاضرة؟', message: `سيتم حذف «${l.name}» (${formatSize(l.size)}) نهائياً من المتصفح.`, confirmText: 'احذف المحاضرة' });
+  if (!ok) return;
+  try {
+    await dbDeleteLecture(id);
+    state.lectures = state.lectures.filter(x => x.id !== id);
+    renderAll(); toast('تم حذف المحاضرة.', 'success'); refreshEstimate();
+  } catch (e) { toast('فشل الحذف: ' + friendlyError(e), 'error'); }
+}
+
+async function toggleRead(id) {
+  if (!requireDB()) return;
+  const l = state.lectures.find(x => x.id === id); if (!l) return;
+  const rec = { ...l, read: !l.read };
+  try {
+    await dbPutLecture(rec, null);
+    state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+    renderAll();
+    toast(rec.read ? 'تم تعليم المحاضرة كمقروءة ✔' : 'أُعيدت المحاضرة إلى غير مقروءة.', 'success', 2200);
+  } catch (e) { toast('تعذّر تحديث الحالة: ' + friendlyError(e), 'error'); }
+}
+
+/* =====================================================================
+   نسخ احتياطي: تصدير / استيراد
+   ===================================================================== */
+const blobToDataURL = blob => new Promise((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result); r.onerror = () => rej(r.error || new Error('فشل قراءة الملف.'));
+  r.readAsDataURL(blob);
+});
+function dataURLToBlob(d) {
+  const i = d.indexOf(',');
+  if (i < 0) throw new Error('بيانات ملف غير صالحة.');
+  const bin = atob(d.slice(i + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
+async function exportBackup(subjectId) {
+  if (!requireDB()) return;
+  if (state.busy) { toast('هناك عملية جارية، انتظر حتى تنتهي.', 'warn'); return; }
+  const subj = subjectId ? subjectById(subjectId) : null;
+  if (subjectId && !subj) { toast('المادة غير موجودة.', 'error'); return; }
+  const subjects = subj ? [subj] : state.subjects.slice();
+  const lecs = (subj ? state.lectures.filter(x => x.subjectId === subj.id) : state.lectures).slice();
+  if (!subjects.length && !lecs.length) { toast('لا توجد بيانات لتصديرها بعد.', 'info'); return; }
+  state.busy = true;
+  const prog = progressModal(subj ? 'جاري تجهيز ملف المادة' : 'جاري تجهيز النسخة الاحتياطية');
+  try {
+    const parts = [`{"app":"pdf-controller","version":1,"scope":"${subj ? 'subject' : 'all'}","exportedAt":${JSON.stringify(new Date().toISOString())},"subjects":${JSON.stringify(subjects)},"lectures":[`];
+    let n = 0, skipped = 0;
+    for (let i = 0; i < lecs.length; i++) {
+      const l = lecs[i];
+      prog.update(i, lecs.length, 'تجهيز: ' + l.name);
+      const blob = await dbGetFile(l.id);
+      if (!blob) { skipped++; continue; }
+      const dataUrl = await blobToDataURL(blob);
+      const head = JSON.stringify(l).slice(0, -1);
+      parts.push(new Blob([(n ? ',' : '') + head + ',"data":"', dataUrl, '"}']));
+      n++;
+      await sleep(0);
+    }
+    parts.push(']}');
+    prog.update(lecs.length, lecs.length, 'جاري إنشاء الملف…');
+    const out = new Blob(parts, { type: 'application/json' });
+    const d = new Date();
+    const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const fname = subj
+      ? `subject-${subj.name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40)}-${stamp}.json`
+      : `pdf-library-backup-${stamp}.json`;
+    saveBlobAs(out, fname);
+    toast((subj ? `تم تصدير مادة «${subj.name}» مع ${n} محاضرة (${formatSize(out.size)}).` : `تم تصدير ${subjects.length} مادة و${n} محاضرة (${formatSize(out.size)}).`) + (skipped ? ` تعذّر تصدير ${skipped} ملف.` : '') + (subj ? ' شارك الملف مع زملائك أو استورده على جهاز آخر.' : ''), skipped ? 'warn' : 'success', 8000);
+  } catch (e) {
+    toast('فشل التصدير: ' + friendlyError(e) + ' (قد تكون البيانات كبيرة جداً للتصدير دفعة واحدة).', 'error', 9000);
+  } finally {
+    state.busy = false; closeModal();
+  }
+}
+
+async function importBackup(file) {
+  if (!requireDB()) return;
+  if (state.busy) { toast('هناك عملية جارية، انتظر حتى تنتهي.', 'warn'); return; }
+  if (!/\.json$/i.test(file.name) && file.type !== 'application/json') { toast('اختر ملف نسخة احتياطية بصيغة JSON فقط.', 'error'); return; }
+  const ok = await confirmDialog({
+    title: 'استيراد ملف احتياطي', icon: 'archive', danger: false, confirmText: 'ابدأ الاستيراد',
+    message: 'يدعم هذا الاستيراد النسخة الكاملة أو ملف مادة واحدة مشارَك. سيتم دمج المحتوى مع بياناتك الحالية، والعناصر المتطابقة بنفس المعرّف سيتم استبدالها، ولن يُحذف أي شيء آخر.'
+  });
+  if (!ok) return;
+  state.busy = true;
+  const prog = progressModal('جاري استيراد النسخة الاحتياطية');
+  try {
+    let text;
+    try { text = await file.text(); } catch (e) { throw new Error('تعذّر قراءة الملف (قد يكون كبيراً جداً).'); }
+    let data;
+    try { data = JSON.parse(text); } catch (e) { throw new Error('الملف ليس JSON صالحاً أو أنه تالف.'); }
+    text = null;
+    if (!data || data.app !== 'pdf-controller' || !Array.isArray(data.subjects) || !Array.isArray(data.lectures)) {
+      throw new Error('هذا الملف ليس نسخة احتياطية من هذا التطبيق.');
+    }
+    const subs = data.subjects.filter(s => s && typeof s.id === 'string' && typeof s.name === 'string' && s.name.trim())
+      .map(s => ({ id: s.id, name: s.name.trim().slice(0, 60), color: safeColor(s.color), icon: typeof s.icon === 'string' ? s.icon.slice(0, 6) : '', createdAt: Number(s.createdAt) || Date.now() }));
+    const subIds = new Set(subs.map(s => s.id).concat(state.subjects.map(s => s.id)));
+    if (subs.length) await dbPutSubjects(subs);
+    const lecs = data.lectures;
+    let imported = 0, failed = 0;
+    for (let i = 0; i < lecs.length; i++) {
+      const l = lecs[i];
+      prog.update(i, lecs.length, 'استيراد: ' + (l && l.name ? l.name : ''));
+      if (!l || typeof l.id !== 'string' || typeof l.data !== 'string' || !subIds.has(l.subjectId)) { failed++; continue; }
+      try {
+        const blob = dataURLToBlob(l.data);
+        const meta = {
+          id: l.id, subjectId: l.subjectId, name: String(l.name || 'محاضرة').slice(0, 120), tag: String(l.tag || '').slice(0, 30),
+          originalName: String(l.originalName || ''), size: blob.size, type: 'application/pdf',
+          createdAt: Number(l.createdAt) || Date.now(), read: !!l.read,
+          lastPage: Math.max(1, Math.floor(Number(l.lastPage)) || 1), pages: Math.max(0, Math.floor(Number(l.pages)) || 0)
+        };
+        await dbPutLecture(meta, blob);
+        imported++;
+      } catch (e) {
+        failed++;
+        if (e && e.name === 'QuotaExceededError') { toast('المساحة ممتلئة، توقف الاستيراد.', 'error', 8000); break; }
+      }
+      if (i % 3 === 0) await sleep(0);
+    }
+    await loadAll();
+    renderAll();
+    toast(`تم استيراد ${subs.length} مادة و${imported} محاضرة.` + (failed ? ` تعذّر استيراد ${failed} عنصر.` : ''), failed ? 'warn' : 'success', 7000);
+    refreshEstimate();
+  } catch (e) {
+    toast('فشل الاستيراد: ' + friendlyError(e), 'error', 9000);
+  } finally {
+    state.busy = false; closeModal();
+  }
+}
+
+/* =====================================================================
+   الأحداث
+   ===================================================================== */
+function bindEvents() {
+  const fileInput = $('#fileInput'), importInput = $('#importInput'), search = $('#searchInput');
+
+  document.addEventListener('click', e => {
+    const dz = e.target.closest('#dropzone');
+    if (dz) { fileInput.click(); return; }
+    const t = e.target.closest('[data-action]'); if (!t) return;
+    const id = t.dataset.id, a = t.dataset.action;
+    switch (a) {
+      case 'open-sidebar': openSidebar(); break;
+      case 'close-sidebar': closeSidebar(); break;
+      case 'add-subject': closeSidebar(); openSubjectForm(null); break;
+      case 'edit-subject': openSubjectForm(subjectById(id)); break;
+      case 'delete-subject': deleteSubject(id); break;
+      case 'view': viewLecture(id); break;
+      case 'rename': renameLecture(id); break;
+      case 'download': downloadLecture(id); break;
+      case 'delete': deleteLecture(id); break;
+      case 'toggle-read': toggleRead(id); break;
+      case 'pick-files': fileInput.click(); break;
+      case 'export': closeSidebar(); exportBackup(); break;
+      case 'export-subject': exportBackup(id); break;
+      case 'install': installApp(); break;
+      case 'dismiss-ios': dismissIOSBanner(); break;
+      case 'import': closeSidebar(); importInput.click(); break;
+      case 'set-filter': state.filter = t.dataset.value; renderMain(); break;
+      case 'set-scope': state.scope = t.dataset.value; renderMain(); break;
+      case 'reset-filters': state.filter = 'all'; state.query = ''; search.value = ''; renderMain(); break;
+      case 'clear-search': state.query = ''; search.value = ''; renderMain(); search.focus(); break;
+      case 'retry-db': initDB(); break;
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'dropzone') { e.preventDefault(); fileInput.click(); }
+    if (e.key === 'Escape') {
+      if (current && !current.locked) closeModal();
+      else if (!current) closeSidebar();
+    }
+  });
+  $('#subjectList').addEventListener('click', e => { if (e.target.closest('a')) closeSidebar(); });
+  $('#navHome').addEventListener('click', closeSidebar);
+  document.addEventListener('change', e => {
+    if (e.target.id === 'sortSelect') { state.sort = e.target.value; renderMain(); }
+  });
+
+  fileInput.addEventListener('change', () => {
+    const files = Array.from(fileInput.files || []);
+    fileInput.value = '';
+    if (state.route.name !== 'subject') { toast('افتح صفحة مادة أولاً ثم ارفع المحاضرات.', 'warn'); return; }
+    handleFiles(files, state.route.id);
+  });
+  importInput.addEventListener('change', () => {
+    const f = importInput.files && importInput.files[0];
+    importInput.value = '';
+    if (f) importBackup(f);
+  });
+
+  let timer = null;
+  search.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { state.query = search.value.trim(); renderMain(); }, 140);
+  });
+
+  // السحب والإفلات
+  const clearDz = () => $$('.dropzone').forEach(x => x.classList.remove('dragover'));
+  document.addEventListener('dragover', e => {
+    e.preventDefault();
+    const z = e.target.closest && e.target.closest('.dropzone');
+    $$('.dropzone').forEach(x => x.classList.toggle('dragover', x === z));
+    if (e.dataTransfer) e.dataTransfer.dropEffect = z ? 'copy' : 'none';
+  });
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) clearDz(); });
+  document.addEventListener('drop', e => {
+    e.preventDefault(); clearDz();
+    const z = e.target.closest && e.target.closest('.dropzone');
+    if (z && state.route.name === 'subject' && e.dataTransfer) handleFiles(Array.from(e.dataTransfer.files || []), state.route.id);
+  });
+
+  window.addEventListener('hashchange', () => {
+    state.route = parseHash();
+    state.query = ''; search.value = ''; state.scope = 'current'; state.filter = 'all';
+    closeSidebar();
+    renderAll();
+    window.scrollTo(0, 0);
+  });
+  window.addEventListener('resize', () => { if (window.innerWidth > 960) closeSidebar(); else syncSidebarA11y(); });
+
+  // سحب القائمة الجانبية نحو اليمين لإغلاقها في الموبايل
+  let swipeX = null, swipeY = null;
+  const sb = $('#sidebar');
+  sb.addEventListener('touchstart', e => { swipeX = e.touches[0].clientX; swipeY = e.touches[0].clientY; }, { passive: true });
+  sb.addEventListener('touchend', e => {
+    if (swipeX === null) return;
+    const dx = e.changedTouches[0].clientX - swipeX, dy = Math.abs(e.changedTouches[0].clientY - swipeY);
+    swipeX = null;
+    if (dx > 70 && dy < 60) closeSidebar();
+  }, { passive: true });
+}
+
+/* =====================================================================
+   PWA: التثبيت + Service Worker + حالة الاتصال
+   ===================================================================== */
+const UA = navigator.userAgent || '';
+const isIOS = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isIOSSafari = isIOS && /Safari/.test(UA) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|DuckDuckGo/.test(UA);
+const isStandalone = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+const prefGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* تفضيل اختياري */ } };
+let deferredPrompt = null;
+let iosBannerReady = false;
+
+const SHARE_SVG = '<span class="share-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg></span>';
+function iosStepsHTML() {
+  const warn = isIOSSafari ? '' : `<div class="warn-box" style="margin-bottom:.6rem">${ic('alert-triangle')}<span>على iPhone/iPad يتم التثبيت من متصفح <b>Safari</b>. افتح هذا الرابط في Safari أولاً.</span></div>`;
+  return warn + `<ol class="steps">
+    <li><span>اضغط زر المشاركة ${SHARE_SVG} <b>Share</b> في شريط Safari.</span></li>
+    <li><span>مرّر للأسفل واختر <b>«إضافة إلى الشاشة الرئيسية»</b> (Add to Home Screen).</span></li>
+    <li><span>اضغط <b>«إضافة»</b> (Add) في أعلى الشاشة، ثم افتح التطبيق من الشاشة الرئيسية.</span></li>
+  </ol>`;
+}
+function openIOSGuide() {
+  openModal({
+    cls: 'modal-sm',
+    html: `
+      <div class="modal-head" style="background:var(--yellow)">${ic('smartphone')}<h2>تثبيت التطبيق على iPhone / iPad</h2>
+        <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button></div>
+      <div class="modal-body">${iosStepsHTML()}
+        <div class="modal-foot"><button class="btn btn-lg btn-mint grow" data-close autofocus>فهمت</button></div>
+      </div>`
+  });
+}
+function updateInstallUI() {
+  const standalone = isStandalone();
+  $('#installBtn').hidden = standalone || !(deferredPrompt || isIOS);
+  const showBanner = isIOS && !standalone && iosBannerReady && !prefGet('ios-a2hs-dismissed');
+  $('#iosBanner').hidden = !showBanner;
+  document.body.classList.toggle('has-banner', showBanner);
+}
+function dismissIOSBanner() { prefSet('ios-a2hs-dismissed', '1'); updateInstallUI(); }
+async function installApp() {
+  if (isIOS) { openIOSGuide(); return; }
+  if (deferredPrompt) {
+    const dp = deferredPrompt;
+    try {
+      dp.prompt();
+      const choice = await dp.userChoice;
+      if (choice && choice.outcome === 'accepted') toast('جاري تثبيت التطبيق…', 'success', 3000);
+    } catch (e) { toast('تعذّر بدء التثبيت: ' + friendlyError(e), 'error'); }
+    deferredPrompt = null;
+    updateInstallUI();
+  } else if (isIOS) {
+    openIOSGuide();
+  }
+}
+function registerSW() {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.protocol !== 'http:') return; // file:// لا يدعم Service Worker
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) toast('تم تحديث التطبيق إلى نسخة أحدث. أعد تحميل الصفحة للاستفادة منها.', 'info', 12000);
+  });
+  navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => { if (!hadController) toast('التطبيق جاهز الآن للعمل بدون إنترنت ✔', 'success', 5000); })
+    .catch(err => console.warn('تعذّر تسجيل Service Worker:', err));
+}
+function initPWA() {
+  $('#iosBannerSteps').innerHTML = iosStepsHTML();
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; updateInstallUI(); });
+  window.addEventListener('appinstalled', () => { deferredPrompt = null; updateInstallUI(); toast('تم تثبيت التطبيق بنجاح 🎉', 'success'); });
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(display-mode: standalone)');
+    if (mq.addEventListener) mq.addEventListener('change', updateInstallUI); else if (mq.addListener) mq.addListener(updateInstallUI);
+  }
+  if (isIOS) setTimeout(() => { iosBannerReady = true; updateInstallUI(); }, 2500);
+  updateInstallUI();
+
+  const badge = $('#offlineBadge');
+  const sync = () => { badge.hidden = navigator.onLine; };
+  window.addEventListener('online', () => { sync(); toast('عاد الاتصال بالإنترنت.', 'success', 2500); });
+  window.addEventListener('offline', () => { sync(); toast('أنت الآن بدون اتصال — التطبيق وملفاتك تعمل بشكل طبيعي.', 'info', 4500); });
+  sync();
+  registerSW();
+}
+
+/* =====================================================================
+   الإقلاع
+   ===================================================================== */
+async function initDB() {
+  try {
+    state.dbError = null;
+    state.db = await openDB();
+    await loadAll();
+    state.route = parseHash();
+    renderAll();
+    refreshEstimate();
+  } catch (e) {
+    console.error(e);
+    state.db = null; state.dbError = e;
+    state.route = { name: 'home' };
+    toast('فشل فتح قاعدة البيانات: ' + friendlyError(e), 'error', 9000);
+    renderAll();
+  }
+}
+
+if (window.pdfjsLib) {
+  try { pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('./lib/pdf.worker.min.js', location.href).href; } catch (e) { console.warn(e); }
+}
+bindEvents();
+syncSidebarA11y();
+initPWA();
+initDB();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" shape-rendering="crispEdges" role="img" aria-label="مكتبة المحاضرات">
+  <!-- خلفية كاملة (آمنة للأيقونات القابلة للقص maskable) -->
+  <rect x="0" y="0" width="512" height="512" fill="#FFDE00"/>
+  <!-- ظل صلب -->
+  <rect x="168" y="128" width="200" height="280" fill="#000000"/>
+  <!-- الورقة -->
+  <rect x="144" y="104" width="200" height="280" fill="#000000"/>
+  <rect x="160" y="120" width="168" height="248" fill="#FFFFFF"/>
+  <!-- ترويسة مرجانية -->
+  <rect x="176" y="136" width="104" height="48" fill="#000000"/>
+  <rect x="184" y="144" width="88" height="32" fill="#FF5E5B"/>
+  <!-- أسطر النص -->
+  <rect x="176" y="208" width="136" height="16" fill="#000000"/>
+  <rect x="176" y="244" width="96" height="16" fill="#000000"/>
+  <rect x="176" y="280" width="120" height="16" fill="#000000"/>
+  <!-- مربع نعناعي -->
+  <rect x="176" y="312" width="72" height="40" fill="#000000"/>
+  <rect x="184" y="320" width="56" height="24" fill="#00F5D4"/>
+  <!-- ملصق بنفسجي -->
+  <rect x="296" y="88" width="64" height="64" fill="#000000"/>
+  <rect x="304" y="96" width="48" height="48" fill="#A855F7"/>
+</svg>

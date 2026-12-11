@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مولّد أيقونات التطبيق</title>
+<style>
+  body{font-family:system-ui,Tahoma,sans-serif;background:#FFFDF5;color:#000;margin:0;padding:24px;line-height:1.7}
+  h1{font-weight:900;margin:0 0 8px}
+  .card{background:#fff;border:3px solid #000;box-shadow:6px 6px 0 #000;padding:16px;margin:16px 0}
+  .row{display:flex;gap:24px;flex-wrap:wrap}
+  .item{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+  canvas{border:3px solid #000;image-rendering:pixelated;background:#eee;max-width:100%;height:auto}
+  a.btn,button{display:inline-block;font:inherit;font-weight:800;background:#FFDE00;color:#000;border:3px solid #000;box-shadow:4px 4px 0 #000;padding:8px 14px;cursor:pointer;text-decoration:none}
+  a.btn:hover,button:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+  code{background:#000;color:#fff;padding:1px 6px}
+</style>
+</head>
+<body>
+<h1>مولّد أيقونات التطبيق (PNG)</h1>
+<p>يرسم هذا المولّد نفس تصميم <code>assets/icon.svg</code> ويصدّره بصيغة PNG. اضغط «تحميل» لكل حجم ثم ضع الملفات داخل مجلد <code>assets/</code> بنفس الأسماء.</p>
+<div class="card"><button id="all">تحميل الأحجام كلها</button></div>
+<div class="row" id="out"></div>
+
+<script>
+// نفس الأشكال الموجودة في assets/icon.svg و generate-icons.py (إحداثيات 512×512)
+const SHAPES = [
+  [0,0,512,512,'#FFDE00'],
+  [168,128,368,408,'#000000'],
+  [144,104,344,384,'#000000'],
+  [160,120,328,368,'#FFFFFF'],
+  [176,136,280,184,'#000000'],
+  [184,144,272,176,'#FF5E5B'],
+  [176,208,312,224,'#000000'],
+  [176,244,272,260,'#000000'],
+  [176,280,296,296,'#000000'],
+  [176,312,248,352,'#000000'],
+  [184,320,240,344,'#00F5D4'],
+  [296,88,360,152,'#000000'],
+  [304,96,352,144,'#A855F7']
+];
+const TARGETS = [
+  { name: 'icon-192.png', size: 192 },
+  { name: 'icon-512.png', size: 512 },
+  { name: 'apple-touch-icon.png', size: 180 }
+];
+
+function draw(size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  const k = size / 512;
+  SHAPES.forEach(([x1, y1, x2, y2, col]) => {
+    g.fillStyle = col;
+    const px1 = Math.round(x1 * k), py1 = Math.round(y1 * k);
+    g.fillRect(px1, py1, Math.round(x2 * k) - px1, Math.round(y2 * k) - py1);
+  });
+  return c;
+}
+
+function download(canvas, name) {
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, 'image/png');
+}
+
+const out = document.getElementById('out');
+TARGETS.forEach(t => {
+  const canvas = draw(t.size);
+  const box = document.createElement('div');
+  box.className = 'card item';
+  const title = document.createElement('strong');
+  title.textContent = t.name + ' (' + t.size + '×' + t.size + ')';
+  const btn = document.createElement('button');
+  btn.textContent = 'تحميل ' + t.name;
+  btn.onclick = () => download(canvas, t.name);
+  canvas.style.width = Math.min(t.size, 256) + 'px';
+  box.append(title, canvas, btn);
+  out.appendChild(box);
+  t.canvas = canvas;
+});
+document.getElementById('all').onclick = () => TARGETS.forEach((t, i) => setTimeout(() => download(t.canvas, t.name), i * 400));
+</script>
+</body>
+</html>
