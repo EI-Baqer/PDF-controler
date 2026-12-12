@@ -1,6 +1,7 @@
 /* =====================================================================
    محرك تسجيل الدخول والمزامنة السحابية عبر Google Drive
    - يعمل بأسلوب Offline-First فوق IndexedDB
+   - يدعم التجديد الصامت التلقائي للجلسة عبر Cloudflare Worker (بدون تجديد كل ساعة)
    - مزامنة ذكية بالاتجاهين مع حفظ سجلات الحذف (Tombstones)
    - رفع ملفات الـ PDF بأسلوب Resumable Upload لدعم الأحجام الكبيرة
    ===================================================================== */
@@ -11,6 +12,7 @@
   const LS_META = 'pdf-drive-sync-state-v1';
   const LS_TOMBS = 'pdf-drive-tombstones-v1';
   const SS_TOK = 'pdf-drive-token-v1';
+  const LS_SEALED = 'pdf-drive-sealed-v1';
 
   const DRIVE_API = 'https://www.googleapis.com/drive/v3';
   const DRIVE_UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
@@ -22,6 +24,8 @@
   let gisLoading = null;
   let accessToken = null;
   let tokenExpiresAt = 0;
+  let sealedToken = loadRaw(LS_SEALED);
+  let refreshPromise = null;
 
   let user = loadJSON(LS_USER, null);
   let syncState = loadJSON(LS_META, { lastSyncAt: 0, folderId: null, folderEmail: null, pending: false });
@@ -33,6 +37,15 @@
   let resyncNeeded = false;
   let debounceTimer = null;
 
+  function loadRaw(key) {
+    try { return localStorage.getItem(key) || null; } catch (e) { return null; }
+  }
+  function saveRaw(key, val) {
+    try {
+      if (!val) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(val));
+    } catch (e) {}
+  }
   function loadJSON(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
@@ -58,7 +71,7 @@
   }
   function saveSessionToken(token, expiresInSec) {
     accessToken = token;
-    tokenExpiresAt = Date.now() + Math.max(60, (Number(expiresInSec) || 3500) - 90) * 1000;
+    tokenExpiresAt = Date.now() + Math.max(60, (Number(expiresInSec) || 3500) - 120) * 1000;
     try {
       localStorage.setItem(SS_TOK, JSON.stringify({ token: accessToken, expiresAt: tokenExpiresAt }));
     } catch (e) {}
@@ -68,8 +81,28 @@
     tokenExpiresAt = 0;
     try { localStorage.removeItem(SS_TOK); } catch (e) {}
   }
+  function saveSealedToken(val) {
+    sealedToken = val || null;
+    saveRaw(LS_SEALED, sealedToken);
+  }
+  function clearSealedToken() {
+    sealedToken = null;
+    saveRaw(LS_SEALED, null);
+  }
   function hasValidToken() {
     return !!accessToken && Date.now() < tokenExpiresAt;
+  }
+  function workerUrl() {
+    const u = window.DRIVE_CONFIG && window.DRIVE_CONFIG.WORKER_URL;
+    if (!u || typeof u !== 'string') return '';
+    return u.trim().replace(/\/+$/, '');
+  }
+  function hasWorker() {
+    const u = workerUrl();
+    return /^https?:\/\//.test(u) && !u.includes('PASTE_YOUR_WORKER');
+  }
+  function canSilentRefresh() {
+    return hasWorker() && !!sealedToken;
   }
   function isConfigured() {
     const c = window.DRIVE_CONFIG;
@@ -85,22 +118,26 @@
     style.id = 'drive-sync-css';
     style.textContent = `
       .cloud-btn{font-weight:900;min-height:44px;min-width:44px;position:relative;gap:.45rem}
-      .cloud-btn .av{width:24px;height:24px;border:2px solid #000;object-fit:cover;background:#fff;flex:none}
-      .cloud-btn .dot{width:10px;height:10px;border:2px solid #000;background:var(--mint);position:absolute;top:-4px;inset-inline-start:-4px}
+      .cloud-btn .av{width:24px;height:24px;border:2px solid var(--accent-border,#000);object-fit:cover;background:var(--surface,#fff);flex:none}
+      .cloud-btn .dot{width:10px;height:10px;border:2px solid var(--accent-border,#000);background:var(--mint);position:absolute;top:-4px;inset-inline-start:-4px}
       .cloud-btn.st-syncing .dot{background:var(--yellow);animation:cblink .6s steps(2,end) infinite}
       .cloud-btn.st-needs_auth .dot,.cloud-btn.st-error .dot{background:var(--coral)}
       .cloud-btn.st-pending .dot{background:var(--purple)}
+      :root[data-theme="dark"] .cloud-btn .dot{background:#2DD4BF}
+      :root[data-theme="dark"] .cloud-btn.st-syncing .dot{background:#EAB308}
+      :root[data-theme="dark"] .cloud-btn.st-needs_auth .dot,:root[data-theme="dark"] .cloud-btn.st-error .dot{background:#F43F5E}
+      :root[data-theme="dark"] .cloud-btn.st-pending .dot{background:#A855F7}
       @keyframes cblink{50%{opacity:.25}}
-      .cloud-profile{display:flex;align-items:center;gap:.8rem;background:var(--bg);border:3px solid #000;box-shadow:4px 4px 0 #000;padding:.8rem}
-      .cloud-profile .av-lg{width:54px;height:54px;border:3px solid #000;background:var(--yellow);display:grid;place-items:center;font-weight:900;font-size:1.4rem;flex:none;overflow:hidden}
+      .cloud-profile{display:flex;align-items:center;gap:.8rem;background:var(--surface-2,var(--bg));color:var(--ink);border:3px solid var(--border,#000);box-shadow:4px 4px 0 var(--shadow,#000);padding:.8rem}
+      .cloud-profile .av-lg{width:54px;height:54px;border:3px solid var(--border,#000);background:var(--yellow);color:var(--ink-accent,#000);display:grid;place-items:center;font-weight:900;font-size:1.4rem;flex:none;overflow:hidden}
       .cloud-profile .av-lg img{width:100%;height:100%;object-fit:cover;display:block}
       .cloud-profile .meta{min-width:0;flex:1}
       .cloud-profile .nm{font-weight:900;font-size:1.05rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      .cloud-profile .em{font-size:.82rem;font-weight:700;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
-      .cloud-stat{display:flex;flex-direction:column;gap:.45rem;border:3px solid #000;padding:.75rem;background:#fff}
+      .cloud-profile .em{font-size:.82rem;font-weight:700;color:var(--muted,inherit);opacity:.9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
+      .cloud-stat{display:flex;flex-direction:column;gap:.45rem;border:3px solid var(--border,#000);padding:.75rem;background:var(--surface-2,#fff);color:var(--ink)}
       .cloud-stat .line{display:flex;justify-content:space-between;align-items:center;gap:.5rem;font-weight:800;font-size:.9rem}
-      .cloud-prog{background:var(--yellow);border:3px solid #000;padding:.6rem .75rem;font-weight:800;display:flex;align-items:center;gap:.55rem}
-      .cloud-note{background:var(--bg);border:3px dashed #000;padding:.75rem;font-size:.86rem;font-weight:700;line-height:1.55}
+      .cloud-prog{background:var(--yellow);color:var(--ink-accent,#000);border:3px solid var(--border,#000);padding:.6rem .75rem;font-weight:800;display:flex;align-items:center;gap:.55rem}
+      .cloud-note{background:var(--surface-2,var(--bg));color:var(--ink);border:3px dashed var(--border,#000);padding:.75rem;font-size:.86rem;font-weight:700;line-height:1.55}
       @media (max-width:700px){
         .cloud-btn{order:2;width:44px;padding:0}
         .cloud-btn .cloud-lbl{display:none}
@@ -151,7 +188,173 @@
   }
 
   /* ===================================================================
-     تحميل مكتبة Google Identity Services والمصادقة
+     المصادقة عبر Cloudflare Worker (جلسة دائمة + تجديد تلقائي صامت)
+     =================================================================== */
+  function fromBase64UrlText(str) {
+    let b64 = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function applyAuthPayload(payload) {
+    if (!payload || !payload.access_token) {
+      throw new Error('بيانات تسجيل الدخول غير مكتملة.');
+    }
+    saveSessionToken(payload.access_token, payload.expires_in);
+    if (payload.sealed_token) saveSealedToken(payload.sealed_token);
+    if (payload.user && payload.user.email) {
+      const prevEmail = user && user.email;
+      user = {
+        name: payload.user.name || payload.user.email || 'مستخدم Google',
+        email: payload.user.email || '',
+        picture: payload.user.picture || ''
+      };
+      saveJSON(LS_USER, user);
+      if (prevEmail && prevEmail !== user.email) {
+        syncState.folderId = null;
+        syncState.folderEmail = null;
+        saveJSON(LS_META, syncState);
+      }
+    }
+    return payload.access_token;
+  }
+
+  function consumeAuthHash() {
+    const h = location.hash || '';
+    if (!h.startsWith('#pdf_auth=')) return null;
+    const raw = decodeURIComponent(h.slice('#pdf_auth='.length));
+    try { history.replaceState(null, '', '#/'); } catch (e) { location.hash = '#/'; }
+    try {
+      const payload = JSON.parse(fromBase64UrlText(raw));
+      if (payload && payload.type === 'pdf-auth-ok' && payload.access_token) {
+        applyAuthPayload(payload);
+        return { ok: true };
+      }
+      if (payload && payload.type === 'pdf-auth-error') {
+        return { ok: false, error: payload.error };
+      }
+    } catch (e) {
+      console.warn('Invalid auth hash payload:', e);
+    }
+    return null;
+  }
+
+  async function refreshAccessToken() {
+    if (!canSilentRefresh()) throw new Error('AUTH_REQUIRED');
+    if (!navigator.onLine) throw new Error('أنت غير متصل بالإنترنت.');
+    if (refreshPromise) return refreshPromise;
+
+    refreshPromise = (async () => {
+      const res = await fetch(workerUrl() + '/auth/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sealed_token: sealedToken })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 || data.error === 'invalid_grant') {
+        clearSessionToken();
+        clearSealedToken();
+        status = 'needs_auth';
+        updateCloudButton();
+        throw new Error('AUTH_REQUIRED');
+      }
+      if (!res.ok || !data.access_token) {
+        throw new Error(data.message || 'تعذّر تجديد جلسة الدخول تلقائياً.');
+      }
+      saveSessionToken(data.access_token, data.expires_in);
+      if (data.sealed_token) saveSealedToken(data.sealed_token);
+      return accessToken;
+    })();
+
+    try {
+      return await refreshPromise;
+    } finally {
+      refreshPromise = null;
+    }
+  }
+
+  function openWorkerAuth({ forceSelect = false } = {}) {
+    const base = workerUrl();
+    const wOrigin = new URL(base).origin;
+    const returnTo = location.origin + location.pathname;
+    const isIOSStandalone = (window.navigator.standalone === true) ||
+      (/iPad|iPhone|iPod/.test(navigator.userAgent || '') && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+
+    const buildUrl = mode => {
+      const u = new URL(base + '/auth/start');
+      u.searchParams.set('return_to', returnTo);
+      u.searchParams.set('mode', mode);
+      if (forceSelect || !user) u.searchParams.set('select', '1');
+      else if (user && user.email) u.searchParams.set('hint', user.email);
+      return u.toString();
+    };
+
+    // في وضع تطبيق iOS المثبّت: إعادة التوجيه المباشر أضمن من النوافذ المنبثقة
+    if (isIOSStandalone) {
+      window.location.href = buildUrl('redirect');
+      return new Promise(() => {});
+    }
+
+    const w = 500, h = 640;
+    const left = Math.max(0, Math.round((screen.width - w) / 2));
+    const top = Math.max(0, Math.round((screen.height - h) / 2));
+    const popup = window.open(
+      buildUrl('popup'),
+      'pdf-google-oauth',
+      `width=${w},height=${h},left=${left},top=${top},scrollbars=yes,resizable=yes`
+    );
+
+    // إذا منع المتصفح النافذة المنبثقة: تحول تلقائياً لنفس التبويب
+    if (!popup) {
+      window.location.href = buildUrl('redirect');
+      return new Promise(() => {});
+    }
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let poll = null;
+      const cleanup = () => {
+        window.removeEventListener('message', onMsg);
+        if (poll) clearInterval(poll);
+      };
+      const done = (ok, val) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        ok ? resolve(val) : reject(val);
+      };
+      const onMsg = ev => {
+        if (ev.origin !== wOrigin) return;
+        const d = ev.data;
+        if (!d || typeof d !== 'object') return;
+        if (d.type === 'pdf-auth-ok') {
+          try {
+            const tok = applyAuthPayload(d);
+            done(true, tok);
+          } catch (err) {
+            done(false, err);
+          }
+        } else if (d.type === 'pdf-auth-error') {
+          const msg = d.error === 'access_denied'
+            ? 'تم إلغاء منح الصلاحية من حساب Google.'
+            : ('تعذّر إكمال تسجيل الدخول: ' + (d.error || ''));
+          done(false, new Error(msg));
+        }
+      };
+      window.addEventListener('message', onMsg);
+      poll = setInterval(() => {
+        if (popup.closed) {
+          done(false, new Error('تم إغلاق نافذة تسجيل الدخول قبل إكمالها.'));
+        }
+      }, 450);
+    });
+  }
+
+  /* ===================================================================
+     المصادقة الاحتياطية عبر GIS (في حال عدم ضبط WORKER_URL بعد)
      =================================================================== */
   function loadGIS() {
     if (window.google && window.google.accounts && window.google.accounts.oauth2) {
@@ -173,6 +376,23 @@
 
   async function requestToken({ interactive = true, forceSelect = false } = {}) {
     if (hasValidToken() && !forceSelect) return accessToken;
+
+    // 1) جرّب التجديد التلقائي الصامت عبر Cloudflare Worker أولاً
+    if (!forceSelect && canSilentRefresh()) {
+      try {
+        return await refreshAccessToken();
+      } catch (e) {
+        if (!interactive || e.message !== 'AUTH_REQUIRED') throw e;
+      }
+    }
+
+    // 2) إذا كان Cloudflare Worker مضبوطاً ومطلوب تفاعل مستخدم: افتح مسار الـ Worker
+    if (hasWorker()) {
+      if (!interactive) throw new Error('AUTH_REQUIRED');
+      return openWorkerAuth({ forceSelect });
+    }
+
+    // 3) خطة بديلة (بدون Worker): Google Identity Services المباشر
     if (!isConfigured()) throw new Error('لم يتم ضبط GOOGLE CLIENT ID في ملف js/drive-config.js بعد.');
     await loadGIS();
 
@@ -236,18 +456,26 @@
   }
 
   /* ===================================================================
-     عمليات Google Drive API
+     عمليات Google Drive API (مع إعادة محاولة تلقائية عند انتهاء الساعة)
      =================================================================== */
-  async function driveFetch(url, opts = {}) {
+  async function driveFetch(url, opts = {}, retried = false) {
     if (!hasValidToken()) {
-      status = 'needs_auth';
-      updateCloudButton();
-      throw new Error('AUTH_REQUIRED');
+      if (canSilentRefresh() && navigator.onLine) {
+        await refreshAccessToken();
+      } else {
+        status = 'needs_auth';
+        updateCloudButton();
+        throw new Error('AUTH_REQUIRED');
+      }
     }
     const headers = Object.assign({ Authorization: 'Bearer ' + accessToken }, opts.headers || {});
     const res = await fetch(url, Object.assign({}, opts, { headers }));
     if (res.status === 401) {
       clearSessionToken();
+      if (!retried && canSilentRefresh() && navigator.onLine) {
+        await refreshAccessToken();
+        return driveFetch(url, opts, true);
+      }
       status = 'needs_auth';
       updateCloudButton();
       throw new Error('AUTH_REQUIRED');
@@ -346,7 +574,6 @@
       appProperties: { app: 'pdf-controller', lectureId: lecture.id }
     };
 
-    // 1) Resumable Upload — يدعم جميع أحجام ملفات الـ PDF بدون استهلاك ذاكرة إضافي
     const initRes = await driveFetch(`${DRIVE_UPLOAD}/files?uploadType=resumable&fields=id`, {
       method: 'POST',
       headers: {
@@ -371,7 +598,6 @@
       return out.id;
     }
 
-    // 2) خطة بديلة للملفات <= 5MB إذا حجب المتصفح ترويسة Location
     if (blob.size <= 5 * 1024 * 1024) {
       const cRes = await driveFetch(`${DRIVE_API}/files?fields=id`, {
         method: 'POST',
@@ -403,7 +629,7 @@
     if (!driveFileId) return;
     try {
       await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(driveFileId)}`, { method: 'DELETE' });
-    } catch (e) { /* تجاهل إذا كان محذوفاً مسبقاً */ }
+    } catch (e) {}
   }
 
   /* ===================================================================
@@ -442,14 +668,25 @@
 
     try {
       if (!hasValidToken()) {
-        if (!interactive) {
+        if (canSilentRefresh()) {
+          statusText = 'جاري تجديد الجلسة تلقائياً…';
+          updateCloudButton();
+          try {
+            await refreshAccessToken();
+          } catch (e) {
+            if (!interactive || e.message !== 'AUTH_REQUIRED') throw e;
+            await requestToken({ interactive: true });
+            if (!user) await fetchUserInfo();
+          }
+        } else if (!interactive) {
           status = 'needs_auth';
           statusText = 'يرجى تجديد تسجيل الدخول للمزامنة';
           updateCloudButton();
           return false;
+        } else {
+          await requestToken({ interactive: true });
+          if (!user) await fetchUserInfo();
         }
-        await requestToken({ interactive: true });
-        if (!user) await fetchUserInfo();
       }
 
       statusText = 'جاري فحص ملفات السحابة…';
@@ -687,8 +924,9 @@
     if (!user || !navigator.onLine) return;
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
-      if (hasValidToken()) syncNow({ interactive: false, silent: true });
-      else {
+      if (hasValidToken() || canSilentRefresh()) {
+        syncNow({ interactive: false, silent: true });
+      } else {
         status = 'needs_auth';
         updateCloudButton();
       }
@@ -709,7 +947,7 @@
     }
     try {
       await requestToken({ interactive: true, forceSelect: !user });
-      await fetchUserInfo();
+      if (!user) await fetchUserInfo();
       app.closeModal();
       app.toast(`أهلاً ${user.name}! جاري مزامنة محاضراتك…`, 'success', 3500);
       await syncNow({ interactive: true, silent: false });
@@ -720,7 +958,9 @@
 
   async function signOut(wipeLocal) {
     const tok = accessToken;
+    const oldSealed = sealedToken;
     clearSessionToken();
+    clearSealedToken();
     user = null;
     syncState = { lastSyncAt: 0, folderId: null, folderEmail: null, pending: false };
     tombstones = { subjects: {}, lectures: {}, driveDeletes: [] };
@@ -731,7 +971,13 @@
     statusText = '';
 
     try {
-      if (tok && window.google && window.google.accounts && window.google.accounts.oauth2) {
+      if (oldSealed && hasWorker() && navigator.onLine) {
+        fetch(workerUrl() + '/auth/revoke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sealed_token: oldSealed })
+        }).catch(() => {});
+      } else if (tok && window.google && window.google.accounts && window.google.accounts.oauth2) {
         window.google.accounts.oauth2.revoke(tok, () => {});
       }
     } catch (e) {}
@@ -786,7 +1032,7 @@
             <div class="cloud-note">
               • تُحفظ ملفاتك داخل <b>Google Drive الخاص بك</b> (15 GB مجاناً).<br>
               • صلاحية آمنة (<span class="mono">drive.file</span>): التطبيق يرى فقط المجلد الذي ينشئه ولا يمكنه الاطلاع على أي ملفات أخرى بحسابك.<br>
-              • تبقى كل المحاضرات محفوظة محلياً للعمل بدون إنترنت.
+              • تبقى كل المحاضرات محفوظة محلياً للعمل بدون إنترنت.${hasWorker() ? '<br>• <b>جلسة دائمة:</b> تتجدد تلقائياً بالخلفية دون الحاجة لإعادة الدخول.' : ''}
             </div>
             <div class="modal-foot">
               <button class="btn btn-lg btn-yellow grow" id="btnGoogleSignIn">${app.ic('log-in')} تسجيل الدخول بحساب Google</button>
@@ -803,6 +1049,11 @@
       : 'لم تتم بعد';
     const syncedCount = app.state.lectures.filter(l => l.driveFileId).length;
     const initial = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
+    const sessionType = canSilentRefresh()
+      ? 'دائمة (تجديد تلقائي ✔)'
+      : hasWorker()
+      ? 'تحتاج تفعيل الجلسة الدائمة'
+      : 'مؤقتة (ساعة واحدة)';
 
     const m = app.openModal({
       cls: 'modal-sm',
@@ -821,12 +1072,14 @@
           </div>
           <div class="cloud-stat">
             <div class="line"><span>الحالة</span><span id="cloudLiveStatus" class="badge">${app.esc(defaultStatusLabel())}</span></div>
+            <div class="line"><span>الجلسة</span><span class="badge">${app.esc(sessionType)}</span></div>
             <div class="line"><span>آخر مزامنة</span><span class="mono badge">${app.esc(lastStr)}</span></div>
             <div class="line"><span>المحاضرات بالسحابة</span><span class="mono badge">${syncedCount}/${app.state.lectures.length}</span></div>
           </div>
           <button class="btn btn-lg btn-mint btn-block" id="btnSyncNow" ${syncing ? 'disabled' : ''}>
             ${app.ic('refresh-cw')} ${status === 'needs_auth' ? 'تجديد الجلسة ومزامنة الآن' : 'مزامنة الآن'}
           </button>
+          ${hasWorker() && !sealedToken ? `<button class="btn btn-sm btn-yellow btn-block" id="btnUpgradePermanent">${app.ic('shield-check')} تفعيل الدخول الدائم (مرة واحدة فقط)</button>` : ''}
           <div class="modal-foot">
             <button class="btn btn-sm grow" id="btnSignOutKeep">${app.ic('log-out')} خروج (إبقاء ملفاتي هنا)</button>
             <button class="btn btn-sm btn-coral grow" id="btnSignOutWipe">${app.ic('trash-2')} خروج ومسح الجهاز</button>
@@ -838,6 +1091,19 @@
       app.closeModal();
       await syncNow({ interactive: true, silent: false });
     });
+    const upgBtn = m.querySelector('#btnUpgradePermanent');
+    if (upgBtn) {
+      upgBtn.addEventListener('click', async () => {
+        app.closeModal();
+        try {
+          await openWorkerAuth({ forceSelect: false });
+          app.toast('تم تفعيل الجلسة الدائمة بنجاح ✔', 'success', 3500);
+          await syncNow({ interactive: false, silent: true });
+        } catch (e) {
+          app.toast(e.message || 'تعذّر تفعيل الجلسة الدائمة.', 'error', 6000);
+        }
+      });
+    }
     m.querySelector('#btnSignOutKeep').addEventListener('click', () => signOut(false));
     m.querySelector('#btnSignOutWipe').addEventListener('click', async () => {
       const ok = await app.confirmDialog({
@@ -860,18 +1126,39 @@
     injectStyles();
     loadSessionToken();
 
+    // التقاط عودة المصادقة في وضع Redirect (للموبايل / iOS PWA)
+    const hashRes = consumeAuthHash();
+    if (hashRes && hashRes.ok && user) {
+      app.toast(`أهلاً ${user.name}! تم تفعيل المزامنة الدائمة ✔`, 'success', 4000);
+      status = 'synced';
+      updateCloudButton();
+      setTimeout(() => syncNow({ interactive: false, silent: false }), 400);
+      return;
+    } else if (hashRes && !hashRes.ok) {
+      app.toast('تعذّر إكمال تسجيل الدخول: ' + (hashRes.error || ''), 'error', 6000);
+    }
+
     if (user) {
-      status = hasValidToken() ? (syncState.pending ? 'pending' : 'synced') : 'needs_auth';
+      status = (hasValidToken() || canSilentRefresh())
+        ? (syncState.pending ? 'pending' : 'synced')
+        : 'needs_auth';
     }
     updateCloudButton();
 
     window.addEventListener('online', () => {
-      if (user && hasValidToken()) syncNow({ interactive: false, silent: true });
+      if (user && (hasValidToken() || canSilentRefresh())) syncNow({ interactive: false, silent: true });
       else updateCloudButton();
     });
     window.addEventListener('offline', updateCloudButton);
 
-    if (user && navigator.onLine && hasValidToken()) {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !user || !navigator.onLine) return;
+      if (syncState.pending || (canSilentRefresh() && !hasValidToken())) {
+        syncNow({ interactive: false, silent: true });
+      }
+    });
+
+    if (user && navigator.onLine && (hasValidToken() || canSilentRefresh())) {
       setTimeout(() => syncNow({ interactive: false, silent: true }), 800);
     }
   }

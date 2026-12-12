@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFDE00">
-<meta name="color-scheme" content="light">
+<meta name="theme-color" id="metaThemeColor" content="#FFDE00">
+<meta name="color-scheme" content="light dark">
 <meta name="description" content="نظّم محاضرات الجامعة (PDF) حسب المواد واقرأها مباشرة. يعمل بدون إنترنت وتبقى ملفاتك على جهازك.">
 <meta name="application-name" content="محاضراتي">
 <meta name="mobile-web-app-capable" content="yes">
@@ -20,18 +20,103 @@
 <link rel="stylesheet" href="./assets/fonts/fonts.css">
 <script src="./lib/lucide.min.js"></script>
 <script src="./lib/pdf.min.js"></script>
+<script>
+(function(){
+  try {
+    if (localStorage.getItem('pdf-theme') === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+      var m = document.getElementById('metaThemeColor');
+      if (m) m.setAttribute('content', '#0E131D');
+    }
+  } catch (e) {}
+})();
+</script>
 <style>
 :root{
-  --bg:#FFFDF5; --ink:#000000;
-  --yellow:#FFDE00; --coral:#FF5E5B; --mint:#00F5D4; --purple:#A855F7; --blue:#3B82F6;
+  --bg:#FFFDF5;
+  --surface:#FFFFFF;
+  --surface-2:#FFFDF5;
+  --btn-bg:#FFFFFF;
+  --toast-info:#FFDE00;
+  --surface-read:#F2FFFC;
+  --input-focus:#FFF9C4;
+  --ink:#000000;
+  --ink-accent:#000000;
+  --muted:#555555;
+  --border:#000000;
+  --shadow:#000000;
+  --accent-border:#000000;
+  --accent-shadow:#000000;
+  --dot:rgba(0,0,0,.2);
+  --dz-stripe:rgba(255,222,0,.35);
+  --overlay:rgba(0,0,0,.62);
+  --backdrop:rgba(0,0,0,.6);
+  --progress-fill:#000000;
+  --inv-bg:#000000;
+  --inv-ink:#FFFFFF;
+  --hero-bg:#FFDE00;
+  --hero-deco:#FF5E5B;
+  --side-head-bg:#FFDE00;
+  --sticker-bg:#000000;
+  --sticker-ink:#FFFFFF;
+  --pdf-bg:#E8E2CF;
+  --pdf-dot:rgba(0,0,0,.22);
+  --pdf-msg-bg:rgba(255,253,245,.94);
+  --iframe-bg:#dddddd;
+  --yellow:#FFDE00;
+  --coral:#FF5E5B;
+  --mint:#00F5D4;
+  --purple:#A855F7;
+  --blue:#3B82F6;
+  --warn:#FFB347;
   --bw:3px;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0E131D;
+  --surface:#151C2A;
+  --surface-2:#1C2536;
+  --btn-bg:#1C2536;
+  --toast-info:#1B3B73;
+  --surface-read:#0F2625;
+  --input-focus:#1E2A3F;
+  --ink:#EDF2F7;
+  --ink-accent:#F8FAFC;
+  --muted:#94A3B8;
+  --border:#36455E;
+  --shadow:#030508;
+  --accent-border:#526585;
+  --accent-shadow:#030508;
+  --dot:rgba(148,163,184,.12);
+  --dz-stripe:rgba(122,29,50,.18);
+  --overlay:rgba(3,5,10,.82);
+  --backdrop:rgba(3,5,10,.78);
+  --progress-fill:#1D7A70;
+  --inv-bg:#1D3E78;
+  --inv-ink:#F8FAFC;
+  --hero-bg:#152340;
+  --hero-deco:#7A1D32;
+  --side-head-bg:#152340;
+  --sticker-bg:#7A1D32;
+  --sticker-ink:#FFE4E6;
+  --pdf-bg:#0A0E16;
+  --pdf-dot:rgba(148,163,184,.09);
+  --pdf-msg-bg:rgba(14,19,29,.95);
+  --iframe-bg:#111622;
+  --yellow:#6B460B;
+  --coral:#7A1D32;
+  --mint:#0E4F48;
+  --purple:#4B216E;
+  --blue:#1B3B73;
+  --warn:#753A0E;
 }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
+:root[data-theme="dark"],:root[data-theme="dark"] body{scrollbar-color:#36455E #0E131D}
 body{
   font-family:'Cairo','IBM Plex Sans Arabic',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
   background-color:var(--bg);
-  background-image:radial-gradient(rgba(0,0,0,.2) 1.3px,transparent 1.3px);
+  background-image:radial-gradient(var(--dot) 1.3px,transparent 1.3px);
   background-size:22px 22px;
   color:var(--ink);font-weight:600;line-height:1.55;min-height:100vh;
   -webkit-font-smoothing:antialiased;
@@ -45,222 +130,254 @@ a{color:inherit}
 :focus-visible{outline:3px solid var(--purple);outline-offset:3px}
 
 /* ---------- Layout ---------- */
-.app{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:100vh}
+.app{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh}.app.sidebar-open{grid-template-columns:330px minmax(0,1fr)}
 .sidebar{
-  position:sticky;top:0;height:100vh;overflow-y:auto;background:#fff;
-  border-inline-end:var(--bw) solid #000;display:flex;flex-direction:column;z-index:40;
+  position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--surface);
+  border-inline-end:var(--bw) solid var(--border);display:none;flex-direction:column;z-index:40;
 }
-.side-head{padding:1rem;border-bottom:var(--bw) solid #000;background:var(--yellow);display:flex;align-items:center;gap:.75rem}
-.logo{width:48px;height:48px;background:#fff;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;display:grid;place-items:center;font-size:1.6rem;transform:rotate(-4deg);flex:none}
+.app.sidebar-open .sidebar{display:flex}
+.side-head{padding:1rem;border-bottom:var(--bw) solid var(--border);background:var(--side-head-bg);color:var(--ink-accent);display:flex;align-items:center;gap:.75rem}
+.logo{width:48px;height:48px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--accent-border);box-shadow:4px 4px 0 var(--accent-shadow);display:grid;place-items:center;font-size:1.6rem;transform:rotate(-4deg);flex:none}
 .brand{font-weight:900;font-size:1.35rem;line-height:1.1}
-.brand small{display:block;font-weight:700;font-size:.75rem}
-.side-close{display:none;margin-inline-start:auto}
+.brand small{display:block;font-weight:700;font-size:.75rem;opacity:.85}
+.side-close{display:inline-flex;margin-inline-start:auto;background:var(--surface);color:var(--ink);border-color:var(--accent-border);box-shadow:3px 3px 0 var(--accent-shadow)}
 .side-body{padding:1rem;display:flex;flex-direction:column;gap:.9rem;flex:1}
 .side-title{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:.95rem;letter-spacing:.02em}
 .side-list{display:flex;flex-direction:column;gap:.8rem;padding-bottom:.4rem}
-.side-empty{border:var(--bw) dashed #000;padding:1rem;text-align:center;font-weight:700;background:var(--bg)}
-.side-foot{padding:1rem;border-top:var(--bw) solid #000;background:var(--bg);display:flex;flex-direction:column;gap:.7rem}
+.side-empty{border:var(--bw) dashed var(--border);padding:1rem;text-align:center;font-weight:700;background:var(--surface-2);color:var(--muted)}
+.side-foot{padding:1rem;border-top:var(--bw) solid var(--border);background:var(--bg);display:flex;flex-direction:column;gap:.7rem}
 .usage{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:.9rem}
 
 .subj{
-  display:flex;align-items:center;gap:.65rem;padding:.55rem .65rem;background:var(--c);
-  border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;text-decoration:none;font-weight:800;
-  transition:transform .08s,box-shadow .08s;border-radius:2px;position:relative;
+  display:flex;align-items:center;gap:.65rem;padding:.55rem .65rem;background:var(--c);color:var(--ink-accent);
+  border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);text-decoration:none;font-weight:800;
+  transition:transform .08s,box-shadow .08s,filter .12s;border-radius:2px;position:relative;
 }
-.subj:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
-.subj:active{transform:translate(4px,4px);box-shadow:0 0 0 #000}
-.subj.active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000;outline:var(--bw) solid #000;outline-offset:3px}
-.subj-ic{width:38px;height:38px;background:#fff;border:var(--bw) solid #000;display:grid;place-items:center;font-size:1.2rem;flex:none}
+.subj:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow)}
+.subj:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--shadow)}
+.subj.active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow);outline:var(--bw) solid var(--border);outline-offset:3px}
+.subj-ic{width:38px;height:38px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--accent-border);display:grid;place-items:center;font-size:1.2rem;flex:none}
 .subj-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1.02rem}
-.subj-count{background:#fff;border:var(--bw) solid #000;min-width:2.1rem;text-align:center;padding:0 .35rem;font-size:.9rem;line-height:1.55rem}
+.subj-count{background:var(--surface);color:var(--ink);border:var(--bw) solid var(--accent-border);min-width:2.1rem;text-align:center;padding:0 .35rem;font-size:.9rem;line-height:1.55rem}
 
 .main{min-width:0;display:flex;flex-direction:column}
 .topbar{
-  position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:var(--bw) solid #000;
+  position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:var(--bw) solid var(--border);
   padding:.8rem 1.25rem;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;
 }
-.menu-btn{display:none}
+.menu-btn{display:inline-flex}
+.theme-btn{min-height:44px;min-width:44px;width:44px;height:44px;padding:0}
 .search{position:relative;flex:1 1 260px;min-width:200px}
-.search .ic{position:absolute;inset-inline-start:.85rem;top:50%;transform:translateY(-50%);pointer-events:none}
+.search .ic{position:absolute;inset-inline-start:.85rem;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
 .search input{padding-inline-start:2.6rem;padding-inline-end:2.6rem}
-.search .clear{position:absolute;inset-inline-end:.45rem;top:50%;transform:translateY(-50%);padding:.15rem .35rem;box-shadow:none;border-width:2px}
+.search .clear{position:absolute;inset-inline-end:.45rem;top:50%;transform:translateY(-50%);padding:.15rem .35rem;box-shadow:none;border-width:2px;background:var(--surface-2)}
 .search .clear:hover,.search .clear:active{transform:translateY(-50%)}
 .content{padding:1.5rem 1.25rem 3rem;max-width:1280px;width:100%;margin:0 auto}
 
 /* ---------- Primitives ---------- */
-.card{background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;border-radius:2px}
+.card{background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);border-radius:2px}
 .card.hover{transition:transform .08s,box-shadow .08s}
-.card.hover:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 #000}
+.card.hover:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--shadow)}
 
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:.5rem;cursor:pointer;
-  background:#fff;color:#000;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;border-radius:2px;
+  background:var(--btn-bg);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);border-radius:2px;
   padding:.5rem 1rem;font-weight:800;line-height:1.3;text-decoration:none;
-  transition:transform .08s,box-shadow .08s,background-color .08s;user-select:none;
+  transition:transform .08s,box-shadow .08s,background-color .1s,color .1s,filter .1s;user-select:none;
 }
-.btn:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
-.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 #000}
+.btn:hover{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow)}
+:root[data-theme="dark"] .btn:hover{filter:brightness(1.12)}
+.btn:active{transform:translate(4px,4px);box-shadow:0 0 0 var(--shadow)}
 .btn:disabled,.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed;pointer-events:none}
 .btn-sm{padding:.3rem .65rem;font-size:.9rem}
 .btn-lg{padding:.75rem 1.4rem;font-size:1.1rem;font-weight:900}
 .btn-icon{padding:.45rem;width:2.5rem;height:2.5rem}
-.btn-yellow{background:var(--yellow)} .btn-coral{background:var(--coral)} .btn-mint{background:var(--mint)}
-.btn-purple{background:var(--purple)} .btn-blue{background:var(--blue)} .btn-black{background:#000;color:#fff}
+.btn-yellow{background:var(--yellow);color:var(--ink-accent)}
+.btn-coral{background:var(--coral);color:var(--ink-accent)}
+.btn-mint{background:var(--mint);color:var(--ink-accent)}
+.btn-purple{background:var(--purple);color:var(--ink-accent)}
+.btn-blue{background:var(--blue);color:var(--ink-accent)}
+.btn-black{background:var(--inv-bg);color:var(--inv-ink)}
 .btn-block{width:100%}
+
+/* حدود ملوّنة متناسقة للأزرار والبطاقات بالوضع الليلي */
+:root[data-theme="dark"] .btn-yellow{border-color:#9C6A19;color:#FEF3C7}
+:root[data-theme="dark"] .btn-coral{border-color:#A8324C;color:#FFE4E6}
+:root[data-theme="dark"] .btn-mint{border-color:#1D7A70;color:#CCFBF1}
+:root[data-theme="dark"] .btn-purple{border-color:#743CA3;color:#F3E8FF}
+:root[data-theme="dark"] .btn-blue{border-color:#345FA8;color:#DBEAFE}
 
 .field{display:flex;flex-direction:column;gap:.35rem;font-weight:800}
 .field>span.lbl{font-size:.95rem}
-.field .hint{font-weight:600;font-size:.8rem;opacity:.75}
+.field .hint{font-weight:600;font-size:.8rem;color:var(--muted)}
 .input,select.input{
-  width:100%;background:#fff;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;border-radius:2px;
-  padding:.6rem .8rem;font-weight:700;transition:box-shadow .08s,background-color .08s,transform .08s;
+  width:100%;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);border-radius:2px;
+  padding:.6rem .8rem;font-weight:700;transition:box-shadow .08s,background-color .08s,transform .08s,border-color .08s;
 }
-.input::placeholder{color:#555;font-weight:600}
-.input:focus{outline:none;background:#FFF9C4;box-shadow:6px 6px 0 #000;transform:translate(-1px,-1px)}
+.input::placeholder{color:var(--muted);font-weight:600}
+.input:focus{outline:none;background:var(--input-focus);box-shadow:6px 6px 0 var(--shadow);transform:translate(-1px,-1px)}
+:root[data-theme="dark"] .input:focus{border-color:#4A74B8;box-shadow:5px 5px 0 var(--shadow)}
 select.input{cursor:pointer;padding-inline-end:.5rem}
 
-.badge{display:inline-flex;align-items:center;gap:.35rem;border:2px solid #000;background:#fff;padding:.05rem .55rem;font-weight:800;font-size:.82rem;line-height:1.5;border-radius:2px}
-.sticker{display:inline-block;background:#000;color:#fff;padding:.1rem .7rem;font-weight:900;transform:rotate(-3deg);border:var(--bw) solid #000}
+.badge{display:inline-flex;align-items:center;gap:.35rem;border:2px solid var(--border);background:var(--surface-2);color:var(--ink);padding:.05rem .55rem;font-weight:800;font-size:.82rem;line-height:1.5;border-radius:2px}
+.sticker{display:inline-block;background:var(--sticker-bg);color:var(--sticker-ink);padding:.12rem .75rem;font-weight:900;transform:rotate(-3deg);border:var(--bw) solid var(--accent-border)}
 
 .grid{display:grid;gap:1.4rem;grid-template-columns:repeat(auto-fill,minmax(285px,1fr))}
 .grid-stats{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 .section-title{display:flex;align-items:center;gap:.7rem;font-size:1.45rem;font-weight:900;margin:2.2rem 0 1.1rem;flex-wrap:wrap}
 .section-title:first-child{margin-top:0}
-.section-title .bar{flex:1;height:var(--bw);background:#000;min-width:30px}
+.section-title .bar{flex:1;height:var(--bw);background:var(--border);min-width:30px}
 
 /* ---------- Home ---------- */
-.hero{background:var(--yellow);padding:1.6rem;display:flex;flex-direction:column;gap:.9rem;position:relative;overflow:hidden}
+.hero{background:var(--hero-bg);color:var(--ink-accent);padding:1.6rem;display:flex;flex-direction:column;gap:.9rem;position:relative;overflow:hidden}
+:root[data-theme="dark"] .hero{border-color:#345082;background-image:radial-gradient(rgba(148,163,184,.12) 1.2px,transparent 1.2px);background-size:18px 18px}
 .hero h1{font-size:clamp(1.7rem,4vw,2.6rem);font-weight:900;line-height:1.2}
-.hero p{font-size:1.05rem;max-width:60ch;font-weight:700}
+.hero p{font-size:1.05rem;max-width:60ch;font-weight:700;opacity:.92}
 .hero .acts{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:.3rem}
-.hero .deco{position:absolute;inset-inline-end:-18px;top:-18px;width:120px;height:120px;background:var(--coral);border:var(--bw) solid #000;transform:rotate(14deg);display:grid;place-items:center;font-size:3rem}
-.stat{padding:1.1rem;display:flex;flex-direction:column;gap:.35rem}
+.hero .acts .btn{border-color:var(--accent-border);box-shadow:4px 4px 0 var(--accent-shadow)}
+:root[data-theme="dark"] .hero .acts .btn-coral{border-color:#A8324C}
+.hero .acts .btn:hover{box-shadow:1px 1px 0 var(--accent-shadow)}
+.hero .acts .btn:active{box-shadow:0 0 0 var(--accent-shadow)}
+.hero .deco{position:absolute;inset-inline-end:-18px;top:-18px;width:120px;height:120px;background:var(--hero-deco);border:var(--bw) solid var(--accent-border);transform:rotate(14deg);display:grid;place-items:center;font-size:3rem}
+.stat{padding:1.1rem;display:flex;flex-direction:column;gap:.35rem;color:var(--ink-accent)}
+:root[data-theme="dark"] .stat{border-color:rgba(255,255,255,.16)}
 .stat .k{font-weight:800;display:flex;align-items:center;gap:.5rem}
 .stat .v{font-family:'JetBrains Mono',monospace;direction:ltr;text-align:start;font-weight:800;font-size:2.2rem;line-height:1.1}
-.stat .s{font-size:.8rem;font-weight:700}
+.stat .s{font-size:.8rem;font-weight:700;opacity:.85}
 
-.subj-card{display:flex;flex-direction:column;text-decoration:none;overflow:hidden}
-.subj-card .top{background:var(--c);padding:.9rem;display:flex;align-items:center;gap:.75rem;border-bottom:var(--bw) solid #000}
-.subj-card .big{width:54px;height:54px;background:#fff;border:var(--bw) solid #000;display:grid;place-items:center;font-size:1.7rem;flex:none}
+.subj-card{display:flex;flex-direction:column;text-decoration:none;overflow:hidden;color:var(--ink)}
+.subj-card .top{background:var(--c);color:var(--ink-accent);padding:.9rem;display:flex;align-items:center;gap:.75rem;border-bottom:var(--bw) solid var(--border)}
+.subj-card .big{width:54px;height:54px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--accent-border);display:grid;place-items:center;font-size:1.7rem;flex:none}
 .subj-card h3{font-size:1.2rem;font-weight:900;overflow-wrap:anywhere;line-height:1.3}
-.subj-card .bot{padding:.9rem;display:flex;flex-direction:column;gap:.6rem}
-.progress{height:20px;border:var(--bw) solid #000;background:#fff;position:relative}
-.progress>i{display:block;height:100%;background:#000;width:0}
+.subj-card .bot{padding:.9rem;display:flex;flex-direction:column;gap:.6rem;background:var(--surface);color:var(--ink)}
+.progress{height:20px;border:var(--bw) solid var(--border);background:var(--surface-2);position:relative}
+.progress>i{display:block;height:100%;background:var(--progress-fill);width:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 
 /* ---------- Subject page ---------- */
-.subj-head{background:var(--c);padding:1.2rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
-.subj-head .big{width:76px;height:76px;background:#fff;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;display:grid;place-items:center;font-size:2.4rem;flex:none}
+.subj-head{background:var(--c);color:var(--ink-accent);padding:1.2rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}
+.subj-head .big{width:76px;height:76px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--accent-border);box-shadow:4px 4px 0 var(--accent-shadow);display:grid;place-items:center;font-size:2.4rem;flex:none}
 .subj-head h1{font-size:clamp(1.5rem,3.5vw,2.2rem);font-weight:900;line-height:1.2;overflow-wrap:anywhere}
 .subj-head .info{flex:1;min-width:200px;display:flex;flex-direction:column;gap:.55rem}
 .chips{display:flex;gap:.5rem;flex-wrap:wrap}
+.subj-head .chips .badge{background:var(--surface);color:var(--ink);border-color:var(--accent-border)}
 .subj-head .acts{display:flex;gap:.6rem;flex-wrap:wrap}
+.subj-head .acts .btn{border-color:var(--accent-border);box-shadow:4px 4px 0 var(--accent-shadow)}
+.subj-head .acts .btn:hover{box-shadow:1px 1px 0 var(--accent-shadow)}
 
 .dropzone{
-  margin-top:1.6rem;border:var(--bw) dashed #000;background:#fff;padding:1.6rem 1rem;text-align:center;cursor:pointer;
-  box-shadow:6px 6px 0 #000;transition:transform .08s,box-shadow .08s,background-color .08s;border-radius:2px;
-  background-image:repeating-linear-gradient(-45deg,rgba(255,222,0,.35) 0 12px,transparent 12px 24px);
+  margin-top:1.6rem;border:var(--bw) dashed var(--border);background:var(--surface);color:var(--ink);padding:1.6rem 1rem;text-align:center;cursor:pointer;
+  box-shadow:6px 6px 0 var(--shadow);transition:transform .08s,box-shadow .08s,background-color .08s;border-radius:2px;
+  background-image:repeating-linear-gradient(-45deg,var(--dz-stripe) 0 12px,transparent 12px 24px);
 }
-.dropzone:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 #000}
-.dropzone.dragover{background-color:var(--mint);background-image:none;transform:translate(6px,6px);box-shadow:0 0 0 #000;border-style:solid}
-.dropzone .dz-ic{width:64px;height:64px;margin:0 auto .6rem;background:var(--yellow);border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;display:grid;place-items:center}
+.dropzone:hover{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--shadow)}
+.dropzone.dragover{background-color:var(--mint);color:var(--ink-accent);background-image:none;transform:translate(6px,6px);box-shadow:0 0 0 var(--shadow);border-style:solid}
+.dropzone .dz-ic{width:64px;height:64px;margin:0 auto .6rem;background:var(--yellow);color:var(--ink-accent);border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);display:grid;place-items:center}
 .dropzone .dz-ic .ic{width:32px;height:32px}
 .dropzone h3{font-size:1.25rem;font-weight:900}
-.dropzone p{font-weight:700;margin:.2rem 0 .8rem}
+.dropzone p{font-weight:700;margin:.2rem 0 .8rem;color:var(--muted)}
+.dropzone.dragover p{color:var(--ink-accent)}
 
 .toolbar{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:1.8rem 0 1.2rem}
 .tabs{display:flex;gap:.5rem;flex-wrap:wrap}
-.tab{cursor:pointer;background:#fff;border:var(--bw) solid #000;padding:.3rem .8rem;font-weight:800;box-shadow:3px 3px 0 #000;transition:transform .08s,box-shadow .08s;border-radius:2px;display:inline-flex;gap:.45rem;align-items:center}
-.tab:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
-.tab.on{background:#000;color:#fff;box-shadow:0 0 0 #000;transform:translate(3px,3px)}
+.tab{cursor:pointer;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);padding:.3rem .8rem;font-weight:800;box-shadow:3px 3px 0 var(--shadow);transition:transform .08s,box-shadow .08s;border-radius:2px;display:inline-flex;gap:.45rem;align-items:center}
+.tab:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.tab.on{background:var(--inv-bg);color:var(--inv-ink);box-shadow:0 0 0 var(--shadow);transform:translate(3px,3px)}
 .sort{display:flex;align-items:center;gap:.5rem;font-weight:800}
-.sort select{width:auto;box-shadow:3px 3px 0 #000;padding:.3rem .6rem}
-.seg{display:inline-flex;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;background:#fff;border-radius:2px}
-.seg button{cursor:pointer;background:#fff;border:0;padding:.5rem .8rem;font-weight:800;white-space:nowrap}
-.seg button+button{border-inline-start:var(--bw) solid #000}
-.seg button.on{background:#000;color:#fff}
+.sort select{width:auto;box-shadow:3px 3px 0 var(--shadow);padding:.3rem .6rem}
+.seg{display:inline-flex;border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);background:var(--surface);border-radius:2px}
+.seg button{cursor:pointer;background:var(--surface);color:var(--ink);border:0;padding:.5rem .8rem;font-weight:800;white-space:nowrap}
+.seg button+button{border-inline-start:var(--bw) solid var(--border)}
+.seg button.on{background:var(--inv-bg);color:var(--inv-ink)}
 
 /* ---------- Lecture card ---------- */
 .lec{display:flex;flex-direction:column;overflow:hidden;position:relative}
-.lec .strip{background:var(--c);border-bottom:var(--bw) solid #000;padding:.45rem .7rem;display:flex;gap:.5rem;align-items:center;justify-content:space-between;min-height:2.6rem}
+.lec .strip{background:var(--c);color:var(--ink-accent);border-bottom:var(--bw) solid var(--border);padding:.45rem .7rem;display:flex;gap:.5rem;align-items:center;justify-content:space-between;min-height:2.6rem}
 .lec .strip .l{display:flex;gap:.45rem;align-items:center;min-width:0;font-weight:800;font-size:.85rem}
 .lec .strip .l span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lec .strip .strip-tag{background:var(--surface);color:var(--ink);border-color:var(--accent-border)}
 .lec .body{padding:.9rem;display:flex;flex-direction:column;gap:.7rem;flex:1}
 .lec h3{font-size:1.12rem;font-weight:800;line-height:1.4;overflow-wrap:anywhere}
-.lec .meta{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.85rem;font-weight:700}
+.lec .meta{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.85rem;font-weight:700;color:var(--muted)}
 .lec .meta span{display:inline-flex;align-items:center;gap:.35rem}
 .lec .acts{display:flex;gap:.5rem;margin-top:auto;padding-top:.3rem}
 .lec .acts .btn-view{flex:1}
-.lec.is-read{background:#F2FFFC}
+.lec.is-read{background:var(--surface-read)}
 .status{width:100%}
 
 /* ---------- Empty & Error ---------- */
-.empty{background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;padding:2.2rem 1.2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.8rem;border-radius:2px}
+.empty{background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);padding:2.2rem 1.2rem;text-align:center;display:flex;flex-direction:column;align-items:center;gap:.8rem;border-radius:2px}
+.empty.is-error{background:var(--coral);color:var(--ink-accent)}
+.empty.is-error .btn{border-color:var(--accent-border);box-shadow:4px 4px 0 var(--accent-shadow)}
 .empty .art{display:flex;gap:.5rem;align-items:flex-end;margin-bottom:.4rem}
-.empty .art i{display:block;border:var(--bw) solid #000;box-shadow:4px 4px 0 #000}
+.empty .art i{display:block;border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow)}
 .empty .art i:nth-child(1){width:44px;height:62px;background:var(--coral);transform:rotate(-6deg)}
 .empty .art i:nth-child(2){width:50px;height:84px;background:var(--yellow)}
 .empty .art i:nth-child(3){width:44px;height:70px;background:var(--mint);transform:rotate(5deg)}
 .empty h3{font-size:1.5rem;font-weight:900}
-.empty p{max-width:46ch;font-weight:700}
+.empty p{max-width:46ch;font-weight:700;color:var(--muted)}
+.empty.is-error p{color:var(--ink-accent)}
 .empty .acts{display:flex;gap:.7rem;flex-wrap:wrap;justify-content:center;margin-top:.3rem}
 
 /* ---------- Modal ---------- */
-.overlay{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem;overflow-y:auto}
+.overlay{position:fixed;inset:0;background:var(--overlay);z-index:100;display:flex;align-items:center;justify-content:center;padding:1rem;overflow-y:auto}
 .modal{
-  background:#fff;border:var(--bw) solid #000;box-shadow:8px 8px 0 #000;border-radius:2px;width:100%;max-width:540px;
+  background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:8px 8px 0 var(--shadow);border-radius:2px;width:100%;max-width:540px;
   max-height:calc(100vh - 2rem);overflow:auto;animation:pop .18s steps(4,end);
 }
 .modal-sm{max-width:450px}
 .modal-viewer{max-width:1180px;height:calc(100vh - 2rem);display:flex;flex-direction:column;overflow:hidden}
 @keyframes pop{from{transform:translate(10px,10px) scale(.97);opacity:.4}to{transform:none;opacity:1}}
-.modal-head{display:flex;align-items:center;gap:.7rem;padding:.8rem 1rem;border-bottom:var(--bw) solid #000;background:var(--yellow)}
+.modal-head{display:flex;align-items:center;gap:.7rem;padding:.8rem 1rem;border-bottom:var(--bw) solid var(--border);background:var(--yellow);color:var(--ink-accent)}
 .modal-head h2{font-size:1.25rem;font-weight:900;flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.3}
+.modal-head .btn{border-color:var(--accent-border);box-shadow:3px 3px 0 var(--accent-shadow)}
+.modal-head .btn:hover{box-shadow:1px 1px 0 var(--accent-shadow)}
+.modal-head .badge{background:var(--surface);color:var(--ink);border-color:var(--accent-border)}
 .modal-body{padding:1.1rem;display:flex;flex-direction:column;gap:1rem}
 .modal-foot{display:flex;gap:.7rem;flex-wrap:wrap;padding-top:.3rem}
 .modal-foot .grow{flex:1}
-.file-chip{display:flex;align-items:center;gap:.6rem;background:var(--bg);border:var(--bw) solid #000;padding:.55rem .7rem;font-weight:800}
+.file-chip{display:flex;align-items:center;gap:.6rem;background:var(--surface-2);border:var(--bw) solid var(--border);padding:.55rem .7rem;font-weight:800}
 .file-chip .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:start}
 .swatches{display:flex;gap:.7rem;flex-wrap:wrap}
-.swatch{width:46px;height:46px;border:var(--bw) solid #000;background:var(--c);cursor:pointer;box-shadow:3px 3px 0 #000;display:grid;place-items:center;transition:transform .08s,box-shadow .08s;border-radius:2px;padding:0}
-.swatch:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
+.swatch{width:46px;height:46px;border:var(--bw) solid var(--border);background:var(--c);color:var(--ink-accent);cursor:pointer;box-shadow:3px 3px 0 var(--shadow);display:grid;place-items:center;transition:transform .08s,box-shadow .08s;border-radius:2px;padding:0}
+.swatch:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
 .swatch .ic{opacity:0;width:24px;height:24px;stroke-width:4}
-.swatch.on{transform:translate(3px,3px);box-shadow:0 0 0 #000;outline:var(--bw) solid #000;outline-offset:3px}
+.swatch.on{transform:translate(3px,3px);box-shadow:0 0 0 var(--shadow);outline:var(--bw) solid var(--ink);outline-offset:3px}
 .swatch.on .ic{opacity:1}
 .emojis{display:flex;gap:.45rem;flex-wrap:wrap}
-.emo{width:42px;height:42px;font-size:1.3rem;background:#fff;border:var(--bw) solid #000;cursor:pointer;box-shadow:3px 3px 0 #000;transition:transform .08s,box-shadow .08s;border-radius:2px;padding:0}
-.emo:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 #000}
-.emo.on{background:var(--yellow);transform:translate(3px,3px);box-shadow:0 0 0 #000}
-.viewer-frame{flex:1;width:100%;border:0;border-top:var(--bw) solid #000;background:#ddd;min-height:0}
-.viewer-head{background:var(--c,var(--yellow));flex-wrap:wrap}
+.emo{width:42px;height:42px;font-size:1.3rem;background:var(--surface-2);border:var(--bw) solid var(--border);cursor:pointer;box-shadow:3px 3px 0 var(--shadow);transition:transform .08s,box-shadow .08s;border-radius:2px;padding:0}
+.emo:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+.emo.on{background:var(--yellow);color:var(--ink-accent);transform:translate(3px,3px);box-shadow:0 0 0 var(--shadow)}
+.viewer-frame{flex:1;width:100%;border:0;border-top:var(--bw) solid var(--border);background:var(--iframe-bg);min-height:0}
+.viewer-head{background:var(--c,var(--yellow));color:var(--ink-accent);flex-wrap:wrap}
 .viewer-head .vacts{display:flex;gap:.5rem;flex-wrap:wrap}
-.warn-box{background:var(--coral);border:var(--bw) solid #000;padding:.7rem .8rem;font-weight:800;display:flex;gap:.6rem}
+.warn-box{background:var(--coral);color:var(--ink-accent);border:var(--bw) solid var(--border);padding:.7rem .8rem;font-weight:800;display:flex;gap:.6rem}
 .prog-wrap .progress{height:26px}
-.prog-wrap .progress>i{background:var(--purple);border-inline-end:var(--bw) solid #000;transition:width .15s}
+.prog-wrap .progress>i{background:var(--purple);border-inline-end:var(--bw) solid var(--border);transition:width .15s}
 
 /* ---------- Toasts ---------- */
 .toasts{position:fixed;bottom:1rem;inset-inline-start:1rem;z-index:200;display:flex;flex-direction:column;gap:.8rem;width:min(400px,calc(100vw - 2rem));pointer-events:none}
 .toast{
-  pointer-events:auto;display:flex;align-items:flex-start;gap:.7rem;background:var(--yellow);border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;
+  pointer-events:auto;display:flex;align-items:flex-start;gap:.7rem;background:var(--yellow);color:var(--ink-accent);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);
   padding:.7rem .8rem;font-weight:800;border-radius:2px;animation:slide .22s steps(5,end);
 }
-.toast.success{background:var(--mint)} .toast.error{background:var(--coral)} .toast.info{background:var(--yellow)} .toast.warn{background:#FFB347}
+.toast.success{background:var(--mint)} .toast.error{background:var(--coral)} .toast.info{background:var(--toast-info)} .toast.warn{background:var(--warn)}
 .toast .tx{flex:1;overflow-wrap:anywhere}
-.toast .x{background:#fff;border:2px solid #000;cursor:pointer;padding:.1rem;display:grid;place-items:center;box-shadow:none}
+.toast .x{background:var(--surface);color:var(--ink);border:2px solid var(--accent-border);cursor:pointer;padding:.1rem;display:grid;place-items:center;box-shadow:none}
 .toast.leaving{opacity:0;transform:translateX(-20px);transition:all .15s}
 @keyframes slide{from{transform:translateX(-40px);opacity:0}to{transform:none;opacity:1}}
 
 .backdrop{display:none}
 .loading{display:grid;place-items:center;padding:4rem 1rem;font-weight:900;font-size:1.3rem}
-.loading .sq{width:44px;height:44px;background:var(--yellow);border:var(--bw) solid #000;box-shadow:4px 4px 0 #000;margin:0 auto 1rem;animation:spin 1s steps(4,end) infinite}
+.loading .sq{width:44px;height:44px;background:var(--yellow);border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);margin:0 auto 1rem;animation:spin 1s steps(4,end) infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- Responsive ---------- */
 @media (max-width:960px){
-  .app{grid-template-columns:minmax(0,1fr)}
-  .sidebar{position:fixed;top:0;bottom:0;right:0;width:min(88vw,350px);height:100%;transform:translateX(102%);transition:transform .2s steps(6,end)}
+  .app,.app.sidebar-open{grid-template-columns:minmax(0,1fr)}
+  .sidebar,.app.sidebar-open .sidebar{display:flex;position:fixed;top:0;bottom:0;right:0;width:min(88vw,350px);height:100%;transform:translateX(102%);transition:transform .2s steps(6,end)}
   .sidebar.open{transform:translateX(0)}
-  .backdrop.show{display:block;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:35}
+  .backdrop.show{display:block;position:fixed;inset:0;background:var(--backdrop);z-index:35}
   .menu-btn{display:inline-flex}
   .side-close{display:inline-flex}
   .topbar{padding:.7rem .8rem}
@@ -316,37 +433,38 @@ body{-webkit-tap-highlight-color:transparent}
   .pageind input{min-height:36px}
 }
 
-/* زر التثبيت + بادج عدم الاتصال */
+/* زر التثبيت + بادج عدم الاتصال + زر الثيم */
 .install-btn{font-weight:900;min-height:44px;min-width:44px}
 .btn-icon{flex:none}
 @media (pointer:coarse){.btn-sm{min-width:44px}}
-@media (min-width:701px){.modal-viewer{max-width:1040px}}
+@media (min-width:701px){.modal-viewer{max-width:min(1260px,calc(100vw - 2rem))}}
 @media (max-width:700px){
   .install-btn{width:44px;padding:0}
   .install-btn .inst-lbl,.offline-badge .off-lbl{display:none}
   .offline-badge{padding:.25rem .5rem}
-  .topbar{gap:.6rem}
+  .topbar{gap:.55rem}
   .topbar .search{order:1;flex:1 1 0;min-width:0}
-  .install-btn,.offline-badge{order:2}
+  .install-btn,.offline-badge,.theme-btn{order:2}
   #scopeSeg{order:3;flex:1 1 100%;display:flex}
   #scopeSeg button{flex:1}
   .subj-head .acts{width:100%}
   .subj-head .acts .btn{flex:1 1 auto}
   body.viewer-open .toasts{bottom:auto;top:calc(4.6rem + env(safe-area-inset-top,0px))}
 }
-.offline-badge{background:var(--coral);border-width:3px;padding:.25rem .7rem;font-size:.9rem;min-height:44px;box-shadow:4px 4px 0 #000}
+.offline-badge{background:var(--coral);color:var(--ink-accent);border-width:3px;padding:.25rem .7rem;font-size:.9rem;min-height:44px;box-shadow:4px 4px 0 var(--shadow)}
 
 /* شريط إرشاد iOS */
 .ios-banner{
   position:fixed;z-index:90;left:max(.75rem,env(safe-area-inset-left,0px));right:max(.75rem,env(safe-area-inset-right,0px));
   bottom:calc(.75rem + env(safe-area-inset-bottom,0px));max-width:520px;margin-inline:auto;
-  background:var(--yellow);border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;padding:.8rem .9rem;border-radius:2px;
+  background:var(--hero-bg);color:var(--ink-accent);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);padding:.8rem .9rem;border-radius:2px;
 }
+.ios-banner .btn{border-color:var(--accent-border);box-shadow:3px 3px 0 var(--accent-shadow)}
 .ib-title{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-weight:900;font-size:1.05rem;margin-bottom:.4rem}
 .steps{list-style:none;counter-reset:st;display:flex;flex-direction:column;gap:.55rem;padding:0}
 .steps li{counter-increment:st;display:flex;gap:.6rem;align-items:flex-start;font-weight:700;line-height:1.5}
-.steps li::before{content:counter(st);flex:none;width:1.7rem;height:1.7rem;display:grid;place-items:center;background:#000;color:#fff;font-family:'JetBrains Mono',monospace;font-weight:800;margin-top:.05rem}
-.share-ic{display:inline-grid;place-items:center;vertical-align:middle;width:1.7rem;height:1.7rem;background:#fff;border:2px solid #000;margin-inline:.15rem}
+.steps li::before{content:counter(st);flex:none;width:1.7rem;height:1.7rem;display:grid;place-items:center;background:var(--sticker-bg);color:var(--sticker-ink);font-family:'JetBrains Mono',monospace;font-weight:800;margin-top:.05rem}
+.share-ic{display:inline-grid;place-items:center;vertical-align:middle;width:1.7rem;height:1.7rem;background:var(--surface);color:var(--ink);border:2px solid var(--accent-border);margin-inline:.15rem}
 .share-ic svg{width:1.05rem;height:1.05rem}
 body.has-banner .toasts{bottom:calc(11.5rem + env(safe-area-inset-bottom,0px))}
 body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,0px))}
@@ -354,50 +472,215 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 /* مؤشر التخزين */
 .storage{display:flex;flex-direction:column;gap:.45rem}
 .meter{height:18px}
-.meter>i{background:var(--purple);border-inline-end:var(--bw) solid #000;min-width:0}
+.meter>i{background:var(--purple);border-inline-end:var(--bw) solid var(--border);min-width:0}
 .meter.high>i{background:var(--coral)}
 .storage-lines{display:flex;flex-direction:column;gap:.1rem;font-size:.78rem;font-weight:700}
 .storage-lines div{display:flex;justify-content:space-between;gap:.5rem}
-.storage-lines .note{display:block;font-weight:600;opacity:.85}
+.storage-lines .note{display:block;font-weight:600;color:var(--muted)}
 
 /* ---------- عارض PDF.js ---------- */
 .viewer-head{padding-top:.7rem}
 .viewer-head h2{font-size:1.1rem}
-.pdfbar{display:flex;gap:.6rem 1rem;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:.5rem .7rem;background:#fff;border-bottom:var(--bw) solid #000}
+.pdfbar{display:flex;gap:.6rem 1rem;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:.5rem .7rem;background:var(--surface);color:var(--ink);border-bottom:var(--bw) solid var(--border)}
 .pdfbar .grp{display:flex;gap:.45rem;align-items:center;flex-wrap:wrap}
-.pageind{display:inline-flex;align-items:center;gap:.4rem;font-weight:800;border:var(--bw) solid #000;padding:.15rem .55rem;background:var(--bg);min-height:2.5rem;box-shadow:3px 3px 0 #000}
-.pageind input{width:3.8rem;border:2px solid #000;background:#fff;font-family:'JetBrains Mono',monospace;font-weight:800;text-align:center;padding:.1rem .2rem;direction:ltr;border-radius:0;-moz-appearance:textfield}
-.pageind input:focus{outline:none;background:#FFF9C4}
-.zoomlbl{min-width:4.2rem;text-align:center;border-width:3px;min-height:2.5rem;display:inline-flex;align-items:center;justify-content:center;padding:0 .5rem;box-shadow:3px 3px 0 #000}
+.pageind{display:inline-flex;align-items:center;gap:.4rem;font-weight:800;border:var(--bw) solid var(--border);padding:.15rem .55rem;background:var(--surface-2);min-height:2.5rem;box-shadow:3px 3px 0 var(--shadow)}
+.pageind input{width:3.8rem;border:2px solid var(--border);background:var(--surface);color:var(--ink);font-family:'JetBrains Mono',monospace;font-weight:800;text-align:center;padding:.1rem .2rem;direction:ltr;border-radius:0;-moz-appearance:textfield}
+.pageind input:focus{outline:none;background:var(--input-focus)}
+.zoomlbl{min-width:4.2rem;text-align:center;border-width:3px;min-height:2.5rem;display:inline-flex;align-items:center;justify-content:center;padding:0 .5rem;box-shadow:3px 3px 0 var(--shadow)}
 .pdf-wrap{position:relative;flex:1;min-height:0;display:flex}
 .pdf-scroll{
   flex:1;min-width:0;min-height:0;overflow:auto;position:relative;direction:ltr;padding:14px;outline:none;
-  background-color:#E8E2CF;background-image:radial-gradient(rgba(0,0,0,.22) 1.2px,transparent 1.2px);background-size:18px 18px;
+  background-color:var(--pdf-bg);background-image:radial-gradient(var(--pdf-dot) 1.2px,transparent 1.2px);background-size:18px 18px;
   touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
 }
 .pdf-pages{width:max-content;min-width:100%}
-.pdf-page{position:relative;background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;margin:0 auto 22px;box-sizing:content-box}
+.pdf-page{position:relative;background:#fff;border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);margin:0 auto 22px;box-sizing:content-box}
 .pdf-page::before{content:attr(data-n);position:absolute;inset:0;display:grid;place-items:center;font-family:'JetBrains Mono',monospace;font-weight:800;font-size:2rem;color:rgba(0,0,0,.18)}
-.pdf-page canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#fff}
-.pdf-msg{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;background:rgba(255,253,245,.94);z-index:3;text-align:center}
-.pdf-msg .box{background:#fff;border:var(--bw) solid #000;box-shadow:6px 6px 0 #000;padding:1.2rem;max-width:420px;width:100%;display:flex;flex-direction:column;gap:.8rem;align-items:center}
+.pdf-page canvas.pdf-bg-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:#fff;transition:filter .15s;z-index:1}
+.pdf-page canvas.ann-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:transparent;pointer-events:none;z-index:2;mix-blend-mode:multiply}
+.pdf-page .ann-notes{position:absolute;inset:0;pointer-events:none;z-index:3}
+.pdf-scroll.pdf-night .pdf-page{background:#12151C}
+.pdf-scroll.pdf-night .pdf-page::before{color:rgba(255,255,255,.2)}
+.pdf-scroll.pdf-night .pdf-page canvas.pdf-bg-canvas{filter:invert(.91) hue-rotate(180deg) contrast(1.04)}
+.pdf-scroll.pdf-night .pdf-page canvas.ann-canvas{mix-blend-mode:screen}
+.pdf-scroll.ann-mode-draw .pdf-page{touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}
+.pdf-scroll.ann-mode-eraser .pdf-page{touch-action:none;cursor:cell;user-select:none;-webkit-user-select:none}
+.pdf-scroll.ann-mode-note .pdf-page{cursor:copy}
+
+/* شريط أدوات التحديد والتلوين والملاحظات داخل عارض PDF */
+.annbar{
+  display:flex;align-items:center;gap:.3rem;flex-wrap:wrap;justify-content:center;
+  background:var(--surface-2);border:var(--bw) solid var(--border);box-shadow:3px 3px 0 var(--shadow);
+  padding:.22rem .38rem;border-radius:2px;
+}
+.ann-btn{
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+  width:2.1rem;height:2.1rem;padding:0;border:2px solid transparent;border-radius:2px;
+  background:transparent;color:var(--ink);font-weight:800;position:relative;
+  transition:transform .08s,background-color .08s,border-color .08s,box-shadow .08s;
+}
+.ann-btn:hover{background:var(--surface);border-color:var(--border)}
+.ann-btn.on{background:var(--yellow);color:var(--ink-accent);border-color:var(--border);box-shadow:2px 2px 0 var(--shadow);transform:translate(-1px,-1px)}
+:root[data-theme="dark"] .ann-btn.on{border-color:#9C6A19;color:#FEF3C7}
+.ann-btn:disabled{opacity:.38;cursor:not-allowed;pointer-events:none}
+.ann-btn.ann-save.dirty{background:var(--coral);color:var(--ink-accent);border-color:var(--border);box-shadow:2px 2px 0 var(--shadow)}
+:root[data-theme="dark"] .ann-btn.ann-save.dirty{border-color:#A8324C;color:#FFE4E6}
+.ann-btn.ann-save.saved{background:var(--mint);color:var(--ink-accent);border-color:var(--border)}
+:root[data-theme="dark"] .ann-btn.ann-save.saved{border-color:#1D7A70;color:#CCFBF1}
+.ann-sep{width:2px;height:1.45rem;background:var(--border);opacity:.45;margin:0 .12rem;flex:none}
+.ann-colors{display:inline-flex;align-items:center;gap:.26rem;padding:0 .12rem}
+.ann-col{
+  width:20px;height:20px;border:2px solid var(--border);border-radius:2px;background:var(--ac);
+  cursor:pointer;padding:0;flex:none;transition:transform .08s,box-shadow .08s;
+}
+.ann-col:hover{transform:scale(1.12)}
+.ann-col.on{transform:scale(1.16);box-shadow:2px 2px 0 var(--shadow);outline:2px solid var(--ink);outline-offset:1px}
+.ann-sz-dot{display:block;border-radius:50%;background:currentColor;transition:width .1s,height .1s}
+
+/* دبابيس الملاحظات النصية فوق صفحات PDF */
+.ann-pin{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;
+  min-width:28px;height:28px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;gap:3px;
+  background:var(--pc,#FFDE00);color:#000;border:2.5px solid #000;box-shadow:3px 3px 0 #000;
+  border-radius:2px;font-family:'JetBrains Mono',monospace;font-size:.76rem;font-weight:900;
+  transition:transform .08s,box-shadow .08s;z-index:4;
+}
+.ann-pin:hover{transform:translate(-50%,-50%) scale(1.14);z-index:6}
+.ann-pin .ic{width:13px;height:13px;stroke-width:2.8}
+.pdf-msg .box textarea.input{min-height:96px;resize:vertical;line-height:1.55}
+.pdf-msg .box .ann-note-colors{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap}
+.pdf-msg .box .ann-note-colors .ann-col{width:28px;height:28px}
+@media (max-width:700px){
+  .annbar{width:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding:.25rem .35rem}
+  .ann-btn{flex:none;width:36px;height:36px}
+  .ann-col{width:24px;height:24px}
+}
+.pdf-msg{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;background:var(--pdf-msg-bg);z-index:3;text-align:center}
+.pdf-msg .box{background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);padding:1.2rem;max-width:420px;width:100%;display:flex;flex-direction:column;gap:.8rem;align-items:center}
 .pdf-msg .box h3{font-weight:900;font-size:1.25rem}
 .pdf-msg .box .acts{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;width:100%}
 .pdf-msg .box form{display:flex;flex-direction:column;gap:.7rem;width:100%}
-.pdf-msg .err{background:var(--coral);border:var(--bw) solid #000;padding:.3rem .6rem;font-weight:800}
+.pdf-msg .err{background:var(--coral);color:var(--ink-accent);border:var(--bw) solid var(--border);padding:.3rem .6rem;font-weight:800}
 
 @media (max-width:700px){
   .viewer-overlay{padding:0}
   .modal-viewer{height:100vh;height:100dvh;max-height:100dvh;max-width:none;border-width:0;box-shadow:none}
   .viewer-head{padding-top:calc(.6rem + env(safe-area-inset-top,0px));padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px))}
   .viewer-head .vlbl{display:none}
-  .pdfbar{padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px));padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px));order:3;border-bottom:0;border-top:var(--bw) solid #000}
+  .pdfbar{padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px));padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px));order:3;border-bottom:0;border-top:var(--bw) solid var(--border)}
   .pdf-wrap{order:2}
   .modal-viewer{display:flex;flex-direction:column}
   .pdf-scroll{padding:10px}
   .pdfbar .fitlbl{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* نقش هندسي خفيف ومتناسق فوق لون المادة + تحويل ألوان المواد السبعة لألوان غامقة فخمة بالوضع الليلي */
+.subj,.subj-card .top,.subj-head,.lec .strip,.viewer-head,.swatch{
+  position:relative;
+  background-color:var(--c);
+}
+:root[data-theme="dark"] .subj,
+:root[data-theme="dark"] .subj-card .top,
+:root[data-theme="dark"] .subj-head,
+:root[data-theme="dark"] .lec .strip,
+:root[data-theme="dark"] .viewer-head,
+:root[data-theme="dark"] .swatch{
+  background-color:var(--cd, var(--c));
+}
+:root[data-theme="dark"] .subj,
+:root[data-theme="dark"] .subj-head,
+:root[data-theme="dark"] .swatch{
+  border-color:var(--cb, var(--border));
+}
+:root[data-theme="dark"] [data-pat="dots"]{--cd:#6B460B;--cb:#9C6A19}
+:root[data-theme="dark"] [data-pat="diag"]{--cd:#7A1D32;--cb:#A8324C}
+:root[data-theme="dark"] [data-pat="grid"]{--cd:#0E4F48;--cb:#1D7A70}
+:root[data-theme="dark"] [data-pat="cross"]{--cd:#4B216E;--cb:#743CA3}
+:root[data-theme="dark"] [data-pat="hatch"]{--cd:#1B3B73;--cb:#345FA8}
+:root[data-theme="dark"] [data-pat="wave"]{--cd:#753211;--cb:#A64D22}
+:root[data-theme="dark"] [data-pat="checker"]{--cd:#2D5216;--cb:#4C8227}
+
+.subj::before,.subj-card .top::before,.subj-head::before,.lec .strip::before,.viewer-head::before,.swatch::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  opacity:.13;
+  z-index:0;
+  background-image:radial-gradient(#000 1.25px,transparent 1.25px);
+  background-size:10px 10px;
+}
+.subj[data-pat="grid"]::before,.subj-card .top[data-pat="grid"]::before,.subj-head[data-pat="grid"]::before,.lec .strip[data-pat="grid"]::before,.viewer-head[data-pat="grid"]::before,.swatch[data-pat="grid"]::before{
+  opacity:.11;
+  background-image:
+    linear-gradient(to right,#000 1px,transparent 1px),
+    linear-gradient(to bottom,#000 1px,transparent 1px);
+  background-size:12px 12px;
+}
+.subj[data-pat="diag"]::before,.subj-card .top[data-pat="diag"]::before,.subj-head[data-pat="diag"]::before,.lec .strip[data-pat="diag"]::before,.viewer-head[data-pat="diag"]::before,.swatch[data-pat="diag"]::before{
+  opacity:.12;
+  background-image:repeating-linear-gradient(-45deg,#000 0 1.5px,transparent 1.5px 9px);
+  background-size:auto;
+}
+.subj[data-pat="cross"]::before,.subj-card .top[data-pat="cross"]::before,.subj-head[data-pat="cross"]::before,.lec .strip[data-pat="cross"]::before,.viewer-head[data-pat="cross"]::before,.swatch[data-pat="cross"]::before{
+  opacity:.13;
+  background-image:
+    radial-gradient(#000 1.3px,transparent 1.3px),
+    radial-gradient(#000 1.3px,transparent 1.3px);
+  background-size:14px 14px;
+  background-position:0 0,7px 7px;
+}
+.subj[data-pat="hatch"]::before,.subj-card .top[data-pat="hatch"]::before,.subj-head[data-pat="hatch"]::before,.lec .strip[data-pat="hatch"]::before,.viewer-head[data-pat="hatch"]::before,.swatch[data-pat="hatch"]::before{
+  opacity:.11;
+  background-image:repeating-linear-gradient(45deg,#000 0 1.2px,transparent 1.2px 8px),repeating-linear-gradient(-45deg,#000 0 1.2px,transparent 1.2px 8px);
+  background-size:auto;
+}
+.subj[data-pat="wave"]::before,.subj-card .top[data-pat="wave"]::before,.subj-head[data-pat="wave"]::before,.lec .strip[data-pat="wave"]::before,.viewer-head[data-pat="wave"]::before,.swatch[data-pat="wave"]::before{
+  opacity:.12;
+  background-image:repeating-linear-gradient(0deg,#000 0 1.5px,transparent 1.5px 6px,transparent 6px 12px);
+  background-size:auto;
+}
+.subj[data-pat="checker"]::before,.subj-card .top[data-pat="checker"]::before,.subj-head[data-pat="checker"]::before,.lec .strip[data-pat="checker"]::before,.viewer-head[data-pat="checker"]::before,.swatch[data-pat="checker"]::before{
+  opacity:.12;
+  background-image:conic-gradient(#000 90deg,transparent 90deg 180deg,#000 180deg 270deg,transparent 270deg);
+  background-size:12px 12px;
+}
+
+/* نقوش مضيئة ناعمة فوق الألوان الغامقة بالوضع الليلي */
+:root[data-theme="dark"] .subj::before,:root[data-theme="dark"] .subj-card .top::before,:root[data-theme="dark"] .subj-head::before,:root[data-theme="dark"] .lec .strip::before,:root[data-theme="dark"] .viewer-head::before,:root[data-theme="dark"] .swatch::before{
+  opacity:.14;
+  background-image:radial-gradient(#fff 1.2px,transparent 1.2px);
+}
+:root[data-theme="dark"] .subj[data-pat="grid"]::before,:root[data-theme="dark"] .subj-card .top[data-pat="grid"]::before,:root[data-theme="dark"] .subj-head[data-pat="grid"]::before,:root[data-theme="dark"] .lec .strip[data-pat="grid"]::before,:root[data-theme="dark"] .viewer-head[data-pat="grid"]::before,:root[data-theme="dark"] .swatch[data-pat="grid"]::before{
+  opacity:.12;
+  background-image:linear-gradient(to right,#fff 1px,transparent 1px),linear-gradient(to bottom,#fff 1px,transparent 1px);
+}
+:root[data-theme="dark"] .subj[data-pat="diag"]::before,:root[data-theme="dark"] .subj-card .top[data-pat="diag"]::before,:root[data-theme="dark"] .subj-head[data-pat="diag"]::before,:root[data-theme="dark"] .lec .strip[data-pat="diag"]::before,:root[data-theme="dark"] .viewer-head[data-pat="diag"]::before,:root[data-theme="dark"] .swatch[data-pat="diag"]::before{
+  opacity:.12;
+  background-image:repeating-linear-gradient(-45deg,#fff 0 1.4px,transparent 1.4px 9px);
+}
+:root[data-theme="dark"] .subj[data-pat="cross"]::before,:root[data-theme="dark"] .subj-card .top[data-pat="cross"]::before,:root[data-theme="dark"] .subj-head[data-pat="cross"]::before,:root[data-theme="dark"] .lec .strip[data-pat="cross"]::before,:root[data-theme="dark"] .viewer-head[data-pat="cross"]::before,:root[data-theme="dark"] .swatch[data-pat="cross"]::before{
+  opacity:.14;
+  background-image:radial-gradient(#fff 1.25px,transparent 1.25px),radial-gradient(#fff 1.25px,transparent 1.25px);
+}
+:root[data-theme="dark"] .subj[data-pat="hatch"]::before,:root[data-theme="dark"] .subj-card .top[data-pat="hatch"]::before,:root[data-theme="dark"] .subj-head[data-pat="hatch"]::before,:root[data-theme="dark"] .lec .strip[data-pat="hatch"]::before,:root[data-theme="dark"] .viewer-head[data-pat="hatch"]::before,:root[data-theme="dark"] .swatch[data-pat="hatch"]::before{
+  opacity:.11;
+  background-image:repeating-linear-gradient(45deg,#fff 0 1.2px,transparent 1.2px 8px),repeating-linear-gradient(-45deg,#fff 0 1.2px,transparent 1.2px 8px);
+}
+:root[data-theme="dark"] .subj[data-pat="wave"]::before,:root[data-theme="dark"] .subj-card .top[data-pat="wave"]::before,:root[data-theme="dark"] .subj-head[data-pat="wave"]::before,:root[data-theme="dark"] .lec .strip[data-pat="wave"]::before,:root[data-theme="dark"] .viewer-head[data-pat="wave"]::before,:root[data-theme="dark"] .swatch[data-pat="wave"]::before{
+  opacity:.12;
+  background-image:repeating-linear-gradient(0deg,#fff 0 1.4px,transparent 1.4px 6px,transparent 6px 12px);
+}
+:root[data-theme="dark"] .subj[data-pat="checker"]::before,:root[data-theme="dark"] .subj-card .top[data-pat="checker"]::before,:root[data-theme="dark"] .subj-head[data-pat="checker"]::before,:root[data-theme="dark"] .lec .strip[data-pat="checker"]::before,:root[data-theme="dark"] .viewer-head[data-pat="checker"]::before,:root[data-theme="dark"] .swatch[data-pat="checker"]::before{
+  opacity:.10;
+  background-image:conic-gradient(#fff 90deg,transparent 90deg 180deg,#fff 180deg 270deg,transparent 270deg);
+}
+
+.subj>*,.subj-card .top>*,.subj-head>*,.lec .strip>*,.viewer-head>*,.swatch>*{
+  position:relative;
+  z-index:1;
+}
 </style>
 </head>
 <body>
@@ -442,6 +725,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
         <button data-action="set-scope" data-value="all">كل المواد</button>
       </div>
       <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> بدون اتصال</span></span>
+      <button class="btn btn-icon theme-btn" id="themeBtn" data-action="toggle-theme" aria-label="تفعيل الوضع الليلي" title="تفعيل الوضع الليلي" aria-pressed="false"><i data-lucide="moon" class="ic"></i></button>
       <button class="btn btn-mint cloud-btn" id="cloudBtn" data-action="cloud" aria-label="حساب Google والمزامنة" title="حساب Google والمزامنة"><i data-lucide="cloud" class="ic"></i><span class="cloud-lbl"> دخول ومزامنة</span></button>
       <button class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت التطبيق</span></button>
     </header>
@@ -474,11 +758,13 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 const DB_NAME = 'pdf-controller-db';
 const DB_VERSION = 1;
 const COLORS = [
-  { hex: '#FFDE00', name: 'أصفر' },
-  { hex: '#FF5E5B', name: 'مرجاني' },
-  { hex: '#00F5D4', name: 'نعناعي' },
-  { hex: '#A855F7', name: 'بنفسجي' },
-  { hex: '#3B82F6', name: 'كوبالت' }
+  { hex: '#FFDE00', name: 'أصفر مشرق', pat: 'dots' },
+  { hex: '#FF5E5B', name: 'مرجاني دافئ', pat: 'diag' },
+  { hex: '#00F5D4', name: 'نعناعي هادئ', pat: 'grid' },
+  { hex: '#A855F7', name: 'بنفسجي نيون', pat: 'cross' },
+  { hex: '#3B82F6', name: 'كوبالت أزرق', pat: 'hatch' },
+  { hex: '#FB923C', name: 'برتقالي عنبر', pat: 'wave' },
+  { hex: '#A3E635', name: 'ليموني حيوي', pat: 'checker' }
 ];
 const EMOJIS = ['📘','📚','🧮','🔬','💻','⚖️','🧬','🏛️','📐','🩺','🌍','🎨','⚡','🧠','⚙️','💊'];
 
@@ -488,6 +774,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&l
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 const ic = (name, cls = '') => `<i data-lucide="${name}" class="ic ${cls}"></i>`;
 const safeColor = c => (typeof c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(c)) ? c : COLORS[0].hex;
+const patternForColor = c => {
+  const hex = safeColor(c).toUpperCase();
+  const hit = COLORS.find(x => x.hex.toUpperCase() === hex);
+  if (hit && hit.pat) return hit.pat;
+  const idx = Math.abs(parseInt(hex.slice(1), 16) || 0) % COLORS.length;
+  return COLORS[idx].pat || 'dots';
+};
 const refreshIcons = () => { try { if (window.lucide && window.lucide.createIcons) window.lucide.createIcons(); } catch (e) { /* الأيقونات اختيارية */ } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -764,14 +1057,45 @@ function parseHash() {
   }
   return { name: 'home' };
 }
-function closeSidebar() { $('#sidebar').classList.remove('open'); $('#backdrop').classList.remove('show'); syncSidebarA11y(); }
-function openSidebar() { $('#sidebar').classList.add('open'); $('#backdrop').classList.add('show'); syncSidebarA11y(); }
+const isMobileLayout = () => window.matchMedia('(max-width:960px)').matches;
+function isSidebarOpen() {
+  return isMobileLayout() ? $('#sidebar').classList.contains('open') : $('.app').classList.contains('sidebar-open');
+}
+function closeSidebar() {
+  $('#sidebar').classList.remove('open');
+  $('#backdrop').classList.remove('show');
+  $('.app').classList.remove('sidebar-open');
+  syncSidebarA11y();
+}
+function openSidebar() {
+  if (isMobileLayout()) {
+    $('#sidebar').classList.add('open');
+    $('#backdrop').classList.add('show');
+    $('.app').classList.remove('sidebar-open');
+  } else {
+    $('.app').classList.add('sidebar-open');
+    $('#sidebar').classList.remove('open');
+    $('#backdrop').classList.remove('show');
+  }
+  syncSidebarA11y();
+}
+function toggleSidebar() {
+  if (isSidebarOpen()) closeSidebar();
+  else openSidebar();
+}
 function syncSidebarA11y() {
   const sb = $('#sidebar');
-  const mobile = window.matchMedia('(max-width:960px)').matches;
-  const open = sb.classList.contains('open');
-  if (mobile && !open) { sb.setAttribute('inert', ''); sb.setAttribute('aria-hidden', 'true'); }
-  else { sb.removeAttribute('inert'); sb.removeAttribute('aria-hidden'); }
+  const mobile = isMobileLayout();
+  const open = isSidebarOpen();
+  if (!open) {
+    sb.setAttribute('inert', '');
+    sb.setAttribute('aria-hidden', 'true');
+  } else {
+    sb.removeAttribute('inert');
+    sb.removeAttribute('aria-hidden');
+  }
+  if (mobile && open) $('#backdrop').classList.add('show');
+  else $('#backdrop').classList.remove('show');
 }
 
 /* =====================================================================
@@ -785,7 +1109,7 @@ function renderSidebar() {
   $('#subjCountBadge').textContent = list.length;
   $('#subjectList').innerHTML = list.length ? list.map(s => {
     const active = state.route.name === 'subject' && state.route.id === s.id;
-    return `<a class="subj ${active ? 'active' : ''}" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)}" ${active ? 'aria-current="page"' : ''}>
+    return `<a class="subj ${active ? 'active' : ''}" href="#/subject/${encodeURIComponent(s.id)}" data-pat="${patternForColor(s.color)}" style="--c:${safeColor(s.color)}" ${active ? 'aria-current="page"' : ''}>
       <span class="subj-ic" aria-hidden="true">${esc(s.icon || '📘')}</span>
       <span class="subj-name" title="${esc(s.name)}">${esc(s.name)}</span>
       <span class="subj-count mono" title="عدد المحاضرات">${c[s.id] || 0}</span>
@@ -820,7 +1144,7 @@ function emptyView({ title, text, actions = '' }) {
   return `<div class="empty"><div class="art" aria-hidden="true"><i></i><i></i><i></i></div><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="acts">${actions}</div></div>`;
 }
 function dbErrorView() {
-  return `<div class="empty" style="background:var(--coral)">
+  return `<div class="empty is-error">
     <div style="font-size:3rem">⚠️</div><h3>تعذّر فتح قاعدة البيانات</h3>
     <p>${esc(friendlyError(state.dbError))}</p>
     <p style="font-weight:700">يحتاج التطبيق إلى IndexedDB لحفظ الملفات. تأكد من عدم استخدام وضع التصفح الخاص ومن السماح بالتخزين للموقع.</p>
@@ -862,18 +1186,16 @@ function homeView() {
     const total = c[s.id] || 0;
     const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
     const pct = total ? Math.round(read / total * 100) : 0;
-    return `<a class="card hover subj-card" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)};color:#000;text-decoration:none">
-      <div class="top"><div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div><h3>${esc(s.name)}</h3></div>
+    return `<a class="card hover subj-card" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)};text-decoration:none">
+      <div class="top" data-pat="${patternForColor(s.color)}"><div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div><h3>${esc(s.name)}</h3></div>
       <div class="bot">
         <div class="row"><span class="badge">${ic('file-text')} <span class="mono">${total}</span> محاضرة</span><span class="mono badge">${pct}%</span></div>
         <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
         <span style="font-size:.82rem;font-weight:700">تمت قراءة <span class="mono">${read}/${total}</span></span>
       </div></a>`;
   }).join('');
-  const recent = state.lectures.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 4);
   return hero + stats +
-    `<h2 class="section-title">${ic('layers')} موادك <span class="bar"></span></h2><div class="grid">${cards}</div>` +
-    (recent.length ? `<h2 class="section-title">${ic('clock')} أحدث المحاضرات <span class="bar"></span></h2><div class="grid">${recent.map(l => lectureCard(l, true)).join('')}</div>` : '');
+    `<h2 class="section-title">${ic('layers')} موادك <span class="bar"></span></h2><div class="grid">${cards}</div>`;
 }
 
 function subjectView() {
@@ -888,7 +1210,7 @@ function subjectView() {
   list = sortLectures(list);
 
   const head = `
-    <section class="card subj-head" style="--c:${safeColor(s.color)}">
+    <section class="card subj-head" data-pat="${patternForColor(s.color)}" style="--c:${safeColor(s.color)}">
       <div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div>
       <div class="info">
         <h1>${esc(s.name)}</h1>
@@ -954,17 +1276,19 @@ function lectureCard(l, showSubject) {
   const left = showSubject
     ? `<span aria-hidden="true">${esc(s.icon || '📘')}</span><a class="t" href="#/subject/${encodeURIComponent(l.subjectId)}" title="${esc(s.name)}" style="text-decoration:underline">${esc(s.name)}</a>`
     : `${ic('file-text')}<span class="t">PDF</span>`;
-  const tag = l.tag ? `<span class="badge" style="background:#fff" title="رقم / وسم المحاضرة"><span class="mono">${esc(l.tag)}</span></span>` : '';
+  const tag = l.tag ? `<span class="badge strip-tag" title="رقم / وسم المحاضرة"><span class="mono">${esc(l.tag)}</span></span>` : '';
   const resume = l.lastPage > 1 ? (l.pages ? `${l.lastPage}/${l.pages}` : String(l.lastPage)) : '';
+  const annCount = countLectureAnnotations(l.annotations);
   return `
     <article class="card lec ${l.read ? 'is-read' : ''}" style="--c:${safeColor(s.color)}">
-      <div class="strip"><div class="l">${left}</div>${tag}</div>
+      <div class="strip" data-pat="${patternForColor(s.color)}"><div class="l">${left}</div>${tag}</div>
       <div class="body">
         <h3>${esc(l.name)}</h3>
         <div class="meta">
           <span title="حجم الملف">${ic('hard-drive')}<span class="mono">${esc(formatSize(l.size))}</span></span>
           <span title="تاريخ الإضافة">${ic('calendar')}<span class="mono">${esc(formatDate(l.createdAt))}</span></span>
           ${resume ? `<span title="آخر صفحة وصلت إليها">${ic('bookmark')}<span class="mono">${resume}</span></span>` : ''}
+          ${annCount ? `<span title="تعديلات وملاحظات محفوظة">${ic('highlighter')}<span class="mono">${annCount}</span></span>` : ''}
         </div>
         <button class="btn btn-sm status ${l.read ? 'btn-mint' : ''}" data-action="toggle-read" data-id="${esc(l.id)}" aria-pressed="${l.read ? 'true' : 'false'}">
           ${l.read ? ic('check-circle-2') + ' تمت القراءة' : ic('circle') + ' غير مقروءة'}
@@ -999,7 +1323,7 @@ function openSubjectForm(subject) {
         </label>
         <div class="field"><span class="lbl">لون المادة</span>
           <div class="swatches" role="radiogroup" aria-label="لون المادة">
-            ${COLORS.map(c => `<button type="button" class="swatch ${c.hex === color ? 'on' : ''}" data-color="${c.hex}" style="--c:${c.hex}" role="radio" aria-checked="${c.hex === color}" aria-label="${c.name}" title="${c.name}">${ic('check')}</button>`).join('')}
+            ${COLORS.map(c => `<button type="button" class="swatch ${c.hex === color ? 'on' : ''}" data-color="${c.hex}" data-pat="${c.pat || 'dots'}" style="--c:${c.hex}" role="radio" aria-checked="${c.hex === color}" aria-label="${c.name}" title="${c.name}">${ic('check')}</button>`).join('')}
           </div>
         </div>
         <div class="field"><span class="lbl">الأيقونة (اختياري)</span>
@@ -1220,6 +1544,223 @@ async function viewLecture(id) {
   openPdfViewer(l, blob);
 }
 
+const ANN_COLORS = [
+  { hex: '#FFDE00', name: 'أصفر تظليل' },
+  { hex: '#00E676', name: 'أخضر نعناعي' },
+  { hex: '#FF4D6D', name: 'أحمر وردي' },
+  { hex: '#38BDF8', name: 'أزرق سماوي' },
+  { hex: '#C084FC', name: 'بنفسجي' }
+];
+const ANN_SIZES = [
+  { id: 'sm', label: 'رفيع', dot: 6, hl: 0.017, pen: 0.0028, line: 0.0036, rect: 0.003 },
+  { id: 'md', label: 'متوسط', dot: 10, hl: 0.028, pen: 0.005, line: 0.0055, rect: 0.0046 },
+  { id: 'lg', label: 'عريض', dot: 14, hl: 0.042, pen: 0.0085, line: 0.0085, rect: 0.0068 }
+];
+
+function sanitizeAnnotations(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r4 = v => Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 10000) / 10000;
+  for (const [k, arr] of Object.entries(raw)) {
+    const pn = parseInt(k, 10);
+    if (!pn || pn < 1 || !Array.isArray(arr) || !arr.length) continue;
+    const clean = [];
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      const t = item.t;
+      const c = (typeof item.c === 'string' && /^#[0-9A-Fa-f]{6}$/.test(item.c)) ? item.c : ANN_COLORS[0].hex;
+      const id = typeof item.id === 'string' && item.id ? item.id.slice(0, 24) : uid();
+      if ((t === 'hl' || t === 'pen') && Array.isArray(item.pts) && item.pts.length >= 1) {
+        const pts = item.pts.slice(0, 1800)
+          .filter(p => Array.isArray(p) && p.length >= 2)
+          .map(p => [r4(p[0]), r4(p[1])]);
+        if (pts.length) clean.push({ id, t, c, w: Math.max(0.001, Math.min(0.12, Number(item.w) || (t === 'hl' ? 0.028 : 0.005))), pts });
+      } else if (t === 'line' || t === 'rect') {
+        clean.push({
+          id, t, c, w: Math.max(0.001, Math.min(0.05, Number(item.w) || 0.005)),
+          x1: r4(item.x1), y1: r4(item.y1), x2: r4(item.x2), y2: r4(item.y2)
+        });
+      } else if (t === 'note' && typeof item.text === 'string' && item.text.trim()) {
+        clean.push({ id, t: 'note', c, x: r4(item.x), y: r4(item.y), text: item.text.trim().slice(0, 800) });
+      }
+    }
+    if (clean.length) out[String(pn)] = clean;
+  }
+  return out;
+}
+
+function countLectureAnnotations(raw) {
+  if (!raw || typeof raw !== 'object') return 0;
+  let total = 0;
+  for (const arr of Object.values(raw)) {
+    if (Array.isArray(arr)) total += arr.length;
+  }
+  return total;
+}
+
+function hexToRgba(hex, alpha) {
+  const h = (hex || '#FFDE00').replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16) || 0;
+  const g = parseInt(h.slice(2, 4), 16) || 0;
+  const b = parseInt(h.slice(4, 6), 16) || 0;
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function drawAnnotationItem(ctx, W, H, item, forExport) {
+  if (!item) return;
+  ctx.save();
+  if (item.t === 'hl' || item.t === 'pen') {
+    const pts = item.pts;
+    if (!pts || !pts.length) { ctx.restore(); return; }
+    const lw = Math.max(1.5, (item.w || (item.t === 'hl' ? 0.028 : 0.005)) * W);
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (item.t === 'hl') {
+      if (forExport) ctx.globalCompositeOperation = 'multiply';
+      ctx.strokeStyle = hexToRgba(item.c, 0.44);
+      ctx.fillStyle = hexToRgba(item.c, 0.44);
+    } else {
+      ctx.strokeStyle = hexToRgba(item.c, 0.96);
+      ctx.fillStyle = hexToRgba(item.c, 0.96);
+    }
+    if (pts.length === 1) {
+      ctx.beginPath();
+      ctx.arc(pts[0][0] * W, pts[0][1] * H, lw / 2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0] * W, pts[0][1] * H);
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i][0] + pts[i + 1][0]) * 0.5 * W;
+        const my = (pts[i][1] + pts[i + 1][1]) * 0.5 * H;
+        ctx.quadraticCurveTo(pts[i][0] * W, pts[i][1] * H, mx, my);
+      }
+      const last = pts[pts.length - 1];
+      ctx.lineTo(last[0] * W, last[1] * H);
+      ctx.stroke();
+    }
+  } else if (item.t === 'line') {
+    const lw = Math.max(1.5, (item.w || 0.0055) * W);
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = hexToRgba(item.c, 0.95);
+    ctx.beginPath();
+    ctx.moveTo(item.x1 * W, item.y1 * H);
+    ctx.lineTo(item.x2 * W, item.y2 * H);
+    ctx.stroke();
+  } else if (item.t === 'rect') {
+    const x = Math.min(item.x1, item.x2) * W;
+    const y = Math.min(item.y1, item.y2) * H;
+    const rw = Math.abs(item.x2 - item.x1) * W;
+    const rh = Math.abs(item.y2 - item.y1) * H;
+    const lw = Math.max(1.5, (item.w || 0.0046) * W);
+    if (forExport) ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = hexToRgba(item.c, 0.22);
+    ctx.fillRect(x, y, rw, rh);
+    if (forExport) ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = hexToRgba(item.c, 0.96);
+    ctx.lineWidth = lw;
+    ctx.strokeRect(x, y, rw, rh);
+  } else if (item.t === 'note' && forExport) {
+    // رسم الملاحظة النصية كمربع واضح عند التصدير إلى PDF
+    const fs = Math.max(12, Math.round(W * 0.017));
+    const pad = Math.round(fs * 0.55);
+    const maxW = Math.min(W * 0.36, 320);
+    ctx.font = `700 ${fs}px Cairo, Tahoma, sans-serif`;
+    const words = String(item.text || '').split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(test).width > maxW - pad * 2 && cur) {
+        lines.push(cur);
+        cur = w;
+      } else cur = test;
+    }
+    if (cur) lines.push(cur);
+    const showLines = lines.slice(0, 8);
+    const lh = Math.round(fs * 1.45);
+    const boxW = Math.min(maxW, Math.max(90, Math.max(...showLines.map(ln => ctx.measureText(ln).width)) + pad * 2));
+    const boxH = showLines.length * lh + pad * 2;
+    let bx = item.x * W;
+    let by = item.y * H;
+    if (bx + boxW > W - 8) bx = Math.max(8, W - boxW - 8);
+    if (by + boxH > H - 8) by = Math.max(8, H - boxH - 8);
+    // ظل صلب Neo-Brutalism
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(bx + 4, by + 4, boxW, boxH);
+    ctx.fillStyle = item.c || '#FFDE00';
+    ctx.fillRect(bx, by, boxW, boxH);
+    ctx.lineWidth = Math.max(2, W * 0.0028);
+    ctx.strokeStyle = '#000000';
+    ctx.strokeRect(bx, by, boxW, boxH);
+    ctx.fillStyle = '#000000';
+    const isAr = /[\u0600-\u06FF]/.test(item.text || '');
+    ctx.textAlign = isAr ? 'right' : 'left';
+    ctx.textBaseline = 'top';
+    const tx = isAr ? (bx + boxW - pad) : (bx + pad);
+    showLines.forEach((ln, idx2) => ctx.fillText(ln, tx, by + pad + idx2 * lh));
+  }
+  ctx.restore();
+}
+
+function buildPdfFromJpegs(pagesData) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  let pos = 0;
+  const pushStr = s => { const b = enc.encode(s); chunks.push(b); pos += b.length; };
+  const pushBytes = b => { chunks.push(b); pos += b.length; };
+
+  pushBytes(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  const n = pagesData.length;
+  const totalObjs = 2 + n * 3;
+  const offsets = new Array(totalObjs + 1).fill(0);
+
+  offsets[1] = pos;
+  pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+  offsets[2] = pos;
+  pushStr(`2 0 obj\n<< /Type /Pages /Kids [ ${kids.join(' ')} ] /Count ${n} >>\nendobj\n`);
+
+  for (let i = 0; i < n; i++) {
+    const pg = pagesData[i];
+    const pId = 3 + i * 3;
+    const imId = 4 + i * 3;
+    const cId = 5 + i * 3;
+    const ptW = Number(pg.ptW.toFixed(2));
+    const ptH = Number(pg.ptH.toFixed(2));
+
+    offsets[pId] = pos;
+    pushStr(
+      `${pId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] ` +
+      `/Resources << /XObject << /Im0 ${imId} 0 R >> >> /Contents ${cId} 0 R >>\nendobj\n`
+    );
+
+    offsets[imId] = pos;
+    pushStr(
+      `${imId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pg.pxW} /Height ${pg.pxH} ` +
+      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>\nstream\n`
+    );
+    pushBytes(pg.jpeg);
+    pushStr('\nendstream\nendobj\n');
+
+    const content = `q\n${ptW} 0 0 ${ptH} 0 0 cm\n/Im0 Do\nQ\n`;
+    offsets[cId] = pos;
+    pushStr(`${cId} 0 obj\n<< /Length ${content.length} >>\nstream\n${content}endstream\nendobj\n`);
+  }
+
+  const xrefPos = pos;
+  pushStr(`xref\n0 ${totalObjs + 1}\n0000000000 65535 f \n`);
+  for (let j = 1; j <= totalObjs; j++) {
+    pushStr(String(offsets[j]).padStart(10, '0') + ' 00000 n \n');
+  }
+  pushStr(`trailer\n<< /Size ${totalObjs + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
 function openPdfViewer(l, blob) {
   const id = l.id;
   const s = subjectById(l.subjectId);
@@ -1230,10 +1771,24 @@ function openPdfViewer(l, blob) {
   let curPage = Math.max(1, Number(l.lastPage) || 1);
   let saveTimer = null, rafPending = false, resizeTimer = null, lastWheel = 0, pinch = null, lastClientW = 0;
 
+  // حالة أدوات التحديد والتلوين والملاحظات
+  const annotations = sanitizeAnnotations(l.annotations);
+  let tool = 'pan'; // pan | hl | pen | line | rect | note | eraser
+  let annColor = prefGet('pdf-ann-color') || ANN_COLORS[0].hex;
+  if (!ANN_COLORS.some(x => x.hex.toUpperCase() === annColor.toUpperCase())) annColor = ANN_COLORS[0].hex;
+  let sizeIdx = Math.max(0, Math.min(ANN_SIZES.length - 1, parseInt(prefGet('pdf-ann-size') || '1', 10) || 1));
+  let dirtyAnn = false;
+  let dialogOpen = false;
+  let exportCancelled = false;
+  const undoStack = [];
+  const redoStack = [];
+  let activeDraw = null;
+  const activePointers = new Set();
+
   const m = openModal({
     cls: 'modal-viewer', overlayCls: 'viewer-overlay', onClose: cleanup,
     html: `
-      <div class="modal-head viewer-head" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
+      <div class="modal-head viewer-head" data-pat="${patternForColor(s ? s.color : '#FFDE00')}" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
         ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
         <div class="vacts">
           <button class="btn btn-sm" data-v="tab" aria-label="فتح في تبويب جديد" title="فتح في تبويب جديد">${ic('external-link')}<span class="vlbl"> فتح في تبويب</span></button>
@@ -1247,11 +1802,31 @@ function openPdfViewer(l, blob) {
           <label class="pageind">صفحة <input id="pgInput" inputmode="numeric" pattern="[0-9]*" value="${curPage}" aria-label="رقم الصفحة" autocomplete="off"> من <span class="mono" id="pgTotal">…</span></label>
           <button class="btn btn-sm btn-icon" data-v="next" aria-label="الصفحة التالية" title="الصفحة التالية" disabled>${ic('chevron-down')}</button>
         </div>
+        <div class="annbar" role="toolbar" aria-label="أدوات التحديد والتلوين والملاحظات">
+          <button class="ann-btn on" data-tool="pan" aria-label="وضع القراءة والتمرير" title="وضع القراءة والتمرير">${ic('hand')}</button>
+          <button class="ann-btn" data-tool="hl" aria-label="قلم تظليل (هايلايتر)" title="تظليل (هايلايتر) — اضغط Shift لخط مستقيم">${ic('highlighter')}</button>
+          <button class="ann-btn" data-tool="pen" aria-label="قلم كتابة ورسم حر" title="قلم حر">${ic('pencil')}</button>
+          <button class="ann-btn" data-tool="line" aria-label="تسطير بخط مستقيم" title="تسطير / خط مستقيم">${ic('underline')}</button>
+          <button class="ann-btn" data-tool="rect" aria-label="تحديد مربع" title="تحديد مربع">${ic('square')}</button>
+          <button class="ann-btn" data-tool="note" aria-label="إضافة ملاحظة نصية" title="إضافة ملاحظة نصية">${ic('sticky-note')}</button>
+          <button class="ann-btn" data-tool="eraser" aria-label="ممحاة" title="ممحاة (اضغط أو مرّر على التحديد لمسحه)">${ic('eraser')}</button>
+          <span class="ann-sep" aria-hidden="true"></span>
+          <div class="ann-colors" role="radiogroup" aria-label="لون التحديد">
+            ${ANN_COLORS.map(c => `<button type="button" class="ann-col ${c.hex.toUpperCase() === annColor.toUpperCase() ? 'on' : ''}" data-ann-color="${c.hex}" style="--ac:${c.hex}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}
+          </div>
+          <button class="ann-btn" data-v="ann-size" id="annSizeBtn" aria-label="سُمك الخط" title="تغيير سُمك الخط"><span class="ann-sz-dot" id="annSzDot"></span></button>
+          <span class="ann-sep" aria-hidden="true"></span>
+          <button class="ann-btn" data-v="undo" id="annUndoBtn" aria-label="تراجع" title="تراجع (Ctrl+Z)" disabled>${ic('undo-2')}</button>
+          <button class="ann-btn" data-v="redo" id="annRedoBtn" aria-label="إعادة" title="إعادة (Ctrl+Y)" disabled>${ic('redo-2')}</button>
+          <button class="ann-btn" data-v="clear-page" id="annClearBtn" aria-label="مسح تعديلات الصفحة الحالية" title="مسح تعديلات هذه الصفحة">${ic('trash-2')}</button>
+          <button class="ann-btn ann-save" data-v="save-ann" id="annSaveBtn" aria-label="حفظ التعديلات" title="حفظ التعديلات (Ctrl+S)">${ic('save')}</button>
+        </div>
         <div class="grp">
           <button class="btn btn-sm btn-icon" data-v="zout" aria-label="تصغير" title="تصغير (-)">${ic('zoom-out')}</button>
           <span class="badge mono zoomlbl" id="zoomLbl" aria-live="polite">100%</span>
           <button class="btn btn-sm btn-icon" data-v="zin" aria-label="تكبير" title="تكبير (+)">${ic('zoom-in')}</button>
           <button class="btn btn-sm btn-yellow" data-v="fit" aria-label="ملاءمة العرض" title="ملاءمة العرض (0)">${ic('move-horizontal')}<span class="fitlbl"> ملاءمة العرض</span></button>
+          <button class="btn btn-sm btn-icon" data-v="night-pdf" id="pdfNightBtn" aria-label="وضع القراءة الليلي للصفحات" title="وضع القراءة الليلي للصفحات" aria-pressed="false">${ic('contrast')}</button>
         </div>
       </div>
       <div class="pdf-wrap">
@@ -1260,6 +1835,18 @@ function openPdfViewer(l, blob) {
       </div>`
   });
   current.isViewer = true;
+  current.handleEscape = () => {
+    if (dialogOpen) {
+      exportCancelled = true;
+      hideMsg();
+      return true;
+    }
+    if (tool !== 'pan') {
+      setTool('pan');
+      return true;
+    }
+    return false;
+  };
   document.body.classList.add('viewer-open');
   try { history.pushState({ viewer: 1 }, ''); viewerHist = true; } catch (e) { viewerHist = false; }
 
@@ -1271,15 +1858,171 @@ function openPdfViewer(l, blob) {
   const zoomLbl = m.querySelector('#zoomLbl');
   const prevBtn = m.querySelector('[data-v="prev"]');
   const nextBtn = m.querySelector('[data-v="next"]');
+  const pdfNightBtn = m.querySelector('#pdfNightBtn');
+  const annSizeBtn = m.querySelector('#annSizeBtn');
+  const annSzDot = m.querySelector('#annSzDot');
+  const annUndoBtn = m.querySelector('#annUndoBtn');
+  const annRedoBtn = m.querySelector('#annRedoBtn');
+  const annSaveBtn = m.querySelector('#annSaveBtn');
+
+  function applyPdfNight(on) {
+    scrollEl.classList.toggle('pdf-night', !!on);
+    if (pdfNightBtn) {
+      pdfNightBtn.classList.toggle('btn-purple', !!on);
+      pdfNightBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      pdfNightBtn.title = on ? 'إيقاف الوضع الليلي للصفحات' : 'وضع القراءة الليلي للصفحات';
+    }
+  }
+  applyPdfNight(prefGet('pdf-night-pages') === '1');
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  /* ----- رسائل داخل العارض ----- */
+  /* ----- أدوات التحديد والتلوين: الحالة والواجهة ----- */
+  function updateAnnToolbar() {
+    $$('[data-tool]', m).forEach(b => {
+      const on = b.dataset.tool === tool;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    $$('[data-ann-color]', m).forEach(b => {
+      b.classList.toggle('on', b.dataset.annColor.toUpperCase() === annColor.toUpperCase());
+    });
+    const sz = ANN_SIZES[sizeIdx];
+    annSzDot.style.width = sz.dot + 'px';
+    annSzDot.style.height = sz.dot + 'px';
+    annSizeBtn.title = `سُمك الخط: ${sz.label} (اضغط للتغيير)`;
+    annUndoBtn.disabled = undoStack.length === 0;
+    annRedoBtn.disabled = redoStack.length === 0;
+    annSaveBtn.classList.toggle('dirty', dirtyAnn);
+    annSaveBtn.classList.toggle('saved', !dirtyAnn && countLectureAnnotations(annotations) > 0);
+    annSaveBtn.title = dirtyAnn ? 'توجد تعديلات غير محفوظة — اضغط للحفظ (Ctrl+S)' : 'تم حفظ التعديلات (Ctrl+S)';
+    scrollEl.classList.toggle('ann-mode-draw', tool === 'hl' || tool === 'pen' || tool === 'line' || tool === 'rect');
+    scrollEl.classList.toggle('ann-mode-eraser', tool === 'eraser');
+    scrollEl.classList.toggle('ann-mode-note', tool === 'note');
+  }
+  function setTool(nextTool) {
+    tool = nextTool;
+    activeDraw = null;
+    updateAnnToolbar();
+  }
+  updateAnnToolbar();
+
+  function pageAnns(n) {
+    return annotations[String(n)] || [];
+  }
+  function clonePageAnns(n) {
+    return JSON.parse(JSON.stringify(pageAnns(n)));
+  }
+  function setPageAnns(n, arr) {
+    const key = String(n);
+    if (arr && arr.length) annotations[key] = arr;
+    else delete annotations[key];
+  }
+  function commitPageChange(n, beforeArr, afterArr) {
+    setPageAnns(n, afterArr);
+    undoStack.push({ page: n, before: beforeArr, after: JSON.parse(JSON.stringify(afterArr)) });
+    if (undoStack.length > 80) undoStack.shift();
+    redoStack.length = 0;
+    dirtyAnn = true;
+    const p = pages[n - 1];
+    if (p) { drawPageAnnotations(p); renderPageNotes(p); }
+    updateAnnToolbar();
+    schedulePersist();
+  }
+  function doUndo() {
+    if (!undoStack.length) return;
+    const op = undoStack.pop();
+    redoStack.push(op);
+    setPageAnns(op.page, JSON.parse(JSON.stringify(op.before)));
+    dirtyAnn = true;
+    const p = pages[op.page - 1];
+    if (p) { drawPageAnnotations(p); renderPageNotes(p); }
+    updateAnnToolbar();
+    schedulePersist();
+  }
+  function doRedo() {
+    if (!redoStack.length) return;
+    const op = redoStack.pop();
+    undoStack.push(op);
+    setPageAnns(op.page, JSON.parse(JSON.stringify(op.after)));
+    dirtyAnn = true;
+    const p = pages[op.page - 1];
+    if (p) { drawPageAnnotations(p); renderPageNotes(p); }
+    updateAnnToolbar();
+    schedulePersist();
+  }
+
+  function ensureAnnCanvas(p) {
+    if (!p.annCanvas) {
+      const c = document.createElement('canvas');
+      c.className = 'ann-canvas';
+      p.el.appendChild(c);
+      p.annCanvas = c;
+    }
+    const cssW = Math.max(1, Math.round((p.bw || baseW) * scale));
+    const cssH = Math.max(1, Math.round((p.bh || baseH) * scale));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.max(1, Math.floor(cssW * dpr));
+    const ph = Math.max(1, Math.floor(cssH * dpr));
+    if (p.annCanvas.width !== pw || p.annCanvas.height !== ph) {
+      p.annCanvas.width = pw;
+      p.annCanvas.height = ph;
+    }
+    return p.annCanvas;
+  }
+
+  function drawPageAnnotations(p, previewItem) {
+    const list = pageAnns(p.n);
+    const hasCanvasItems = list.some(x => x.t !== 'note') || !!previewItem;
+    if (!hasCanvasItems) {
+      if (p.annCanvas) {
+        const ctx = p.annCanvas.getContext('2d');
+        ctx && ctx.clearRect(0, 0, p.annCanvas.width, p.annCanvas.height);
+      }
+      return;
+    }
+    const c = ensureAnnCanvas(p);
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    for (const item of list) {
+      if (item.t !== 'note') drawAnnotationItem(ctx, c.width, c.height, item, false);
+    }
+    if (previewItem) drawAnnotationItem(ctx, c.width, c.height, previewItem, false);
+  }
+
+  function renderPageNotes(p) {
+    const notes = pageAnns(p.n).filter(x => x.t === 'note');
+    if (!notes.length) {
+      if (p.notesEl) { p.notesEl.innerHTML = ''; }
+      return;
+    }
+    if (!p.notesEl) {
+      const d = document.createElement('div');
+      d.className = 'ann-notes';
+      p.el.appendChild(d);
+      p.notesEl = d;
+    }
+    p.notesEl.innerHTML = notes.map((nt, i) => `
+      <button type="button" class="ann-pin" data-note-id="${esc(nt.id)}" data-note-page="${p.n}"
+        style="left:${(nt.x * 100).toFixed(2)}%;top:${(nt.y * 100).toFixed(2)}%;--pc:${esc(nt.c)}"
+        title="${esc(nt.text)}" aria-label="ملاحظة ${i + 1}: ${esc(nt.text)}">
+        ${ic('sticky-note')}<span>${i + 1}</span>
+      </button>`).join('');
+    refreshIcons();
+  }
+
+  /* ----- رسائل وحوارات داخل العارض (بدون إغلاق العارض) ----- */
   function showLoading(text) {
+    dialogOpen = false;
     msgEl.hidden = false;
     msgEl.innerHTML = `<div class="box"><div class="loading" style="padding:.4rem"><div><div class="sq"></div>${esc(text)}</div></div></div>`;
   }
-  function hideMsg() { msgEl.hidden = true; msgEl.innerHTML = ''; }
+  function hideMsg() {
+    dialogOpen = false;
+    msgEl.hidden = true;
+    msgEl.innerHTML = '';
+  }
   function showError(err) {
+    dialogOpen = true;
     const n = err && err.name;
     let text = 'تعذّر فتح الملف.';
     if (n === 'PasswordException') text = 'لم تُدخل كلمة المرور الصحيحة للملف.';
@@ -1291,11 +2034,12 @@ function openPdfViewer(l, blob) {
       <div class="acts">
         <button class="btn btn-sm" data-v="iframe">${ic('file-text')} عارض المتصفح</button>
         <button class="btn btn-sm" data-v="tab">${ic('external-link')} فتح في تبويب</button>
-        <button class="btn btn-sm btn-blue" data-v="dl">${ic('download')} تحميل</button>
+        <button class="btn btn-sm btn-blue" data-v="dl-orig">${ic('download')} تحميل</button>
       </div></div>`;
     refreshIcons();
   }
   function askPassword(update, reason) {
+    dialogOpen = true;
     msgEl.hidden = false;
     msgEl.innerHTML = `<div class="box"><div style="font-size:2.4rem">🔒</div><h3>الملف محمي بكلمة مرور</h3>
       ${reason === 2 ? '<div class="err">كلمة المرور غير صحيحة، حاول مجدداً.</div>' : ''}
@@ -1316,19 +2060,203 @@ function openPdfViewer(l, blob) {
     });
   }
 
-  /* ----- حفظ آخر صفحة ----- */
-  function flush() {
+  function openNoteDialog(pageNum, x, y, existingNote) {
+    dialogOpen = true;
+    let chosenColor = existingNote ? existingNote.c : annColor;
+    msgEl.hidden = false;
+    msgEl.innerHTML = `
+      <div class="box" style="text-align:start">
+        <h3 style="display:flex;align-items:center;gap:.45rem;width:100%">${ic('sticky-note')} ${existingNote ? 'تعديل الملاحظة' : 'ملاحظة جديدة'} <span class="badge mono" style="margin-inline-start:auto">ص ${pageNum}</span></h3>
+        <form novalidate>
+          <textarea class="input" name="noteText" dir="auto" maxlength="800" placeholder="اكتب ملاحظتك أو تلخيصك هنا…">${esc(existingNote ? existingNote.text : '')}</textarea>
+          <div class="ann-note-colors" role="radiogroup" aria-label="لون الملاحظة">
+            ${ANN_COLORS.map(c => `<button type="button" class="ann-col ${c.hex.toUpperCase() === chosenColor.toUpperCase() ? 'on' : ''}" data-nc="${c.hex}" style="--ac:${c.hex}" title="${c.name}" aria-label="${c.name}"></button>`).join('')}
+          </div>
+          <div class="acts">
+            <button class="btn btn-sm btn-mint" type="submit" style="flex:1">${ic('save')} حفظ</button>
+            ${existingNote ? `<button class="btn btn-sm btn-coral" type="button" id="btnDelNote">${ic('trash-2')} حذف</button>` : ''}
+            <button class="btn btn-sm" type="button" id="btnCancelNote">إلغاء</button>
+          </div>
+        </form>
+      </div>`;
+    refreshIcons();
+    const form = msgEl.querySelector('form');
+    const ta = form.elements.noteText;
+    setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 30);
+    msgEl.querySelector('.ann-note-colors').addEventListener('click', e => {
+      const b = e.target.closest('[data-nc]'); if (!b) return;
+      chosenColor = b.dataset.nc;
+      $$('[data-nc]', msgEl).forEach(x2 => x2.classList.toggle('on', x2 === b));
+    });
+    msgEl.querySelector('#btnCancelNote').addEventListener('click', hideMsg);
+    const delBtn = msgEl.querySelector('#btnDelNote');
+    if (delBtn && existingNote) {
+      delBtn.addEventListener('click', () => {
+        const before = clonePageAnns(pageNum);
+        const after = before.filter(it => it.id !== existingNote.id);
+        commitPageChange(pageNum, before, after);
+        hideMsg();
+        toast('تم حذف الملاحظة.', 'info', 2000);
+      });
+    }
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const txt = ta.value.trim();
+      if (!txt) { toast('اكتب نص الملاحظة أولاً.', 'warn', 2400); ta.focus(); return; }
+      const before = clonePageAnns(pageNum);
+      let after;
+      if (existingNote) {
+        after = before.map(it => it.id === existingNote.id ? { ...it, text: txt, c: chosenColor } : it);
+      } else {
+        after = before.concat([{ id: uid(), t: 'note', c: chosenColor, x: Math.round(x * 10000) / 10000, y: Math.round(y * 10000) / 10000, text: txt }]);
+      }
+      commitPageChange(pageNum, before, after);
+      hideMsg();
+      toast(existingNote ? 'تم تحديث الملاحظة ✔' : 'تمت إضافة الملاحظة ✔', 'success', 2000);
+    });
+  }
+
+  function openClearPageDialog() {
+    const existing = pageAnns(curPage);
+    if (!existing.length) {
+      toast('لا توجد تعديلات في الصفحة ' + curPage + ' لمسحها.', 'info', 2400);
+      return;
+    }
+    dialogOpen = true;
+    msgEl.hidden = false;
+    msgEl.innerHTML = `
+      <div class="box">
+        <div style="font-size:2.1rem">🧹</div>
+        <h3>مسح تعديلات الصفحة ${curPage}؟</h3>
+        <p style="font-weight:700">سيتم مسح جميع التظليلات والرسوم والملاحظات في هذه الصفحة فقط (${existing.length} عنصر). يمكنك التراجع لاحقاً بزر التراجع.</p>
+        <div class="acts">
+          <button class="btn btn-sm btn-coral" id="btnDoClear" style="flex:1">${ic('trash-2')} نعم، امسح الصفحة</button>
+          <button class="btn btn-sm" id="btnNoClear">إلغاء</button>
+        </div>
+      </div>`;
+    refreshIcons();
+    msgEl.querySelector('#btnNoClear').addEventListener('click', hideMsg);
+    msgEl.querySelector('#btnDoClear').addEventListener('click', () => {
+      const before = clonePageAnns(curPage);
+      commitPageChange(curPage, before, []);
+      hideMsg();
+      toast('تم مسح تعديلات الصفحة ' + curPage + '.', 'info', 2400);
+    });
+  }
+
+  function openDownloadDialog() {
+    if (!countLectureAnnotations(annotations)) {
+      downloadLecture(id);
+      return;
+    }
+    dialogOpen = true;
+    msgEl.hidden = false;
+    msgEl.innerHTML = `
+      <div class="box">
+        <div style="font-size:2.1rem">📥</div>
+        <h3>تحميل المحاضرة (PDF)</h3>
+        <p style="font-weight:700">تحتوي هذه المحاضرة على تعديلات وملاحظات محفوظة. اختر النسخة التي تريد تحميلها:</p>
+        <div class="acts" style="flex-direction:column">
+          <button class="btn btn-mint btn-block" id="btnDlAnn">${ic('highlighter')} تحميل PDF مع التعديلات والملاحظات</button>
+          <button class="btn btn-block" id="btnDlRaw">${ic('file-text')} تحميل الملف الأصلي بدون تعديلات</button>
+          <button class="btn btn-sm btn-block" id="btnDlCancel">إلغاء</button>
+        </div>
+      </div>`;
+    refreshIcons();
+    msgEl.querySelector('#btnDlCancel').addEventListener('click', hideMsg);
+    msgEl.querySelector('#btnDlRaw').addEventListener('click', () => { hideMsg(); downloadLecture(id); });
+    msgEl.querySelector('#btnDlAnn').addEventListener('click', () => { exportAnnotatedPdf(); });
+  }
+
+  async function exportAnnotatedPdf() {
+    if (!pdfDoc || !numPages) return;
+    exportCancelled = false;
+    dialogOpen = true;
+    msgEl.hidden = false;
+    msgEl.innerHTML = `
+      <div class="box">
+        <h3>جاري تصدير PDF مع التعديلات…</h3>
+        <div class="progress" style="width:100%"><i id="expBar" style="width:0%"></i></div>
+        <div style="font-weight:800" id="expLbl">تجهيز الصفحة 1 من ${numPages}…</div>
+        <button class="btn btn-sm btn-coral" id="btnExpCancel">إلغاء</button>
+      </div>`;
+    msgEl.querySelector('#btnExpCancel').addEventListener('click', () => { exportCancelled = true; });
+    const bar = msgEl.querySelector('#expBar');
+    const lbl = msgEl.querySelector('#expLbl');
+    const expScale = numPages > 45 ? 1.3 : 1.6;
+    const outPages = [];
+    try {
+      for (let n = 1; n <= numPages; n++) {
+        if (closed || exportCancelled) { hideMsg(); return; }
+        lbl.textContent = `تجهيز الصفحة ${n} من ${numPages}…`;
+        bar.style.width = Math.round(((n - 1) / numPages) * 100) + '%';
+        const pg = await pdfDoc.getPage(n);
+        const unit = pg.getViewport({ scale: 1 });
+        const vp = pg.getViewport({ scale: expScale });
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.floor(vp.width));
+        c.height = Math.max(1, Math.floor(vp.height));
+        const ctx = c.getContext('2d', { alpha: false });
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, c.width, c.height);
+        await pg.render({ canvasContext: ctx, viewport: vp, background: '#ffffff' }).promise;
+        pg.cleanup();
+        const anns = pageAnns(n);
+        for (const it of anns) {
+          if (it.t !== 'note') drawAnnotationItem(ctx, c.width, c.height, it, true);
+        }
+        for (const it of anns) {
+          if (it.t === 'note') drawAnnotationItem(ctx, c.width, c.height, it, true);
+        }
+        const jpgBlob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
+        const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+        outPages.push({ ptW: unit.width, ptH: unit.height, pxW: c.width, pxH: c.height, jpeg: jpgBytes });
+        c.width = 0; c.height = 0;
+        await sleep(0);
+      }
+      if (closed || exportCancelled) { hideMsg(); return; }
+      bar.style.width = '100%';
+      lbl.textContent = 'جاري تجميع ملف الـ PDF…';
+      await sleep(10);
+      const outPdf = buildPdfFromJpegs(outPages);
+      const base = (l.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'lecture');
+      saveBlobAs(outPdf, base + '-معدل.pdf');
+      hideMsg();
+      toast('تم تحميل المحاضرة مع جميع التعديلات بنجاح ✔', 'success', 4000);
+    } catch (err) {
+      console.error('Export annotated PDF error:', err);
+      hideMsg();
+      toast('تعذّر تصدير الملف المعدّل: ' + friendlyError(err), 'error', 6500);
+    }
+  }
+
+  /* ----- حفظ آخر صفحة + التعديلات والملاحظات ----- */
+  function flush(manual) {
     clearTimeout(saveTimer);
     if (!numPages) return Promise.resolve();
     const cur = state.lectures.find(x => x.id === id);
-    if (!cur || (cur.lastPage === curPage && cur.pages === numPages)) return Promise.resolve();
+    if (!cur) return Promise.resolve();
+    const pageChanged = cur.lastPage !== curPage || cur.pages !== numPages;
+    if (!pageChanged && !dirtyAnn) {
+      if (manual) toast('كل تعديلاتك محفوظة بالفعل ✔', 'success', 2000);
+      return Promise.resolve();
+    }
+    const cleanAnn = sanitizeAnnotations(annotations);
     const rec = { ...cur, lastPage: curPage, pages: numPages, updatedAt: Date.now() };
+    if (Object.keys(cleanAnn).length) rec.annotations = cleanAnn;
+    else delete rec.annotations;
     state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+    dirtyAnn = false;
+    updateAnnToolbar();
     return dbPutLecture(rec, null).then(() => {
       window.DriveSync && window.DriveSync.notifyChange();
-    }).catch(err => console.warn('تعذّر حفظ آخر صفحة', err));
+      if (manual) toast('تم حفظ التعديلات والملاحظات بنجاح ✔', 'success', 2600);
+    }).catch(err => {
+      console.warn('تعذّر حفظ التعديلات', err);
+      if (manual) toast('تعذّر الحفظ: ' + friendlyError(err), 'error');
+    });
   }
-  const schedulePersist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 800); };
+  const schedulePersist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => flush(false), 900); };
 
   /* ----- الصفحات ----- */
   function updateNav() {
@@ -1367,6 +2295,7 @@ function openPdfViewer(l, blob) {
     p.wanted = false;
     if (p.task) { try { p.task.cancel(); } catch (e) {} p.task = null; }
     if (p.canvas) { p.canvas.width = 0; p.canvas.height = 0; p.canvas.remove(); p.canvas = null; }
+    if (p.annCanvas) { p.annCanvas.width = 0; p.annCanvas.height = 0; p.annCanvas.remove(); p.annCanvas = null; }
     p.rendered = false;
   }
   async function renderPage(p) {
@@ -1384,10 +2313,11 @@ function openPdfViewer(l, blob) {
       const cssW = Math.round(vp.width), cssH = Math.round(vp.height);
       p.el.style.width = cssW + 'px'; p.el.style.height = cssH + 'px';
       let os = Math.min(window.devicePixelRatio || 1, 2.5);
-      const MAX_PIXELS = 16000000; // حد آمن لذاكرة الكانفاس على iOS/Android
+      const MAX_PIXELS = 16000000;
       if (cssW * cssH * os * os > MAX_PIXELS) os = Math.sqrt(MAX_PIXELS / (cssW * cssH));
       os = Math.max(os, 0.5);
       const canvas = document.createElement('canvas');
+      canvas.className = 'pdf-bg-canvas';
       canvas.width = Math.max(1, Math.floor(vp.width * os));
       canvas.height = Math.max(1, Math.floor(vp.height * os));
       const ctx = canvas.getContext('2d', { alpha: false });
@@ -1395,8 +2325,10 @@ function openPdfViewer(l, blob) {
       p.task = task;
       try { await task.promise; } finally { if (p.task === task) p.task = null; }
       if (closed || gen !== generation || !p.wanted) { canvas.width = 0; canvas.height = 0; return; }
-      p.el.appendChild(canvas);
+      p.el.insertBefore(canvas, p.el.firstChild);
       p.canvas = canvas; p.rendered = true;
+      drawPageAnnotations(p);
+      renderPageNotes(p);
     } catch (err) {
       if (!(err && err.name === 'RenderingCancelledException') && !closed) {
         console.error('فشل رسم الصفحة', p.n, err);
@@ -1412,7 +2344,7 @@ function openPdfViewer(l, blob) {
     io = new IntersectionObserver(entries => {
       entries.forEach(en => {
         const p = en.target.__p; if (!p) return;
-        if (en.isIntersecting) { p.wanted = true; renderPage(p); }
+        if (en.isIntersecting) { p.wanted = true; renderPage(p); drawPageAnnotations(p); renderPageNotes(p); }
         else { p.wanted = false; releasePage(p); }
       });
     }, { root: scrollEl, rootMargin: '60% 0px 60% 0px' });
@@ -1425,6 +2357,7 @@ function openPdfViewer(l, blob) {
       releasePage(p);
       p.el.style.width = Math.round((p.bw || baseW) * scale) + 'px';
       p.el.style.height = Math.round((p.bh || baseH) * scale) + 'px';
+      renderPageNotes(p);
     });
     observe();
     updateZoomLabel();
@@ -1432,7 +2365,7 @@ function openPdfViewer(l, blob) {
   function fitScale() {
     const cs = getComputedStyle(scrollEl);
     const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-    const avail = scrollEl.clientWidth - pad - 12; // حدود الصفحة + الظل
+    const avail = scrollEl.clientWidth - pad - 12;
     return clamp(avail / baseW, 0.2, 3);
   }
   function setScale(ns, cx, cy, manual) {
@@ -1451,6 +2384,172 @@ function openPdfViewer(l, blob) {
   const zoomBy = f => setScale(scale * f);
   function fitWidth() { fitMode = true; setScale(fitScale(), undefined, undefined, false); updateZoomLabel(); }
 
+  /* ----- منطق الرسم والتحديد والممحاة ----- */
+  function pointToSegDist(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1, dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq < 1e-10) return Math.hypot(px - x1, py - y1);
+    const t = clamp(((px - x1) * dx + (py - y1) * dy) / lenSq, 0, 1);
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+  function hitTestItem(item, nx, ny) {
+    if (item.t === 'hl' || item.t === 'pen') {
+      const thr = Math.max((item.w || 0.01) * 0.85, 0.02);
+      const pts = item.pts || [];
+      if (pts.length === 1) return Math.hypot(nx - pts[0][0], ny - pts[0][1]) <= thr;
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (pointToSegDist(nx, ny, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]) <= thr) return true;
+      }
+      return false;
+    }
+    if (item.t === 'line') {
+      return pointToSegDist(nx, ny, item.x1, item.y1, item.x2, item.y2) <= Math.max((item.w || 0.006) * 1.4, 0.02);
+    }
+    if (item.t === 'rect') {
+      const minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
+      const minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
+      const pad = 0.015;
+      return nx >= minX - pad && nx <= maxX + pad && ny >= minY - pad && ny <= maxY + pad;
+    }
+    if (item.t === 'note') {
+      return Math.hypot(nx - item.x, ny - item.y) <= 0.035;
+    }
+    return false;
+  }
+  function normCoords(pageEl, e) {
+    const r = pageEl.getBoundingClientRect();
+    return [
+      clamp((e.clientX - r.left) / Math.max(1, r.width), 0, 1),
+      clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1)
+    ];
+  }
+  function eraseAt(p, nx, ny) {
+    const list = pageAnns(p.n);
+    if (!list.length) return;
+    const hitIdx = list.findIndex(it => hitTestItem(it, nx, ny));
+    if (hitIdx < 0) return;
+    const before = clonePageAnns(p.n);
+    const after = before.filter((_, idx2) => idx2 !== hitIdx);
+    commitPageChange(p.n, before, after);
+  }
+
+  pagesEl.addEventListener('pointerdown', e => {
+    if (closed || !numPages || dialogOpen) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    activePointers.add(e.pointerId);
+    if (activePointers.size > 1) {
+      // إصبعان = تكبير/تصغير بالقرص: ألغِ أي رسم فردي جارٍ
+      if (activeDraw) {
+        const dp = activeDraw.p;
+        activeDraw = null;
+        drawPageAnnotations(dp);
+      }
+      return;
+    }
+    const pin = e.target.closest('.ann-pin');
+    if (pin) {
+      e.stopPropagation();
+      const pn = parseInt(pin.dataset.notePage, 10);
+      const nid = pin.dataset.noteId;
+      const found = pageAnns(pn).find(x => x.id === nid);
+      if (!found) return;
+      if (tool === 'eraser') {
+        const before = clonePageAnns(pn);
+        commitPageChange(pn, before, before.filter(x => x.id !== nid));
+      } else {
+        openNoteDialog(pn, found.x, found.y, found);
+      }
+      return;
+    }
+    if (tool === 'pan') return;
+    const pageEl = e.target.closest('.pdf-page');
+    if (!pageEl || !pageEl.__p) return;
+    const p = pageEl.__p;
+    if (p.n !== curPage) setPage(p.n);
+    const [nx, ny] = normCoords(pageEl, e);
+
+    if (tool === 'note') {
+      e.preventDefault();
+      openNoteDialog(p.n, nx, ny, null);
+      return;
+    }
+    if (tool === 'eraser') {
+      e.preventDefault();
+      try { pageEl.setPointerCapture(e.pointerId); } catch (err) {}
+      activeDraw = { mode: 'eraser', p, pointerId: e.pointerId };
+      eraseAt(p, nx, ny);
+      return;
+    }
+
+    e.preventDefault();
+    try { pageEl.setPointerCapture(e.pointerId); } catch (err) {}
+    const sz = ANN_SIZES[sizeIdx];
+    const r4 = v => Math.round(v * 10000) / 10000;
+    let item;
+    if (tool === 'hl' || tool === 'pen') {
+      item = { id: uid(), t: tool, c: annColor, w: tool === 'hl' ? sz.hl : sz.pen, pts: [[r4(nx), r4(ny)]] };
+    } else if (tool === 'line') {
+      item = { id: uid(), t: 'line', c: annColor, w: sz.line, x1: r4(nx), y1: r4(ny), x2: r4(nx), y2: r4(ny) };
+    } else if (tool === 'rect') {
+      item = { id: uid(), t: 'rect', c: annColor, w: sz.rect, x1: r4(nx), y1: r4(ny), x2: r4(nx), y2: r4(ny) };
+    }
+    if (!item) return;
+    activeDraw = { mode: tool, p, pointerId: e.pointerId, item, startY: r4(ny) };
+    drawPageAnnotations(p, item);
+  });
+
+  pagesEl.addEventListener('pointermove', e => {
+    if (!activeDraw || activeDraw.pointerId !== e.pointerId) return;
+    if (activePointers.size > 1) return;
+    e.preventDefault();
+    const p = activeDraw.p;
+    const [nx, ny] = normCoords(p.el, e);
+    if (activeDraw.mode === 'eraser') {
+      eraseAt(p, nx, ny);
+      return;
+    }
+    const r4 = v => Math.round(v * 10000) / 10000;
+    const item = activeDraw.item;
+    if (item.t === 'hl' || item.t === 'pen') {
+      const py = (item.t === 'hl' && e.shiftKey) ? activeDraw.startY : r4(ny);
+      const px = r4(nx);
+      const last = item.pts[item.pts.length - 1];
+      if (!last || Math.hypot(px - last[0], py - last[1]) >= 0.0025) {
+        item.pts.push([px, py]);
+        drawPageAnnotations(p, item);
+      }
+    } else if (item.t === 'line') {
+      let x2 = r4(nx), y2 = r4(ny);
+      // استقامة تلقائية خفيفة للتسطير الأفقي أو عند ضغط Shift
+      if (e.shiftKey || Math.abs(y2 - item.y1) < 0.012) y2 = item.y1;
+      item.x2 = x2; item.y2 = y2;
+      drawPageAnnotations(p, item);
+    } else if (item.t === 'rect') {
+      item.x2 = r4(nx); item.y2 = r4(ny);
+      drawPageAnnotations(p, item);
+    }
+  });
+
+  function finishPointer(e, cancelled) {
+    activePointers.delete(e.pointerId);
+    if (!activeDraw || activeDraw.pointerId !== e.pointerId) return;
+    const d = activeDraw;
+    activeDraw = null;
+    try { d.p.el.releasePointerCapture(e.pointerId); } catch (err) {}
+    if (d.mode === 'eraser') return;
+    if (cancelled) { drawPageAnnotations(d.p); return; }
+    const it = d.item;
+    if ((it.t === 'line' || it.t === 'rect') && Math.hypot(it.x2 - it.x1, it.y2 - it.y1) < 0.006) {
+      drawPageAnnotations(d.p);
+      return;
+    }
+    const before = clonePageAnns(d.p.n);
+    const after = before.concat([it]);
+    commitPageChange(d.p.n, before, after);
+  }
+  pagesEl.addEventListener('pointerup', e => finishPointer(e, false));
+  pagesEl.addEventListener('pointercancel', e => finishPointer(e, true));
+
   /* ----- الأحداث ----- */
   function openTab() {
     const u = URL.createObjectURL(blob);
@@ -1459,6 +2558,16 @@ function openPdfViewer(l, blob) {
     else scheduleRevoke(u, 10 * 60 * 1000);
   }
   m.addEventListener('click', e => {
+    const tb = e.target.closest('[data-tool]');
+    if (tb) { setTool(tb.dataset.tool); return; }
+    const cb = e.target.closest('[data-ann-color]');
+    if (cb) {
+      annColor = cb.dataset.annColor;
+      prefSet('pdf-ann-color', annColor);
+      if (tool === 'pan' || tool === 'eraser') tool = 'hl';
+      updateAnnToolbar();
+      return;
+    }
     const b = e.target.closest('[data-v]'); if (!b) return;
     switch (b.dataset.v) {
       case 'prev': prevPage(); break;
@@ -1466,8 +2575,24 @@ function openPdfViewer(l, blob) {
       case 'zin': zoomBy(1.25); break;
       case 'zout': zoomBy(0.8); break;
       case 'fit': fitWidth(); break;
+      case 'night-pdf': {
+        const nextOn = !scrollEl.classList.contains('pdf-night');
+        prefSet('pdf-night-pages', nextOn ? '1' : '0');
+        applyPdfNight(nextOn);
+        break;
+      }
+      case 'ann-size':
+        sizeIdx = (sizeIdx + 1) % ANN_SIZES.length;
+        prefSet('pdf-ann-size', String(sizeIdx));
+        updateAnnToolbar();
+        break;
+      case 'undo': doUndo(); break;
+      case 'redo': doRedo(); break;
+      case 'clear-page': openClearPageDialog(); break;
+      case 'save-ann': flush(true); break;
       case 'tab': openTab(); break;
-      case 'dl': downloadLecture(id); break;
+      case 'dl': openDownloadDialog(); break;
+      case 'dl-orig': downloadLecture(id); break;
       case 'iframe': closeModal(); viewLectureIframe(id); break;
     }
   });
@@ -1496,7 +2621,7 @@ function openPdfViewer(l, blob) {
     setScale(scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
 
-  // قرص الأصابع (Pinch Zoom): معاينة فورية بـ CSS ثم إعادة رسم نقية عند الإفلات
+  // قرص الأصابع (Pinch Zoom)
   const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   scrollEl.addEventListener('touchstart', e => {
     if (e.touches.length !== 2 || !numPages) return;
@@ -1528,14 +2653,19 @@ function openPdfViewer(l, blob) {
     if (closed || !current || !current.isViewer) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) doRedo(); else doUndo(); return; }
+    if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); flush(true); return; }
     if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomBy(1.2); }
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); zoomBy(1 / 1.2); }
     else if (e.key === '0') { e.preventDefault(); fitWidth(); }
   };
   document.addEventListener('keydown', onKey);
-  const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+  const onHide = () => { if (document.visibilityState === 'hidden') flush(false); };
   document.addEventListener('visibilitychange', onHide);
-  window.addEventListener('pagehide', flush);
+  const onPageHide = () => flush(false);
+  window.addEventListener('pagehide', onPageHide);
 
   if ('ResizeObserver' in window) {
     ro = new ResizeObserver(() => {
@@ -1555,12 +2685,13 @@ function openPdfViewer(l, blob) {
   function cleanup() {
     if (closed) return;
     closed = true;
+    exportCancelled = true;
     document.body.classList.remove('viewer-open');
     clearTimeout(saveTimer); clearTimeout(resizeTimer);
-    flush();
+    flush(false);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
-    window.removeEventListener('pagehide', flush);
+    window.removeEventListener('pagehide', onPageHide);
     try { if (io) io.disconnect(); } catch (e) {}
     try { if (ro) ro.disconnect(); } catch (e) {}
     pages.forEach(releasePage);
@@ -1591,7 +2722,7 @@ function openPdfViewer(l, blob) {
       for (let n = 1; n <= numPages; n++) {
         const el = document.createElement('div');
         el.className = 'pdf-page'; el.dataset.n = n;
-        const p = { n, el, canvas: null, task: null, rendered: false, rendering: false, wanted: false, bw: 0, bh: 0, renderGen: -1 };
+        const p = { n, el, canvas: null, annCanvas: null, notesEl: null, task: null, rendered: false, rendering: false, wanted: false, bw: 0, bh: 0, renderGen: -1 };
         el.__p = p;
         pagesEl.appendChild(el);
         pages.push(p);
@@ -1604,7 +2735,7 @@ function openPdfViewer(l, blob) {
       pgInput.value = curPage;
       updateNav();
       try { scrollEl.focus({ preventScroll: true }); } catch (e) {}
-      flush();
+      flush(false);
       if (curPage > 1) toast('نكمل من الصفحة ' + curPage + ' 📖', 'info', 2200);
     } catch (err) {
       if (closed) return;
@@ -1629,7 +2760,7 @@ async function viewLectureIframe(id) {
       if (url) { URL.revokeObjectURL(url); url = null; }
     },
     html: `
-      <div class="modal-head viewer-head" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
+      <div class="modal-head viewer-head" data-pat="${patternForColor(s ? s.color : '#FFDE00')}" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
         ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
         <div class="vacts">
           <button class="btn btn-sm" data-vact="tab">${ic('external-link')} فتح في تبويب جديد</button>
@@ -1831,7 +2962,8 @@ async function importBackup(file) {
           id: l.id, subjectId: l.subjectId, name: String(l.name || 'محاضرة').slice(0, 120), tag: String(l.tag || '').slice(0, 30),
           originalName: String(l.originalName || ''), size: blob.size, type: 'application/pdf',
           createdAt: Number(l.createdAt) || importNow, updatedAt: importNow, read: !!l.read,
-          lastPage: Math.max(1, Math.floor(Number(l.lastPage)) || 1), pages: Math.max(0, Math.floor(Number(l.pages)) || 0)
+          lastPage: Math.max(1, Math.floor(Number(l.lastPage)) || 1), pages: Math.max(0, Math.floor(Number(l.pages)) || 0),
+          annotations: sanitizeAnnotations(l.annotations)
         };
         await dbPutLecture(meta, blob);
         imported++;
@@ -1865,7 +2997,7 @@ function bindEvents() {
     const t = e.target.closest('[data-action]'); if (!t) return;
     const id = t.dataset.id, a = t.dataset.action;
     switch (a) {
-      case 'open-sidebar': openSidebar(); break;
+      case 'open-sidebar': toggleSidebar(); break;
       case 'close-sidebar': closeSidebar(); break;
       case 'add-subject': closeSidebar(); openSubjectForm(null); break;
       case 'edit-subject': openSubjectForm(subjectById(id)); break;
@@ -1879,6 +3011,7 @@ function bindEvents() {
       case 'export': closeSidebar(); exportBackup(); break;
       case 'export-subject': exportBackup(id); break;
       case 'install': installApp(); break;
+      case 'toggle-theme': toggleTheme(); break;
       case 'cloud': window.DriveSync && window.DriveSync.openPanel(); break;
       case 'dismiss-ios': dismissIOSBanner(); break;
       case 'import': closeSidebar(); importInput.click(); break;
@@ -1892,6 +3025,7 @@ function bindEvents() {
   document.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'dropzone') { e.preventDefault(); fileInput.click(); }
     if (e.key === 'Escape') {
+      if (current && current.handleEscape && current.handleEscape()) return;
       if (current && !current.locked) closeModal();
       else if (!current) closeSidebar();
     }
@@ -1942,7 +3076,17 @@ function bindEvents() {
     renderAll();
     window.scrollTo(0, 0);
   });
-  window.addEventListener('resize', () => { if (window.innerWidth > 960) closeSidebar(); else syncSidebarA11y(); });
+  window.addEventListener('resize', () => {
+  const wasDeskOpen = $('.app').classList.contains('sidebar-open');
+  const wasMobOpen = $('#sidebar').classList.contains('open');
+  if (isMobileLayout()) {
+    if (wasDeskOpen) { $('.app').classList.remove('sidebar-open'); $('#sidebar').classList.add('open'); }
+  } else {
+    if (wasMobOpen) { $('#sidebar').classList.remove('open'); $('.app').classList.add('sidebar-open'); }
+    $('#backdrop').classList.remove('show');
+  }
+  syncSidebarA11y();
+});
 
   // سحب القائمة الجانبية نحو اليمين لإغلاقها في الموبايل
   let swipeX = null, swipeY = null;
@@ -1968,7 +3112,7 @@ const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* �
 let deferredPrompt = null;
 let iosBannerReady = false;
 
-const SHARE_SVG = '<span class="share-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg></span>';
+const SHARE_SVG = '<span class="share-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" stroke-linejoin="miter"><path d="M12 15V3M8 7l4-4 4 4M6 11H5v10h14V11h-1"/></svg></span>';
 function iosStepsHTML() {
   const warn = isIOSSafari ? '' : `<div class="warn-box" style="margin-bottom:.6rem">${ic('alert-triangle')}<span>على iPhone/iPad يتم التثبيت من متصفح <b>Safari</b>. افتح هذا الرابط في Safari أولاً.</span></div>`;
   return warn + `<ol class="steps">
@@ -2071,6 +3215,37 @@ window.__PDF_APP__ = {
   esc, ic, refreshIcons, formatSize, formatDate, requireDB
 };
 
+function applyTheme(theme, persist) {
+  const dark = theme === 'dark';
+  if (dark) document.documentElement.dataset.theme = 'dark';
+  else delete document.documentElement.dataset.theme;
+  if (persist) prefSet('pdf-theme', dark ? 'dark' : 'light');
+  const meta = $('#metaThemeColor');
+  if (meta) meta.setAttribute('content', dark ? '#0E131D' : '#FFDE00');
+  const btn = $('#themeBtn');
+  if (btn) {
+    btn.classList.toggle('btn-yellow', dark);
+    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+    const lbl = dark ? 'التبديل إلى الوضع الفاتح' : 'تفعيل الوضع الليلي';
+    btn.setAttribute('aria-label', lbl);
+    btn.title = lbl;
+    btn.innerHTML = ic(dark ? 'sun' : 'moon');
+    refreshIcons();
+  }
+}
+function toggleTheme() {
+  const nextDark = document.documentElement.dataset.theme !== 'dark';
+  applyTheme(nextDark ? 'dark' : 'light', true);
+}
+function initTheme() {
+  const saved = prefGet('pdf-theme');
+  applyTheme(saved === 'dark' ? 'dark' : 'light', false);
+  window.addEventListener('storage', e => {
+    if (e.key === 'pdf-theme') applyTheme(e.newValue === 'dark' ? 'dark' : 'light', false);
+  });
+}
+
+initTheme();
 bindEvents();
 syncSidebarA11y();
 initPWA();
