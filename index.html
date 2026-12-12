@@ -560,21 +560,33 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   transition:box-shadow .08s,opacity .12s;z-index:4;
 }
 .ann-pin:hover{box-shadow:4px 4px 0 #000;z-index:7}
-.ann-pin.dragging,.ann-pin.resizing{cursor:grabbing;z-index:9;box-shadow:5px 5px 0 #000;transition:none}
-.ann-pin .ic{width:13px;height:13px;stroke-width:2.8;pointer-events:none}
-.ann-pin span{pointer-events:none}
-.ann-pin-rz{
-  position:absolute;bottom:-6px;left:-6px;width:13px;height:13px;
-  background:#fff;border:2px solid #000;border-radius:2px;cursor:nesw-resize;
-  opacity:0;transition:opacity .12s;touch-action:none;z-index:2;
+.ann-pin.dragging{cursor:grabbing;z-index:9;box-shadow:5px 5px 0 #000;transition:none}
+.ann-pin.resizing{cursor:nesw-resize;z-index:9;box-shadow:5px 5px 0 #000;transition:none}
+.ann-pin.resizing::after{
+  content:attr(data-sc);
+  position:absolute;bottom:calc(100% + 7px);left:50%;
+  transform:translateX(-50%) scale(calc(1 / var(--ps, 1)));transform-origin:bottom center;
+  background:var(--inv-bg);color:var(--inv-ink);border:2px solid var(--border);
+  padding:1px 6px;border-radius:2px;font-size:.72rem;font-weight:900;white-space:nowrap;pointer-events:none;
 }
-.ann-pin:hover .ann-pin-rz,.ann-pin:focus-visible .ann-pin-rz,.ann-pin.resizing .ann-pin-rz{opacity:1}
-@media (pointer:coarse){.ann-pin-rz{opacity:.85;width:15px;height:15px;bottom:-7px;left:-7px}}
+.ann-pin .ic,.ann-pin .ann-pin-num{pointer-events:none}
+.ann-pin .ic{width:13px;height:13px;stroke-width:2.8}
+.ann-pin-rz{
+  position:absolute;bottom:-7px;left:-7px;width:15px;height:15px;
+  transform:scale(calc(1 / var(--ps, 1)));transform-origin:center center;
+  background:#fff;border:2px solid #000;border-radius:2px;cursor:nesw-resize;
+  pointer-events:auto;touch-action:none;z-index:3;
+  opacity:.85;transition:opacity .12s,background-color .1s;
+  background-image:linear-gradient(135deg,transparent 38%,#000 38%,#000 50%,transparent 50%,transparent 68%,#000 68%,#000 80%,transparent 80%);
+}
+.ann-pin-rz::after{content:"";position:absolute;inset:-6px}
+.ann-pin-rz:hover,.ann-pin.resizing .ann-pin-rz{opacity:1;background-color:#FFDE00}
+@media (pointer:coarse){.ann-pin-rz{opacity:.95;width:17px;height:17px;bottom:-8px;left:-8px}}
 .pdf-scroll.ann-mode-draw .ann-pin{pointer-events:none;opacity:.75}
 .pdf-scroll.ann-mode-eraser .ann-pin{cursor:cell}
 .pdf-scroll.ann-mode-eraser .ann-pin-rz{display:none}
 
-/* ورقة الملاحظة المخططة (بيضاء بالوضع الصباحي / سوداء بالوضع الليلي) — قابلة للتحريك والتكبير والتصغير */
+/* ورقة الملاحظة المخططة (بيضاء بالوضع الصباحي / سوداء بالوضع الليلي) — قابلة للتحريك والتكبير والتصغير من كل الجهات */
 .ann-paper-layer{
   position:absolute;inset:0;z-index:8;pointer-events:none;overflow:hidden;
 }
@@ -586,12 +598,12 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   --paper-head:#F8FAFC;
   --paper-foot:#F8FAFC;
   position:absolute;pointer-events:auto;direction:rtl;
-  width:360px;height:280px;min-width:240px;min-height:190px;
-  max-width:calc(100% - 16px);max-height:calc(100% - 16px);
+  width:360px;height:280px;min-width:210px;min-height:165px;
+  max-width:calc(100% - 12px);max-height:calc(100% - 12px);
   display:flex;flex-direction:column;
   background:var(--paper-bg);color:var(--paper-ink);
   border:var(--bw) solid var(--border);box-shadow:8px 8px 0 var(--shadow);
-  border-radius:2px;overflow:hidden;animation:pop .14s steps(4,end);
+  border-radius:2px;overflow:visible;animation:pop .14s steps(4,end);
 }
 :root[data-theme="dark"] .ann-paper{
   --paper-bg:#10141D;
@@ -634,17 +646,23 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   color:var(--paper-ink);margin:0;
 }
 .ann-paper-foot{
-  display:flex;align-items:center;gap:.55rem;padding:.5rem .65rem;
+  display:flex;align-items:center;gap:.55rem;padding:.5rem 1.25rem;
   background:var(--paper-foot);border-top:var(--bw) solid var(--border);
   position:relative;
 }
 .ann-paper-foot .btn{flex:1}
-.ann-paper-rz{
-  position:absolute;bottom:2px;left:2px;width:18px;height:18px;cursor:nesw-resize;
-  touch-action:none;z-index:3;opacity:.65;
-  background:linear-gradient(135deg,transparent 45%,var(--border) 45%,var(--border) 56%,transparent 56%,transparent 72%,var(--border) 72%,var(--border) 84%,transparent 84%);
+/* مقابض تكبير وتصغير الورقة من الحواف والزوايا السفلية */
+.ann-rz{position:absolute;touch-action:none;z-index:6}
+.ann-rz-e{top:10px;bottom:14px;right:-5px;width:10px;cursor:ew-resize}
+.ann-rz-w{top:10px;bottom:14px;left:-5px;width:10px;cursor:ew-resize}
+.ann-rz-s{left:14px;right:14px;bottom:-5px;height:10px;cursor:ns-resize}
+.ann-rz-se{bottom:-4px;right:-4px;width:18px;height:18px;cursor:nwse-resize}
+.ann-rz-sw{
+  bottom:-4px;left:-4px;width:20px;height:20px;cursor:nesw-resize;
+  background:var(--surface-2);border:2px solid var(--border);border-radius:2px;
+  background-image:linear-gradient(135deg,transparent 35%,var(--ink) 35%,var(--ink) 47%,transparent 47%,transparent 66%,var(--ink) 66%,var(--ink) 78%,transparent 78%);
 }
-.ann-paper-rz:hover{opacity:1}
+.ann-rz-sw:hover,.ann-paper.resizing .ann-rz-sw{background-color:var(--yellow)}
 
 .pdf-msg .box textarea.input{min-height:96px;resize:vertical;line-height:1.55}
 .pdf-msg .box .ann-note-colors{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap}
@@ -793,7 +811,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
       <button class="btn btn-sm btn-icon btn-white side-close" data-action="close-sidebar" aria-label="إغلاق القائمة"><i data-lucide="x" class="ic"></i></button>
     </div>
     <div class="side-body">
-      <a href="#/" id="navHome" class="btn btn-block btn-lg" style="justify-content:flex-start"><i data-lucide="home" class="ic"></i> الصفحة الرئيسية</a>
+      <a href="#/" id="navHome" class="btn btn-block btn-lg btn-yellow" style="justify-content:flex-start"><i data-lucide="home" class="ic"></i> الصفحة الرئيسية</a>
       <button class="btn btn-block btn-lg btn-coral" data-action="add-subject"><i data-lucide="plus" class="ic"></i> مادة جديدة</button>
       <div class="side-title"><span>المواد الدراسية</span><span class="badge mono" id="subjCountBadge">0</span></div>
       <nav class="side-list" id="subjectList" aria-label="المواد"></nav>
@@ -1215,7 +1233,8 @@ function renderSidebar() {
       <span class="subj-count mono" title="عدد المحاضرات">${c[s.id] || 0}</span>
     </a>`;
   }).join('') : `<div class="side-empty">لا توجد مواد بعد.<br>أضف أول مادة للبدء 👆</div>`;
-  $('#navHome').classList.toggle('btn-yellow', state.route.name === 'home');
+  if (state.route.name === 'home') $('#navHome').setAttribute('aria-current', 'page');
+  else $('#navHome').removeAttribute('aria-current');
   renderStorage();
   refreshIcons();
 }
@@ -1683,11 +1702,11 @@ function sanitizeAnnotations(raw) {
       } else if (t === 'note' && typeof item.text === 'string' && item.text.trim()) {
         const nt = { id, t: 'note', c, x: r4(item.x), y: r4(item.y), text: item.text.trim().slice(0, 800) };
         const sc = Number(item.s);
-        if (sc && Math.abs(sc - 1) > 0.02) nt.s = Math.round(Math.max(0.65, Math.min(2.2, sc)) * 100) / 100;
+        if (sc && Math.abs(sc - 1) > 0.02) nt.s = Math.round(Math.max(0.5, Math.min(2.6, sc)) * 100) / 100;
         const nw = Math.round(Number(item.w) || 0);
         const nh = Math.round(Number(item.h) || 0);
-        if (nw >= 240 && nw <= 720) nt.w = nw;
-        if (nh >= 190 && nh <= 620) nt.h = nh;
+        if (nw >= 210 && nw <= 960) nt.w = nw;
+        if (nh >= 165 && nh <= 780) nt.h = nh;
         clean.push(nt);
       }
     }
@@ -2119,13 +2138,13 @@ function openPdfViewer(l, blob) {
       p.notesEl = d;
     }
     p.notesEl.innerHTML = notes.map((nt, i) => {
-      const sc = Math.max(0.65, Math.min(2.2, Number(nt.s) || 1));
+      const sc = Math.max(0.5, Math.min(2.6, Number(nt.s) || 1));
       return `
       <div role="button" tabindex="0" class="ann-pin" data-note-id="${esc(nt.id)}" data-note-page="${p.n}"
         style="left:${(nt.x * 100).toFixed(2)}%;top:${(nt.y * 100).toFixed(2)}%;--pc:${esc(nt.c)};--ps:${sc}"
-        title="اسحب لتحريك الملاحظة أو اضغط لفتحها" aria-label="ملاحظة ${i + 1}: ${esc(nt.text)}">
-        ${ic('sticky-note')}<span>${i + 1}</span>
-        <span class="ann-pin-rz" data-note-rz="1" title="اسحب لتكبير أو تصغير الدبوس" aria-hidden="true"></span>
+        title="اسحب لتحريك الملاحظة، اسحب الزاوية لتكبيرها/تصغيرها، أو اضغط لفتحها" aria-label="ملاحظة ${i + 1}: ${esc(nt.text)}">
+        ${ic('sticky-note')}<span class="ann-pin-num">${i + 1}</span>
+        <div class="ann-pin-rz" data-note-rz="1" title="اسحب لتكبير أو تصغير أيقونة الملاحظة" aria-hidden="true"></div>
       </div>`;
     }).join('');
     refreshIcons();
@@ -2147,12 +2166,12 @@ function openPdfViewer(l, blob) {
     hideMsg();
     openPaper = { pageNum, noteId: note.id };
     const wrapRect = paperLayer.parentElement.getBoundingClientRect();
-    const maxW = Math.max(240, wrapRect.width - 20);
-    const maxH = Math.max(190, wrapRect.height - 20);
-    const initW = clamp(Number(note.w) || Math.min(370, maxW), 240, maxW);
-    const initH = clamp(Number(note.h) || Math.min(290, maxH), 190, maxH);
-    const initLeft = Math.max(10, Math.round((wrapRect.width - initW) / 2));
-    const initTop = Math.max(10, Math.round((wrapRect.height - initH) / 2));
+    const maxW = Math.max(210, wrapRect.width - 16);
+    const maxH = Math.max(165, wrapRect.height - 16);
+    const initW = clamp(Number(note.w) || Math.min(370, maxW), 210, maxW);
+    const initH = clamp(Number(note.h) || Math.min(290, maxH), 165, maxH);
+    const initLeft = Math.max(8, Math.round((wrapRect.width - initW) / 2));
+    const initTop = Math.max(8, Math.round((wrapRect.height - initH) / 2));
 
     paperLayer.hidden = false;
     paperLayer.innerHTML = `
@@ -2161,8 +2180,8 @@ function openPdfViewer(l, blob) {
           <span class="ann-paper-dot" aria-hidden="true"></span>
           <span class="ann-paper-title">ملاحظة <span class="badge mono">ص ${pageNum}</span></span>
           <div class="ann-paper-tools">
-            <button type="button" class="ann-paper-ibtn" id="btnPinShrink" title="تصغير أيقونة الملاحظة" aria-label="تصغير أيقونة الملاحظة">${ic('minus')}</button>
-            <button type="button" class="ann-paper-ibtn" id="btnPinGrow" title="تكبير أيقونة الملاحظة" aria-label="تكبير أيقونة الملاحظة">${ic('plus')}</button>
+            <button type="button" class="ann-paper-ibtn" id="btnPaperShrink" title="تصغير ورقة الملاحظة" aria-label="تصغير ورقة الملاحظة">${ic('minus')}</button>
+            <button type="button" class="ann-paper-ibtn" id="btnPaperGrow" title="تكبير ورقة الملاحظة" aria-label="تكبير ورقة الملاحظة">${ic('plus')}</button>
             <button type="button" class="ann-paper-ibtn" id="btnPaperClose" title="إغلاق الورقة" aria-label="إغلاق الورقة">${ic('x')}</button>
           </div>
         </div>
@@ -2172,30 +2191,57 @@ function openPdfViewer(l, blob) {
         <div class="ann-paper-foot">
           <button type="button" class="btn btn-sm btn-yellow" id="btnPaperEdit">${ic('pencil')} تعديل</button>
           <button type="button" class="btn btn-sm btn-coral" id="btnPaperDelete">${ic('trash-2')} حذف</button>
-          <span class="ann-paper-rz" id="annPaperRz" title="اسحب لتكبير أو تصغير الورقة" aria-hidden="true"></span>
         </div>
+        <div class="ann-rz ann-rz-e" data-rz="e" aria-hidden="true"></div>
+        <div class="ann-rz ann-rz-w" data-rz="w" aria-hidden="true"></div>
+        <div class="ann-rz ann-rz-s" data-rz="s" aria-hidden="true"></div>
+        <div class="ann-rz ann-rz-se" data-rz="se" aria-hidden="true"></div>
+        <div class="ann-rz ann-rz-sw" data-rz="sw" title="اسحب لتكبير أو تصغير الورقة" aria-hidden="true"></div>
       </div>`;
     refreshIcons();
 
     const card = paperLayer.querySelector('#annPaperCard');
     const head = paperLayer.querySelector('#annPaperHead');
-    const rz = paperLayer.querySelector('#annPaperRz');
+
+    function persistPaperSize() {
+      const curArr = pageAnns(pageNum);
+      const idxN = curArr.findIndex(x => x.id === note.id);
+      if (idxN >= 0) {
+        const fw = Math.round(card.offsetWidth);
+        const fh = Math.round(card.offsetHeight);
+        if (curArr[idxN].w !== fw || curArr[idxN].h !== fh) {
+          curArr[idxN].w = fw;
+          curArr[idxN].h = fh;
+          dirtyAnn = true;
+          updateAnnToolbar();
+          schedulePersist();
+        }
+      }
+    }
+
+    function stepPaperSize(dw, dh) {
+      const lim = paperLayer.parentElement.getBoundingClientRect();
+      const availW = Math.min(960, Math.max(210, Math.floor(lim.width - 14)));
+      const availH = Math.min(780, Math.max(165, Math.floor(lim.height - 14)));
+      const oldW = card.offsetWidth, oldH = card.offsetHeight;
+      const oldLeft = parseFloat(card.style.left) || 0;
+      const oldTop = parseFloat(card.style.top) || 0;
+      const nw = clamp(Math.round(oldW + dw), 210, availW);
+      const nh = clamp(Math.round(oldH + dh), 165, availH);
+      const nl = clamp(Math.round(oldLeft - (nw - oldW) / 2), 6, Math.max(6, lim.width - nw - 6));
+      const nt = clamp(Math.round(oldTop - (nh - oldH) / 2), 6, Math.max(6, lim.height - nh - 6));
+      card.style.width = nw + 'px';
+      card.style.height = nh + 'px';
+      card.style.left = nl + 'px';
+      card.style.top = nt + 'px';
+      persistPaperSize();
+    }
 
     paperLayer.querySelector('#btnPaperClose').addEventListener('click', closeNotePaper);
+    paperLayer.querySelector('#btnPaperShrink').addEventListener('click', () => stepPaperSize(-65, -50));
+    paperLayer.querySelector('#btnPaperGrow').addEventListener('click', () => stepPaperSize(65, 50));
 
-    // تكبير وتصغير أيقونة الملاحظة على الصفحة مباشرة
-    const adjustPinScale = delta => {
-      const before = clonePageAnns(pageNum);
-      const cur = before.find(x => x.id === note.id);
-      if (!cur) return;
-      const nextS = Math.round(clamp((Number(cur.s) || 1) + delta, 0.65, 2.2) * 100) / 100;
-      const after = before.map(x => x.id === note.id ? { ...x, s: nextS } : x);
-      commitPageChange(pageNum, before, after);
-    };
-    paperLayer.querySelector('#btnPinShrink').addEventListener('click', () => adjustPinScale(-0.2));
-    paperLayer.querySelector('#btnPinGrow').addEventListener('click', () => adjustPinScale(0.2));
-
-    // زر التعديل (يفتح نفس واجهة إنشاء الملاحظة المقبولة)
+    // زر التعديل (يفتح نفس واجهة إنشاء الملاحظة)
     paperLayer.querySelector('#btnPaperEdit').addEventListener('click', () => {
       const fresh = pageAnns(pageNum).find(x => x.id === note.id) || note;
       closeNotePaper();
@@ -2238,47 +2284,48 @@ function openPdfViewer(l, blob) {
       head.addEventListener('pointercancel', onUp);
     });
 
-    // تكبير وتصغير الورقة المخططة من الزاوية السفلية اليسرى وحفظ الحجم
-    rz.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      e.stopPropagation();
-      try { rz.setPointerCapture(e.pointerId); } catch (err) {}
-      card.classList.add('resizing');
-      const startX = e.clientX, startY = e.clientY;
-      const origW = card.offsetWidth, origH = card.offsetHeight;
-      const origLeft = parseFloat(card.style.left) || 0;
-      const origRight = origLeft + origW;
-      const onMove = ev => {
-        const lim = paperLayer.parentElement.getBoundingClientRect();
-        // الزاوية السفلية اليسرى: السحب يساراً يكبّر العرض مع تثبيت الحافة اليمنى
-        const dx = startX - ev.clientX;
-        const dy = ev.clientY - startY;
-        const nw = clamp(Math.round(origW + dx), 240, Math.min(720, origRight - 6));
-        const nh = clamp(Math.round(origH + dy), 190, Math.min(620, lim.height - (parseFloat(card.style.top) || 0) - 6));
-        card.style.width = nw + 'px';
-        card.style.height = nh + 'px';
-        card.style.left = Math.round(origRight - nw) + 'px';
-      };
-      const onUp = () => {
-        card.classList.remove('resizing');
-        rz.removeEventListener('pointermove', onMove);
-        rz.removeEventListener('pointerup', onUp);
-        rz.removeEventListener('pointercancel', onUp);
-        const curArr = pageAnns(pageNum);
-        const idxN = curArr.findIndex(x => x.id === note.id);
-        if (idxN >= 0) {
-          const fw = card.offsetWidth, fh = card.offsetHeight;
-          if (curArr[idxN].w !== fw || curArr[idxN].h !== fh) {
-            curArr[idxN].w = fw;
-            curArr[idxN].h = fh;
-            dirtyAnn = true;
-            schedulePersist();
+    // تكبير وتصغير الورقة المخططة من أي حافة أو زاوية سفلية مع حفظ المقاس تلقائياً
+    $$('[data-rz]', card).forEach(handle => {
+      handle.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const dir = handle.dataset.rz;
+        try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+        card.classList.add('resizing');
+        const startX = e.clientX, startY = e.clientY;
+        const origW = card.offsetWidth, origH = card.offsetHeight;
+        const origLeft = parseFloat(card.style.left) || 0;
+        const origTop = parseFloat(card.style.top) || 0;
+        const origRight = origLeft + origW;
+        const onMove = ev => {
+          const lim = paperLayer.parentElement.getBoundingClientRect();
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          if (dir.includes('e')) {
+            const maxW2 = Math.min(960, Math.floor(lim.width - origLeft - 6));
+            card.style.width = clamp(Math.round(origW + dx), 210, Math.max(210, maxW2)) + 'px';
+          } else if (dir.includes('w')) {
+            const maxW2 = Math.min(960, Math.floor(origRight - 6));
+            const nw = clamp(Math.round(origW - dx), 210, Math.max(210, maxW2));
+            card.style.width = nw + 'px';
+            card.style.left = Math.round(origRight - nw) + 'px';
           }
-        }
-      };
-      rz.addEventListener('pointermove', onMove);
-      rz.addEventListener('pointerup', onUp);
-      rz.addEventListener('pointercancel', onUp);
+          if (dir.includes('s')) {
+            const maxH2 = Math.min(780, Math.floor(lim.height - origTop - 6));
+            card.style.height = clamp(Math.round(origH + dy), 165, Math.max(165, maxH2)) + 'px';
+          }
+        };
+        const onUp = () => {
+          card.classList.remove('resizing');
+          handle.removeEventListener('pointermove', onMove);
+          handle.removeEventListener('pointerup', onUp);
+          handle.removeEventListener('pointercancel', onUp);
+          persistPaperSize();
+        };
+        handle.addEventListener('pointermove', onMove);
+        handle.addEventListener('pointerup', onUp);
+        handle.addEventListener('pointercancel', onUp);
+      });
     });
   }
 
@@ -2744,11 +2791,17 @@ function openPdfViewer(l, blob) {
       const isRz = !!e.target.closest('[data-note-rz]');
       try { pin.setPointerCapture(e.pointerId); } catch (err) {}
       if (isRz) {
+        const pr = pin.getBoundingClientRect();
+        const cx = pr.left + pr.width / 2;
+        const cy = pr.top + pr.height / 2;
+        const d0 = Math.max(12, Math.hypot(e.clientX - cx, e.clientY - cy));
+        const startS = Math.max(0.5, Math.min(2.6, Number(found.s) || 1));
+        pin.dataset.sc = Math.round(startS * 100) + '%';
         pin.classList.add('resizing');
         pinAction = {
           mode: 'resize', p, pinEl: pin, note: found, pointerId: e.pointerId,
-          startX: e.clientX, startY: e.clientY, startS: Number(found.s) || 1,
-          curS: Number(found.s) || 1, moved: false
+          startX: e.clientX, startY: e.clientY, cx, cy, d0, startS,
+          curS: startS, moved: false
         };
       } else {
         pinAction = {
@@ -2802,7 +2855,8 @@ function openPdfViewer(l, blob) {
       e.preventDefault();
       const dx = e.clientX - pinAction.startX;
       const dy = e.clientY - pinAction.startY;
-      if (!pinAction.moved && Math.hypot(dx, dy) >= 5) {
+      const minThr = pinAction.mode === 'resize' ? 3 : 5;
+      if (!pinAction.moved && Math.hypot(dx, dy) >= minThr) {
         pinAction.moved = true;
         if (pinAction.mode === 'drag') pinAction.pinEl.classList.add('dragging');
       }
@@ -2814,10 +2868,10 @@ function openPdfViewer(l, blob) {
         pinAction.pinEl.style.left = (pinAction.curX * 100).toFixed(2) + '%';
         pinAction.pinEl.style.top = (pinAction.curY * 100).toFixed(2) + '%';
       } else if (pinAction.mode === 'resize') {
-        // سحب الزاوية السفلية اليسرى يساراً أو لأسفل يكبّر الدبوس
-        const delta = (-dx + dy) / 70;
-        pinAction.curS = Math.round(clamp(pinAction.startS + delta, 0.65, 2.2) * 100) / 100;
+        const d1 = Math.hypot(e.clientX - pinAction.cx, e.clientY - pinAction.cy);
+        pinAction.curS = Math.round(clamp(pinAction.startS * (d1 / pinAction.d0), 0.5, 2.6) * 100) / 100;
         pinAction.pinEl.style.setProperty('--ps', String(pinAction.curS));
+        pinAction.pinEl.dataset.sc = Math.round(pinAction.curS * 100) + '%';
       }
       return;
     }
@@ -2858,6 +2912,7 @@ function openPdfViewer(l, blob) {
       const pa = pinAction;
       pinAction = null;
       pa.pinEl.classList.remove('dragging', 'resizing');
+      delete pa.pinEl.dataset.sc;
       try { pa.pinEl.releasePointerCapture(e.pointerId); } catch (err) {}
       if (cancelled) { renderPageNotes(pa.p); return; }
       if (pa.mode === 'drag') {
