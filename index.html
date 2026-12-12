@@ -167,6 +167,16 @@ a{color:inherit}
 }
 .menu-btn{display:inline-flex}
 .theme-btn{min-height:44px;min-width:44px;width:44px;height:44px;padding:0}
+.users-badge{
+  min-height:44px;padding:.25rem .72rem;font-size:.86rem;font-weight:900;gap:.4rem;
+  background:var(--surface);color:var(--ink);white-space:nowrap;
+}
+:root[data-theme="dark"] .users-badge{background:var(--surface-2);border-color:#36455E;color:var(--ink)}
+.users-badge .u-dot{
+  width:8px;height:8px;border-radius:50%;background:#10B981;border:1.5px solid var(--border);flex:none;
+}
+:root[data-theme="dark"] .users-badge .u-dot{background:#2DD4BF;border-color:#0B0E14}
+.users-badge .users-lbl{font-weight:800;font-size:.82rem;opacity:.9}
 .search{position:relative;flex:1 1 260px;min-width:200px}
 .search .ic{position:absolute;inset-inline-start:.85rem;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)}
 .search input{padding-inline-start:2.6rem;padding-inline-end:2.6rem}
@@ -444,7 +454,9 @@ body{-webkit-tap-highlight-color:transparent}
   .offline-badge{padding:.25rem .5rem}
   .topbar{gap:.55rem}
   .topbar .search{order:1;flex:1 1 0;min-width:0}
-  .install-btn,.offline-badge,.theme-btn{order:2}
+  .install-btn,.offline-badge,.theme-btn,.users-badge{order:2}
+  .users-badge{padding:0 .5rem;gap:.3rem;font-size:.82rem}
+  .users-badge .users-lbl,.users-badge .u-dot{display:none}
   #scopeSeg{order:3;flex:1 1 100%;display:flex}
   #scopeSeg button{flex:1}
   .subj-head .acts{width:100%}
@@ -812,6 +824,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
         <button data-action="set-scope" data-value="all">كل المواد</button>
       </div>
       <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> بدون اتصال</span></span>
+      <button class="btn users-badge" id="usersBadge" data-action="users-info" hidden aria-label="عدد مستخدمي التطبيق" title="إجمالي المستخدمين — اضغط للتحديث"><span class="u-dot" aria-hidden="true"></span><i data-lucide="users" class="ic"></i><span class="mono" id="usersCount">0</span><span class="users-lbl">مستخدم</span></button>
       <button class="btn btn-icon theme-btn" id="themeBtn" data-action="toggle-theme" aria-label="تفعيل الوضع الليلي" title="تفعيل الوضع الليلي" aria-pressed="false"><i data-lucide="moon" class="ic"></i></button>
       <button class="btn btn-mint cloud-btn" id="cloudBtn" data-action="cloud" aria-label="حساب Google والمزامنة" title="حساب Google والمزامنة"><i data-lucide="cloud" class="ic"></i><span class="cloud-lbl"> دخول ومزامنة</span></button>
       <button class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت التطبيق</span></button>
@@ -3351,6 +3364,7 @@ function bindEvents() {
       case 'export-subject': exportBackup(id); break;
       case 'install': installApp(); break;
       case 'toggle-theme': toggleTheme(); break;
+      case 'users-info': syncUsersCounter(true); break;
       case 'cloud': window.DriveSync && window.DriveSync.openPanel(); break;
       case 'dismiss-ios': dismissIOSBanner(); break;
       case 'import': closeSidebar(); importInput.click(); break;
@@ -3584,10 +3598,94 @@ function initTheme() {
   });
 }
 
+/* =====================================================================
+   عدّاد المستخدمين الفريدين (عبر Cloudflare Worker + KV)
+   ===================================================================== */
+function getStatsWorkerBase() {
+  const u = window.DRIVE_CONFIG && window.DRIVE_CONFIG.WORKER_URL;
+  if (!u || typeof u !== 'string') return '';
+  const clean = u.trim().replace(/\/+$/, '');
+  return /^https?:\/\//.test(clean) && !clean.includes('PASTE_YOUR_WORKER') ? clean : '';
+}
+function getAnonClientId() {
+  let cid = prefGet('pdf-anon-id-v1');
+  if (cid && /^[a-zA-Z0-9_-]{16,64}$/.test(cid)) return cid;
+  try {
+    const bytes = new Uint8Array(18);
+    crypto.getRandomValues(bytes);
+    cid = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    cid = (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)).slice(0, 32);
+  }
+  prefSet('pdf-anon-id-v1', cid);
+  return cid;
+}
+function formatUsersCount(n) {
+  n = Math.max(0, Math.floor(Number(n) || 0));
+  try { return n.toLocaleString('en-US'); } catch (e) { return String(n); }
+}
+function renderUsersBadge(count) {
+  const badge = $('#usersBadge');
+  const numEl = $('#usersCount');
+  if (!badge || !numEl) return;
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (n <= 0) { badge.hidden = true; return; }
+  numEl.textContent = formatUsersCount(n);
+  badge.title = `إجمالي مستخدمي التطبيق: ${formatUsersCount(n)} مستخدم — اضغط للتحديث`;
+  badge.hidden = false;
+}
+let usersSyncing = false;
+async function syncUsersCounter(manual) {
+  const base = getStatsWorkerBase();
+  if (!base) return;
+  const cached = parseInt(prefGet('pdf-users-count-v1') || '0', 10) || 0;
+  if (!navigator.onLine) {
+    if (manual && cached > 0) toast(`آخر إحصائية محفوظة: ${formatUsersCount(cached)} مستخدم (بدون اتصال).`, 'info', 3000);
+    return;
+  }
+  if (usersSyncing) return;
+  usersSyncing = true;
+  try {
+    const alreadyCounted = prefGet('pdf-anon-counted-v1') === base;
+    let res;
+    if (!alreadyCounted) {
+      res = await fetch(base + '/stats/hit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientId: getAnonClientId() })
+      });
+    } else {
+      res = await fetch(base + '/stats');
+    }
+    if (!res.ok) return;
+    const data = await res.json().catch(() => null);
+    if (!data || !data.ok || !data.enabled) return;
+    if (!alreadyCounted) prefSet('pdf-anon-counted-v1', base);
+    const n = Math.max(0, Math.floor(Number(data.count) || 0));
+    if (n > 0) {
+      prefSet('pdf-users-count-v1', String(n));
+      renderUsersBadge(n);
+      if (manual) toast(`👥 عدد مستخدمي مكتبة المحاضرات حتى الآن: ${formatUsersCount(n)} مستخدم`, 'info', 3400);
+    }
+  } catch (e) {
+    if (manual) toast('تعذّر تحديث عداد المستخدمين حالياً.', 'warn', 2600);
+  } finally {
+    usersSyncing = false;
+  }
+}
+function initUsersCounter() {
+  if (!getStatsWorkerBase()) return;
+  const cached = parseInt(prefGet('pdf-users-count-v1') || '0', 10) || 0;
+  if (cached > 0) renderUsersBadge(cached);
+  window.addEventListener('online', () => syncUsersCounter(false));
+  setTimeout(() => syncUsersCounter(false), 350);
+}
+
 initTheme();
 bindEvents();
 syncSidebarA11y();
 initPWA();
+initUsersCounter();
 initDB().then(() => {
   window.DriveSync && window.DriveSync.init();
 });
