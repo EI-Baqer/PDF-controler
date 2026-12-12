@@ -562,7 +562,12 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .ann-pin:hover{box-shadow:4px 4px 0 #000;z-index:7}
 .ann-pin.dragging{cursor:grabbing;z-index:9;box-shadow:5px 5px 0 #000;transition:none}
 .ann-pin.resizing{cursor:nesw-resize;z-index:9;box-shadow:5px 5px 0 #000;transition:none}
-.ann-pin.resizing::after{
+.ann-pin.adjusting{
+  z-index:10;cursor:grab;touch-action:none;
+  outline:3px dashed var(--yellow);outline-offset:4px;
+  box-shadow:0 0 0 3px #000,5px 5px 0 #000;
+}
+.ann-pin.resizing::after,.ann-pin.adjusting::after{
   content:attr(data-sc);
   position:absolute;bottom:calc(100% + 7px);left:50%;
   transform:translateX(-50%) scale(calc(1 / var(--ps, 1)));transform-origin:bottom center;
@@ -581,10 +586,46 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 }
 .ann-pin-rz::after{content:"";position:absolute;inset:-6px}
 .ann-pin-rz:hover,.ann-pin.resizing .ann-pin-rz{opacity:1;background-color:#FFDE00}
-@media (pointer:coarse){.ann-pin-rz{opacity:.95;width:17px;height:17px;bottom:-8px;left:-8px}}
+/* على شاشات اللمس: لا نمنع التمرير على الدبوس ونخفي المقبض الصغير لتفادي التداخل */
+@media (pointer:coarse){
+  .ann-pin{touch-action:pan-x pan-y;cursor:pointer;min-width:34px;height:34px}
+  .ann-pin.adjusting{touch-action:none}
+  .ann-pin-rz{display:none!important}
+}
 .pdf-scroll.ann-mode-draw .ann-pin{pointer-events:none;opacity:.75}
 .pdf-scroll.ann-mode-eraser .ann-pin{cursor:cell}
 .pdf-scroll.ann-mode-eraser .ann-pin-rz{display:none}
+.pdf-scroll.ann-mode-adjust .pdf-page{cursor:crosshair}
+.pdf-scroll.ann-mode-adjust .ann-pin:not(.adjusting){opacity:.4;pointer-events:none}
+
+/* شريط تحكم سفلي مريح للموبايل والكمبيوتر لنقل الملاحظة بالضغط وتكبيرها بالسلايدر */
+.ann-dock{
+  position:absolute;left:10px;right:10px;bottom:10px;z-index:9;pointer-events:auto;
+  max-width:460px;margin-inline:auto;direction:rtl;
+  background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);
+  box-shadow:6px 6px 0 var(--shadow);border-radius:2px;padding:.65rem .75rem;
+  display:flex;flex-direction:column;gap:.55rem;animation:pop .14s steps(4,end);
+}
+.ann-dock-hint{
+  display:flex;align-items:center;gap:.45rem;font-size:.84rem;font-weight:800;line-height:1.4;
+}
+.ann-dock-row{display:flex;align-items:center;gap:.5rem}
+.ann-dock-lbl{font-size:.82rem;font-weight:800;white-space:nowrap}
+.ann-dock-range{
+  flex:1;min-width:0;height:30px;accent-color:var(--purple);cursor:pointer;
+}
+:root[data-theme="dark"] .ann-dock-range{accent-color:#EAB308}
+.ann-dock-val{min-width:3.4rem;text-align:center}
+.ann-dock-acts{display:flex;gap:.5rem}
+.ann-dock-acts .btn{flex:1}
+.ann-paper-move-btn{
+  width:auto!important;padding:0 .55rem!important;gap:.3rem;font-size:.78rem;white-space:nowrap;
+}
+@media (max-width:700px){
+  .ann-rz{display:none!important}
+  .ann-paper-head{cursor:default}
+  .ann-paper{box-shadow:6px 6px 0 var(--shadow)}
+}
 
 /* ورقة الملاحظة المخططة (بيضاء بالوضع الصباحي / سوداء بالوضع الليلي) — قابلة للتحريك والتكبير والتصغير من كل الجهات */
 .ann-paper-layer{
@@ -1969,6 +2010,10 @@ function openPdfViewer(l, blob) {
       hideMsg();
       return true;
     }
+    if (adjustNote) {
+      cancelAdjustNote();
+      return true;
+    }
     if (openPaper) {
       closeNotePaper();
       return true;
@@ -1987,7 +2032,8 @@ function openPdfViewer(l, blob) {
   const paperLayer = m.querySelector('#annPaperLayer');
   const msgEl = m.querySelector('.pdf-msg');
   let openPaper = null; // { pageNum, noteId }
-  let pinAction = null; // { mode: 'drag'|'resize', p, pinEl, note, pointerId, ... }
+  let adjustNote = null; // { pageNum, noteId, origX, origY, origS, curX, curY, curS }
+  let pinAction = null; // { mode: 'drag'|'resize'|'tap', p, pinEl, note, pointerId, ... }
   const pgInput = m.querySelector('#pgInput');
   const pgTotal = m.querySelector('#pgTotal');
   const zoomLbl = m.querySelector('#zoomLbl');
@@ -2035,6 +2081,7 @@ function openPdfViewer(l, blob) {
     scrollEl.classList.toggle('ann-mode-note', tool === 'note');
   }
   function setTool(nextTool) {
+    if (adjustNote) cancelAdjustNote();
     tool = nextTool;
     activeDraw = null;
     updateAnnToolbar();
@@ -2138,11 +2185,14 @@ function openPdfViewer(l, blob) {
       p.notesEl = d;
     }
     p.notesEl.innerHTML = notes.map((nt, i) => {
-      const sc = Math.max(0.5, Math.min(2.6, Number(nt.s) || 1));
+      const isAdj = adjustNote && adjustNote.pageNum === p.n && adjustNote.noteId === nt.id;
+      const nx = isAdj ? adjustNote.curX : nt.x;
+      const ny = isAdj ? adjustNote.curY : nt.y;
+      const sc = Math.max(0.5, Math.min(2.6, isAdj ? adjustNote.curS : (Number(nt.s) || 1)));
       return `
-      <div role="button" tabindex="0" class="ann-pin" data-note-id="${esc(nt.id)}" data-note-page="${p.n}"
-        style="left:${(nt.x * 100).toFixed(2)}%;top:${(nt.y * 100).toFixed(2)}%;--pc:${esc(nt.c)};--ps:${sc}"
-        title="اسحب لتحريك الملاحظة، اسحب الزاوية لتكبيرها/تصغيرها، أو اضغط لفتحها" aria-label="ملاحظة ${i + 1}: ${esc(nt.text)}">
+      <div role="button" tabindex="0" class="ann-pin ${isAdj ? 'adjusting' : ''}" data-note-id="${esc(nt.id)}" data-note-page="${p.n}" ${isAdj ? `data-sc="${Math.round(sc * 100)}%"` : ''}
+        style="left:${(nx * 100).toFixed(2)}%;top:${(ny * 100).toFixed(2)}%;--pc:${esc(nt.c)};--ps:${sc}"
+        title="اضغط لفتح الملاحظة أو تعديل مكانها وحجمها" aria-label="ملاحظة ${i + 1}: ${esc(nt.text)}">
         ${ic('sticky-note')}<span class="ann-pin-num">${i + 1}</span>
         <div class="ann-pin-rz" data-note-rz="1" title="اسحب لتكبير أو تصغير أيقونة الملاحظة" aria-hidden="true"></div>
       </div>`;
@@ -2154,32 +2204,129 @@ function openPdfViewer(l, blob) {
     }
   }
 
-  /* ----- ورقة الملاحظة المخططة القابلة للتحريك والتكبير والتصغير ----- */
+  /* ----- ورقة الملاحظة المخططة + شريط النقل والتكبير المريح للموبايل ----- */
   function closeNotePaper() {
     openPaper = null;
+    if (!adjustNote) {
+      paperLayer.hidden = true;
+      paperLayer.innerHTML = '';
+    }
+  }
+
+  function syncAdjustPinDom() {
+    if (!adjustNote) return;
+    const p = pages[adjustNote.pageNum - 1];
+    if (!p || !p.notesEl) return;
+    const pinEl = p.notesEl.querySelector(`.ann-pin[data-note-id="${CSS.escape(adjustNote.noteId)}"]`);
+    if (pinEl) {
+      pinEl.style.left = (adjustNote.curX * 100).toFixed(2) + '%';
+      pinEl.style.top = (adjustNote.curY * 100).toFixed(2) + '%';
+      pinEl.style.setProperty('--ps', String(adjustNote.curS));
+      pinEl.dataset.sc = Math.round(adjustNote.curS * 100) + '%';
+    }
+  }
+
+  function cancelAdjustNote() {
+    if (!adjustNote) return;
+    const pn = adjustNote.pageNum;
+    adjustNote = null;
+    scrollEl.classList.remove('ann-mode-adjust');
     paperLayer.hidden = true;
     paperLayer.innerHTML = '';
+    const p = pages[pn - 1];
+    if (p) renderPageNotes(p);
+  }
+
+  function saveAdjustNote() {
+    if (!adjustNote) return;
+    const a = adjustNote;
+    adjustNote = null;
+    scrollEl.classList.remove('ann-mode-adjust');
+    paperLayer.hidden = true;
+    paperLayer.innerHTML = '';
+    const changed = a.curX !== a.origX || a.curY !== a.origY || Math.abs(a.curS - a.origS) > 0.01;
+    if (changed) {
+      const before = clonePageAnns(a.pageNum);
+      const after = before.map(it => it.id === a.noteId ? { ...it, x: a.curX, y: a.curY, s: a.curS } : it);
+      commitPageChange(a.pageNum, before, after);
+      toast('تم حفظ مكان وحجم الملاحظة ✔', 'success', 2000);
+    } else {
+      const p = pages[a.pageNum - 1];
+      if (p) renderPageNotes(p);
+    }
+  }
+
+  function startAdjustNote(pageNum, note) {
+    if (!note) return;
+    openPaper = null;
+    hideMsg();
+    const startS = Math.max(0.5, Math.min(2.6, Number(note.s) || 1));
+    adjustNote = {
+      pageNum, noteId: note.id,
+      origX: note.x, origY: note.y, origS: startS,
+      curX: note.x, curY: note.y, curS: startS
+    };
+    scrollEl.classList.add('ann-mode-adjust');
+    const p = pages[pageNum - 1];
+    if (p) renderPageNotes(p);
+
+    paperLayer.hidden = false;
+    paperLayer.innerHTML = `
+      <div class="ann-dock" id="annDock" role="region" aria-label="تعديل مكان وحجم الملاحظة">
+        <div class="ann-dock-hint">${ic('move')}<span>اضغط بأي مكان على الصفحة ${pageNum} لنقل الملاحظة إليه (أو اسحبها)</span></div>
+        <div class="ann-dock-row">
+          <span class="ann-dock-lbl">حجم الأيقونة</span>
+          <button type="button" class="ann-paper-ibtn" id="btnDockMinus" aria-label="تصغير">${ic('minus')}</button>
+          <input type="range" class="ann-dock-range" id="dockScaleRange" min="50" max="260" step="5" value="${Math.round(startS * 100)}" aria-label="حجم أيقونة الملاحظة">
+          <button type="button" class="ann-paper-ibtn" id="btnDockPlus" aria-label="تكبير">${ic('plus')}</button>
+          <span class="badge mono ann-dock-val" id="dockScaleVal">${Math.round(startS * 100)}%</span>
+        </div>
+        <div class="ann-dock-acts">
+          <button type="button" class="btn btn-sm btn-mint" id="btnDockSave">${ic('check')} حفظ الموضع والحجم</button>
+          <button type="button" class="btn btn-sm" id="btnDockCancel">إلغاء</button>
+        </div>
+      </div>`;
+    refreshIcons();
+
+    const range = paperLayer.querySelector('#dockScaleRange');
+    const valLbl = paperLayer.querySelector('#dockScaleVal');
+    const setScalePct = pct => {
+      if (!adjustNote) return;
+      const cl = clamp(Math.round(pct), 50, 260);
+      adjustNote.curS = Math.round((cl / 100) * 100) / 100;
+      range.value = String(cl);
+      valLbl.textContent = cl + '%';
+      syncAdjustPinDom();
+    };
+    range.addEventListener('input', () => setScalePct(Number(range.value)));
+    paperLayer.querySelector('#btnDockMinus').addEventListener('click', () => setScalePct(Number(range.value) - 15));
+    paperLayer.querySelector('#btnDockPlus').addEventListener('click', () => setScalePct(Number(range.value) + 15));
+    paperLayer.querySelector('#btnDockSave').addEventListener('click', saveAdjustNote);
+    paperLayer.querySelector('#btnDockCancel').addEventListener('click', cancelAdjustNote);
   }
 
   function openNotePaper(pageNum, note) {
     if (!note) return;
+    if (adjustNote) cancelAdjustNote();
     hideMsg();
     openPaper = { pageNum, noteId: note.id };
     const wrapRect = paperLayer.parentElement.getBoundingClientRect();
+    const isNarrow = window.matchMedia('(max-width:700px)').matches;
     const maxW = Math.max(210, wrapRect.width - 16);
     const maxH = Math.max(165, wrapRect.height - 16);
-    const initW = clamp(Number(note.w) || Math.min(370, maxW), 210, maxW);
-    const initH = clamp(Number(note.h) || Math.min(290, maxH), 165, maxH);
+    const initW = isNarrow ? Math.round(wrapRect.width - 16) : clamp(Number(note.w) || Math.min(370, maxW), 210, maxW);
+    const initH = isNarrow ? clamp(Number(note.h) || Math.round(wrapRect.height * 0.56), 190, maxH) : clamp(Number(note.h) || Math.min(290, maxH), 165, maxH);
     const initLeft = Math.max(8, Math.round((wrapRect.width - initW) / 2));
-    const initTop = Math.max(8, Math.round((wrapRect.height - initH) / 2));
+    const initTop = isNarrow ? Math.max(8, Math.round(wrapRect.height - initH - 10)) : Math.max(8, Math.round((wrapRect.height - initH) / 2));
 
     paperLayer.hidden = false;
     paperLayer.innerHTML = `
       <div class="ann-paper" id="annPaperCard" style="--pc:${esc(note.c)};width:${initW}px;height:${initH}px;left:${initLeft}px;top:${initTop}px" role="dialog" aria-label="ملاحظة صفحة ${pageNum}">
-        <div class="ann-paper-head" id="annPaperHead" title="اسحب لتحريك الورقة">
+        <div class="ann-paper-head" id="annPaperHead" title="${isNarrow ? 'ورقة الملاحظة' : 'اسحب لتحريك الورقة'}">
           <span class="ann-paper-dot" aria-hidden="true"></span>
           <span class="ann-paper-title">ملاحظة <span class="badge mono">ص ${pageNum}</span></span>
           <div class="ann-paper-tools">
+            <button type="button" class="ann-paper-ibtn ann-paper-move-btn" id="btnPinAdjust" title="نقل مكان الملاحظة وتغيير حجم أيقونتها" aria-label="نقل مكان الملاحظة وتغيير حجمها">${ic('move')}<span>نقل/حجم</span></button>
             <button type="button" class="ann-paper-ibtn" id="btnPaperShrink" title="تصغير ورقة الملاحظة" aria-label="تصغير ورقة الملاحظة">${ic('minus')}</button>
             <button type="button" class="ann-paper-ibtn" id="btnPaperGrow" title="تكبير ورقة الملاحظة" aria-label="تكبير ورقة الملاحظة">${ic('plus')}</button>
             <button type="button" class="ann-paper-ibtn" id="btnPaperClose" title="إغلاق الورقة" aria-label="إغلاق الورقة">${ic('x')}</button>
@@ -2221,15 +2368,16 @@ function openPdfViewer(l, blob) {
 
     function stepPaperSize(dw, dh) {
       const lim = paperLayer.parentElement.getBoundingClientRect();
+      const narrow = window.matchMedia('(max-width:700px)').matches;
       const availW = Math.min(960, Math.max(210, Math.floor(lim.width - 14)));
       const availH = Math.min(780, Math.max(165, Math.floor(lim.height - 14)));
       const oldW = card.offsetWidth, oldH = card.offsetHeight;
       const oldLeft = parseFloat(card.style.left) || 0;
       const oldTop = parseFloat(card.style.top) || 0;
-      const nw = clamp(Math.round(oldW + dw), 210, availW);
-      const nh = clamp(Math.round(oldH + dh), 165, availH);
-      const nl = clamp(Math.round(oldLeft - (nw - oldW) / 2), 6, Math.max(6, lim.width - nw - 6));
-      const nt = clamp(Math.round(oldTop - (nh - oldH) / 2), 6, Math.max(6, lim.height - nh - 6));
+      const nw = narrow ? Math.round(lim.width - 16) : clamp(Math.round(oldW + dw), 210, availW);
+      const nh = clamp(Math.round(oldH + (narrow ? dh * 1.45 : dh)), 175, availH);
+      const nl = narrow ? 8 : clamp(Math.round(oldLeft - (nw - oldW) / 2), 6, Math.max(6, lim.width - nw - 6));
+      const nt = narrow ? Math.max(8, Math.round(lim.height - nh - 10)) : clamp(Math.round(oldTop - (nh - oldH) / 2), 6, Math.max(6, lim.height - nh - 6));
       card.style.width = nw + 'px';
       card.style.height = nh + 'px';
       card.style.left = nl + 'px';
@@ -2238,8 +2386,12 @@ function openPdfViewer(l, blob) {
     }
 
     paperLayer.querySelector('#btnPaperClose').addEventListener('click', closeNotePaper);
-    paperLayer.querySelector('#btnPaperShrink').addEventListener('click', () => stepPaperSize(-65, -50));
-    paperLayer.querySelector('#btnPaperGrow').addEventListener('click', () => stepPaperSize(65, 50));
+    paperLayer.querySelector('#btnPinAdjust').addEventListener('click', () => {
+      const fresh = pageAnns(pageNum).find(x => x.id === note.id) || note;
+      startAdjustNote(pageNum, fresh);
+    });
+    paperLayer.querySelector('#btnPaperShrink').addEventListener('click', () => stepPaperSize(-65, -55));
+    paperLayer.querySelector('#btnPaperGrow').addEventListener('click', () => stepPaperSize(65, 55));
 
     // زر التعديل (يفتح نفس واجهة إنشاء الملاحظة)
     paperLayer.querySelector('#btnPaperEdit').addEventListener('click', () => {
@@ -2257,9 +2409,10 @@ function openPdfViewer(l, blob) {
       toast('تم حذف الملاحظة.', 'info', 2200);
     });
 
-    // تحريك الورقة المخططة بالسحب من الشريط العلوي
+    // تحريك الورقة المخططة بالسحب من الشريط العلوي (على الكمبيوتر والشاشات الواسعة فقط لتجنب خربطة الموبايل)
     head.addEventListener('pointerdown', e => {
       if (e.target.closest('button')) return;
+      if (window.matchMedia('(max-width:700px)').matches) return;
       e.preventDefault();
       try { head.setPointerCapture(e.pointerId); } catch (err) {}
       card.classList.add('dragging');
@@ -2770,6 +2923,34 @@ function openPdfViewer(l, blob) {
       }
       return;
     }
+    // وضع نقل الملاحظة: ضغطة واحدة على أي مكان بالصفحة تنقل الدبوس فوراً، أو اسحب الدبوس مباشرة
+    if (adjustNote) {
+      const pageEl = e.target.closest('.pdf-page');
+      if (!pageEl || !pageEl.__p) return;
+      const p = pageEl.__p;
+      if (p.n !== adjustNote.pageNum) {
+        toast('يمكنك نقل الملاحظة داخل الصفحة ' + adjustNote.pageNum + ' فقط.', 'info', 2200);
+        return;
+      }
+      const adjPin = e.target.closest('.ann-pin.adjusting');
+      if (adjPin) {
+        e.preventDefault();
+        e.stopPropagation();
+        try { adjPin.setPointerCapture(e.pointerId); } catch (err) {}
+        adjPin.classList.add('dragging');
+        pinAction = {
+          mode: 'adj-drag', p, pinEl: adjPin, pointerId: e.pointerId,
+          startX: e.clientX, startY: e.clientY, moved: true
+        };
+        return;
+      }
+      const [nx, ny] = normCoords(pageEl, e);
+      adjustNote.curX = Math.round(clamp(nx, 0.02, 0.98) * 10000) / 10000;
+      adjustNote.curY = Math.round(clamp(ny, 0.02, 0.98) * 10000) / 10000;
+      syncAdjustPinDom();
+      return;
+    }
+
     const pin = e.target.closest('.ann-pin');
     if (pin) {
       e.stopPropagation();
@@ -2783,11 +2964,21 @@ function openPdfViewer(l, blob) {
         commitPageChange(pn, before, before.filter(x => x.id !== nid));
         return;
       }
-      e.preventDefault();
       const pageEl = pin.closest('.pdf-page');
       if (!pageEl || !pageEl.__p) return;
       const p = pageEl.__p;
       if (p.n !== curPage) setPage(p.n);
+
+      // على الموبايل/اللمس: اللمس العادي يفتح الملاحظة فقط ولا يخطف التمرير، والتحريك يتم عبر زر (نقل/حجم) المريح
+      if (e.pointerType !== 'mouse') {
+        pinAction = {
+          mode: 'tap', p, pinEl: pin, note: found, pointerId: e.pointerId,
+          startX: e.clientX, startY: e.clientY, moved: false
+        };
+        return;
+      }
+
+      e.preventDefault();
       const isRz = !!e.target.closest('[data-note-rz]');
       try { pin.setPointerCapture(e.pointerId); } catch (err) {}
       if (isRz) {
@@ -2851,10 +3042,24 @@ function openPdfViewer(l, blob) {
 
   pagesEl.addEventListener('pointermove', e => {
     if (pinAction && pinAction.pointerId === e.pointerId) {
-      if (activePointers.size > 1) return;
-      e.preventDefault();
+      if (activePointers.size > 1) {
+        if (pinAction.mode === 'tap') pinAction.moved = true;
+        return;
+      }
       const dx = e.clientX - pinAction.startX;
       const dy = e.clientY - pinAction.startY;
+      if (pinAction.mode === 'tap') {
+        if (Math.hypot(dx, dy) >= 12) pinAction.moved = true;
+        return;
+      }
+      e.preventDefault();
+      if (pinAction.mode === 'adj-drag' && adjustNote) {
+        const [nx, ny] = normCoords(pinAction.p.el, e);
+        adjustNote.curX = Math.round(clamp(nx, 0.02, 0.98) * 10000) / 10000;
+        adjustNote.curY = Math.round(clamp(ny, 0.02, 0.98) * 10000) / 10000;
+        syncAdjustPinDom();
+        return;
+      }
       const minThr = pinAction.mode === 'resize' ? 3 : 5;
       if (!pinAction.moved && Math.hypot(dx, dy) >= minThr) {
         pinAction.moved = true;
@@ -2912,8 +3117,13 @@ function openPdfViewer(l, blob) {
       const pa = pinAction;
       pinAction = null;
       pa.pinEl.classList.remove('dragging', 'resizing');
-      delete pa.pinEl.dataset.sc;
+      if (pa.mode !== 'adj-drag') delete pa.pinEl.dataset.sc;
       try { pa.pinEl.releasePointerCapture(e.pointerId); } catch (err) {}
+      if (pa.mode === 'adj-drag') return;
+      if (pa.mode === 'tap') {
+        if (!cancelled && !pa.moved) openNotePaper(pa.p.n, pa.note);
+        return;
+      }
       if (cancelled) { renderPageNotes(pa.p); return; }
       if (pa.mode === 'drag') {
         if (pa.moved) {
