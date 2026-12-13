@@ -1,5 +1,5 @@
 /* =====================================================================
-   ثيم أعياد الميلاد والكرسمس — Winter Wonderland + Interactive Snowman Deco Edition (v26)
+   ثيم أعياد الميلاد والكرسمس — Winter Wonderland + Interactive Snowman + Mobile 60fps Edition (v27)
    - وحدة مستقلة بالكامل (Plug & Play) مفعّلة بالكامل افتراضياً بدون أزرار إضافية
    - تفاصيل مخصّصة ومختلفة لكل صفحة وواجهة (الرئيسية، المادة، البحث،
      القائمة الجانبية، عارض PDF، ورقة الملاحظات، الحالات الفارغة، والنوافذ)
@@ -550,6 +550,18 @@ html.xmas-on .ann-paper-body::after{
 @keyframes xmSparkFly{
   0%{transform:translate(-50%,-50%) scale(.4);opacity:1}
   100%{transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(1.15) rotate(var(--rot));opacity:0}
+}
+
+/* تحسينات أداء 60fps على الموبايل (إلغاء فلاتر blur و drop-shadow الثقيلة فقط مع إبقاء الزينة كاملة) */
+@media (max-width:768px),(pointer:coarse){
+  #xmas-aurora{filter:none!important;animation:none!important;opacity:.75}
+  .xmas-bulb{animation:xmBulbLite var(--dur,4s) ease-in-out var(--del,0s) infinite}
+  html.xmas-on .progress>i,html.xmas-on .meter>i{animation:none!important}
+  .xmas-hat{filter:none}
+}
+@keyframes xmBulbLite{
+  0%,100%{opacity:.52}
+  50%{opacity:1}
 }
 
 @media (prefers-reduced-motion:reduce){
@@ -1205,11 +1217,11 @@ html.xmas-on .ann-paper-body::after{
   /* -------------------------------------------------------------------
      6) محرك الثلج ثلاثي العمق (بلورات سداسية متفرعة + ندف ناعمة)
      ------------------------------------------------------------------- */
-  let snowCanvas = null, snowCtx = null, flakes = [], rafId = 0, lastT = 0;
+  let snowCanvas = null, snowCtx = null, flakes = [], rafId = 0, lastT = 0, lastDraw = 0, scrollPause = false, scrollPauseT = null;
 
   function initFlakes(w, h) {
-    const mobile = w < 700;
-    const count = mobile ? 24 : 44;
+    const mobile = w < 768;
+    const count = mobile ? 16 : 44;
     flakes = [];
     for (let i = 0; i < count; i++) {
       // 3 طبقات عمق: 0 بعيدة، 1 متوسطة، 2 قريبة
@@ -1236,7 +1248,7 @@ html.xmas-on .ann-paper-body::after{
 
   function resizeSnow() {
     if (!snowCanvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = window.innerWidth < 768 ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
     const w = window.innerWidth;
     const h = window.innerHeight;
     snowCanvas.width = Math.max(1, Math.floor(w * dpr));
@@ -1270,7 +1282,14 @@ html.xmas-on .ann-paper-body::after{
   function snowLoop(ts) {
     rafId = 0;
     if (!isSnowOn() || document.hidden || document.body.classList.contains('viewer-open')) return;
-    const dt = lastT ? Math.min(0.05, (ts - lastT) / 1000) : 0.016;
+    if (scrollPause) { rafId = requestAnimationFrame(snowLoop); lastT = ts; return; }
+    const isMobSnow = window.innerWidth < 768;
+    if (isMobSnow && lastDraw && (ts - lastDraw) < 32) {
+      rafId = requestAnimationFrame(snowLoop);
+      return;
+    }
+    lastDraw = ts;
+    const dt = lastT ? Math.min(0.06, (ts - lastT) / 1000) : 0.016;
     lastT = ts;
 
     const w = window.innerWidth;
@@ -1676,6 +1695,14 @@ html.xmas-on .ann-paper-body::after{
       if (document.hidden) stopSnow();
       else if (isSnowOn()) startSnow();
     });
+
+    // إيقاف رسم الثلج لثوانٍ معدودة أثناء التمرير السريع على الموبايل لتمرير 60fps ناعم
+    window.addEventListener('scroll', () => {
+      if (window.innerWidth >= 768) return;
+      scrollPause = true;
+      clearTimeout(scrollPauseT);
+      scrollPauseT = setTimeout(() => { scrollPause = false; }, 160);
+    }, { passive: true });
 
     let rzT = null;
     window.addEventListener('resize', () => {

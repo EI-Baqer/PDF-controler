@@ -254,7 +254,7 @@ select.input{cursor:pointer;padding-inline-end:.5rem}
 .stat .v{font-family:'JetBrains Mono',monospace;direction:ltr;text-align:start;font-weight:800;font-size:2.2rem;line-height:1.1}
 .stat .s{font-size:.8rem;font-weight:700;opacity:.85}
 
-.subj-card{display:flex;flex-direction:column;text-decoration:none;overflow:hidden;color:var(--ink)}
+.subj-card{display:flex;flex-direction:column;text-decoration:none;overflow:hidden;color:var(--ink);content-visibility:auto;contain-intrinsic-size:auto 190px}
 .subj-card .top{background:var(--c);color:var(--ink-accent);padding:.9rem;display:flex;align-items:center;gap:.75rem;border-bottom:var(--bw) solid var(--border)}
 .subj-card .big{width:54px;height:54px;background:var(--surface);color:var(--ink);border:var(--bw) solid var(--accent-border);display:grid;place-items:center;font-size:1.7rem;flex:none}
 .subj-card h3{font-size:1.2rem;font-weight:900;overflow-wrap:anywhere;line-height:1.3}
@@ -300,7 +300,7 @@ select.input{cursor:pointer;padding-inline-end:.5rem}
 .seg button.on{background:var(--inv-bg);color:var(--inv-ink)}
 
 /* ---------- Lecture card ---------- */
-.lec{display:flex;flex-direction:column;overflow:hidden;position:relative}
+.lec{display:flex;flex-direction:column;overflow:hidden;position:relative;content-visibility:auto;contain-intrinsic-size:auto 230px}
 .lec .strip{background:var(--c);color:var(--ink-accent);border-bottom:var(--bw) solid var(--border);padding:.45rem .7rem;display:flex;gap:.5rem;align-items:center;justify-content:space-between;min-height:2.6rem}
 .lec .strip .l{display:flex;gap:.45rem;align-items:center;min-width:0;font-weight:800;font-size:.85rem}
 .lec .strip .l span.t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -775,28 +775,222 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .pdf-msg .box textarea.input{min-height:96px;resize:vertical;line-height:1.55}
 .pdf-msg .box .ann-note-colors{display:flex;gap:.45rem;justify-content:center;flex-wrap:wrap}
 .pdf-msg .box .ann-note-colors .ann-col{width:28px;height:28px}
-@media (max-width:700px){
-  .annbar{width:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;padding:.25rem .35rem}
-  .ann-btn{flex:none;width:36px;height:36px}
-  .ann-col{width:24px;height:24px}
-}
-.pdf-msg{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;background:var(--pdf-msg-bg);z-index:3;text-align:center}
+.pdf-msg{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;background:var(--pdf-msg-bg);z-index:15;text-align:center}
 .pdf-msg .box{background:var(--surface);color:var(--ink);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);padding:1.2rem;max-width:420px;width:100%;display:flex;flex-direction:column;gap:.8rem;align-items:center}
 .pdf-msg .box h3{font-weight:900;font-size:1.25rem}
 .pdf-msg .box .acts{display:flex;gap:.6rem;flex-wrap:wrap;justify-content:center;width:100%}
 .pdf-msg .box form{display:flex;flex-direction:column;gap:.7rem;width:100%}
 .pdf-msg .err{background:var(--coral);color:var(--ink-accent);border:var(--bw) solid var(--border);padding:.3rem .6rem;font-weight:800}
 
+/* عناصر عارض الموبايل الاحترافي (مخفية على اللابتوب والشاشات الكبيرة بالكامل) */
+.mob-only-btn,.mob-page-pill,.mob-dock,.mob-sheet-bg{display:none}
+
+/* تنعيم الحركات على الموبايل وشاشات اللمس لتكون 60fps بدون تقطيع steps() */
+@media (max-width:960px),(pointer:coarse){
+  .sidebar,.app.sidebar-open .sidebar{transition:transform .26s cubic-bezier(.22,1,.36,1)}
+  .sidebar.open{will-change:transform}
+  .modal,.ann-paper,.ann-dock,.pdf-drawer{animation:mobPop .2s cubic-bezier(.22,1,.36,1)}
+  .toast{animation:mobSlide .22s cubic-bezier(.22,1,.36,1)}
+}
+@keyframes mobPop{from{transform:translate3d(0,12px,0) scale(.97);opacity:.35}to{transform:none;opacity:1}}
+@keyframes mobSlide{from{transform:translate3d(-24px,0,0);opacity:0}to{transform:none;opacity:1}}
+
+/* =====================================================================
+   التصميم الجذري لعارض PDF على الموبايل (<= 700px) — اللابتوب غير متأثر
+   ===================================================================== */
 @media (max-width:700px){
   .viewer-overlay{padding:0}
-  .modal-viewer{height:100vh;height:100dvh;max-height:100dvh;max-width:none;border-width:0;box-shadow:none}
-  .viewer-head{padding-top:calc(.6rem + env(safe-area-inset-top,0px));padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px))}
-  .viewer-head .vlbl{display:none}
-  .pdfbar{padding-left:max(.7rem,env(safe-area-inset-left,0px));padding-right:max(.7rem,env(safe-area-inset-right,0px));padding-bottom:calc(.5rem + env(safe-area-inset-bottom,0px));order:3;border-bottom:0;border-top:var(--bw) solid var(--border)}
-  .pdf-wrap{order:2}
-  .modal-viewer{display:flex;flex-direction:column}
-  .pdf-scroll{padding:10px}
-  .pdfbar .fitlbl{display:none}
+  .modal-viewer{
+    position:relative;display:block;overflow:hidden;
+    height:100vh;height:100dvh;max-height:100dvh;max-width:none;border-width:0;box-shadow:none;
+    animation:none;
+  }
+
+  /* 1) هيدر علوي نحيف بسطر واحد فقط (يختفي بسلاسة في وضع القراءة الكامل) */
+  .viewer-head{
+    position:absolute;top:0;left:0;right:0;z-index:12;
+    flex-wrap:nowrap;gap:.4rem;
+    padding:calc(.42rem + env(safe-area-inset-top,0px)) max(.55rem,env(safe-area-inset-right,0px)) .42rem max(.55rem,env(safe-area-inset-left,0px));
+    transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease;
+    will-change:transform;
+  }
+  .viewer-head>.ic{display:none}
+  .viewer-head h2{
+    flex:1;min-width:0;font-size:.94rem;line-height:1.25;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .viewer-head h2 .badge{display:none}
+  .viewer-head .vacts{flex:none;flex-wrap:nowrap;gap:.35rem}
+  .viewer-head .vlbl,.viewer-head .desk-only-vbtn{display:none!important}
+  .viewer-head .mob-only-btn{display:inline-flex!important}
+  .viewer-head .btn-icon{width:38px;height:38px;min-width:38px;min-height:38px;padding:0;box-shadow:2px 2px 0 var(--accent-shadow)}
+  .modal-viewer.mob-immersive .viewer-head{transform:translate3d(0,-115%,0);opacity:0;pointer-events:none}
+
+  /* شريط البحث داخل المحاضرة (يطفو أسفل الهيدر مباشرة) */
+  .pdf-searchbar{
+    position:absolute;top:calc(52px + env(safe-area-inset-top,0px));left:0;right:0;z-index:11;
+    padding:.42rem .55rem;gap:.35rem;box-shadow:0 4px 0 var(--shadow);
+  }
+  .pdf-searchbar .btn-icon{width:38px;height:38px;min-width:38px;min-height:38px}
+
+  /* 2) مساحة القراءة الكاملة (تأخذ 100% من الشاشة بدون قفز بالتمرير عند إخفاء الأشرطة) */
+  .pdf-wrap{position:absolute;inset:0;height:100%}
+  .pdf-scroll{
+    padding:calc(62px + env(safe-area-inset-top,0px)) 8px calc(78px + env(safe-area-inset-bottom,0px));
+  }
+  .pdf-page{margin:0 auto 14px;box-shadow:4px 4px 0 var(--shadow)}
+
+  /* كبسولة رقم الصفحة العائمة بالزاوية (اضغط للانتقال السريع لأي صفحة) */
+  .mob-page-pill{
+    display:inline-flex;align-items:center;gap:.32rem;cursor:pointer;
+    position:absolute;left:10px;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:7;
+    padding:.28rem .68rem;min-height:34px;border:2.5px solid var(--border);border-radius:2px;
+    background:var(--surface);color:var(--ink);box-shadow:3px 3px 0 var(--shadow);
+    font-size:.82rem;font-weight:900;direction:ltr;
+    transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease;
+  }
+  .mob-page-pill:active{transform:scale(.95)}
+  .mob-page-pill .bm-star{color:#EAB308;font-size:.9rem;line-height:1}
+  .modal-viewer.mob-immersive .mob-page-pill{
+    transform:translate3d(0,calc(54px + env(safe-area-inset-bottom,0px)),0);opacity:.65;
+  }
+  .modal-viewer.mob-tray-open .mob-page-pill{opacity:0;pointer-events:none}
+
+  /* 3) درج أدوات التأشير العائم فوق الشريط السفلي (صفّين مرتّبين بدون تمرير أفقي) */
+  .pdfbar{
+    position:absolute;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));
+    z-index:11;padding:.45rem .5rem;border:var(--bw) solid var(--border);border-radius:2px;
+    background:var(--surface);box-shadow:5px 5px 0 var(--shadow);
+    transform:translate3d(0,18px,0) scale(.98);opacity:0;pointer-events:none;
+    transition:transform .2s cubic-bezier(.22,1,.36,1),opacity .16s ease;
+  }
+  .modal-viewer.mob-tray-open .pdfbar{transform:translate3d(0,0,0) scale(1);opacity:1;pointer-events:auto}
+  .modal-viewer.mob-immersive .pdfbar{transform:translate3d(0,120%,0);opacity:0;pointer-events:none}
+  .pdfbar .grp{display:none!important}
+  .pdfbar .annbar{
+    width:100%;border:0;box-shadow:none;background:transparent;padding:0;
+    display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.32rem .22rem;
+    overflow:visible;
+  }
+  .pdfbar .ann-sep,.pdfbar [data-tool="pan"],.pdfbar [data-tool="note"]{display:none!important}
+  .pdfbar .ann-btn{width:38px;height:38px;min-width:38px;min-height:38px;flex:none}
+  .pdfbar [data-tool="hl"]{order:1}
+  .pdfbar [data-tool="pen"]{order:2}
+  .pdfbar [data-tool="line"]{order:3}
+  .pdfbar [data-tool="rect"]{order:4}
+  .pdfbar [data-tool="eraser"]{order:5}
+  .pdfbar #annSizeBtn{order:6}
+  .pdfbar .ann-colors{
+    order:7;flex:1 1 auto;justify-content:flex-start;gap:.35rem;padding:.15rem 0 0;
+  }
+  .pdfbar .ann-col{width:26px;height:26px}
+  .pdfbar #annUndoBtn{order:8}
+  .pdfbar #annRedoBtn{order:9}
+  .pdfbar #annClearBtn{order:10}
+  .pdfbar #annSaveBtn{order:11}
+
+  /* 4) الشريط السفلي الرئيسي الموحّد بيد واحدة (5 أزرار يومية فقط) */
+  .mob-dock{
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25rem;
+    position:absolute;bottom:0;left:0;right:0;z-index:12;direction:rtl;
+    padding:.32rem max(.4rem,env(safe-area-inset-right,0px)) calc(.36rem + env(safe-area-inset-bottom,0px)) max(.4rem,env(safe-area-inset-left,0px));
+    background:var(--surface);border-top:var(--bw) solid var(--border);
+    box-shadow:0 -3px 10px rgba(0,0,0,.1);
+    transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease;
+    will-change:transform;
+  }
+  .modal-viewer.mob-immersive .mob-dock{transform:translate3d(0,115%,0);opacity:0;pointer-events:none}
+  .mob-dock-btn{
+    position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    min-height:46px;padding:4px 2px;cursor:pointer;
+    background:transparent;color:var(--ink);border:2px solid transparent;border-radius:2px;
+    font-size:.69rem;font-weight:900;line-height:1.1;user-select:none;
+    transition:background-color .12s,border-color .12s,transform .08s;
+  }
+  .mob-dock-btn:active{transform:scale(.95)}
+  .mob-dock-btn .ic{width:19px;height:19px;stroke-width:2.5}
+  .mob-dock-btn.on{
+    background:var(--yellow);color:var(--ink-accent);border-color:var(--border);
+    box-shadow:2px 2px 0 var(--shadow);
+  }
+  :root[data-theme="dark"] .mob-dock-btn.on{border-color:#9C6A19;color:#FEF3C7}
+  .mob-dock-btn.night-on{
+    background:var(--purple);color:var(--ink-accent);border-color:var(--border);
+    box-shadow:2px 2px 0 var(--shadow);
+  }
+  :root[data-theme="dark"] .mob-dock-btn.night-on{border-color:#743CA3;color:#F3E8FF}
+  .mob-dot{
+    position:absolute;top:5px;inset-inline-start:calc(50% + 7px);
+    width:9px;height:9px;border-radius:50%;border:1.5px solid #000;
+    background:var(--dot-c,#FFDE00);pointer-events:none;
+  }
+  .mob-dot.dirty{background:#FF5E5B;box-shadow:0 0 0 2px rgba(255,94,91,.35)}
+  .mob-cnt{
+    position:absolute;top:3px;inset-inline-start:calc(50% + 5px);
+    min-width:17px;height:17px;padding:0 4px;line-height:14px;text-align:center;
+    font-size:.66rem;font-weight:900;border-radius:2px;
+    background:var(--coral);color:var(--ink-accent);border:1.5px solid var(--border);
+  }
+
+  /* 5) قائمة المزيد (⋮) وشريط القفز للصفحات (Bottom Sheet أصلي وسلس) */
+  .mob-sheet-bg{
+    display:flex;align-items:flex-end;justify-content:center;
+    position:absolute;inset:0;z-index:20;
+    background:rgba(0,0,0,.52);animation:mobFade .16s ease;
+  }
+  @keyframes mobFade{from{opacity:0}to{opacity:1}}
+  .mob-sheet{
+    width:100%;max-height:80dvh;overflow-y:auto;direction:rtl;
+    background:var(--surface);color:var(--ink);
+    border-top:var(--bw) solid var(--border);
+    padding:.75rem .9rem calc(.9rem + env(safe-area-inset-bottom,0px));
+    display:flex;flex-direction:column;gap:.65rem;
+    animation:mobSheetUp .22s cubic-bezier(.22,1,.36,1);
+    -webkit-overflow-scrolling:touch;
+  }
+  @keyframes mobSheetUp{from{transform:translate3d(0,100%,0)}to{transform:none}}
+  .mob-sheet-handle{
+    width:40px;height:4px;border-radius:2px;background:var(--border);opacity:.35;margin:0 auto .15rem;
+  }
+  .mob-sheet-head{
+    display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+    font-weight:900;font-size:1rem;padding-bottom:.35rem;border-bottom:2px solid var(--border);
+  }
+  .mob-sheet-head .btn-icon{width:36px;height:36px;min-width:36px;min-height:36px}
+  .mob-sheet-zoom{
+    display:flex;align-items:center;gap:.45rem;
+    padding:.5rem;background:var(--surface-2);border:2px solid var(--border);border-radius:2px;
+  }
+  .mob-sheet-zoom .zoom-val{min-width:3.6rem;text-align:center;font-weight:900}
+  .mob-sheet-zoom .btn-fit{flex:1}
+  .mob-sheet-list{display:flex;flex-direction:column;gap:.5rem}
+  .mob-sheet-item{
+    display:flex;align-items:center;gap:.65rem;width:100%;min-height:46px;
+    padding:.55rem .8rem;text-align:start;cursor:pointer;
+    background:var(--surface-2);color:var(--ink);border:2.5px solid var(--border);
+    box-shadow:3px 3px 0 var(--shadow);border-radius:2px;font-weight:800;font-size:.94rem;
+    transition:transform .08s,box-shadow .08s;
+  }
+  .mob-sheet-item:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+  .mob-sheet-item.is-on{background:var(--yellow);color:var(--ink-accent)}
+  :root[data-theme="dark"] .mob-sheet-item.is-on{border-color:#9C6A19;color:#FEF3C7}
+  .mob-sheet-item.is-mint{background:var(--mint);color:var(--ink-accent)}
+  :root[data-theme="dark"] .mob-sheet-item.is-mint{border-color:#1D7A70;color:#CCFBF1}
+  .mob-sheet-item.is-blue{background:var(--blue);color:var(--ink-accent)}
+  :root[data-theme="dark"] .mob-sheet-item.is-blue{border-color:#345FA8;color:#DBEAFE}
+
+  /* شريط الانتقال السريع للصفحة (Scrubber) */
+  .mob-jump-row{display:flex;align-items:center;gap:.5rem}
+  .mob-jump-row input{flex:1;text-align:center;font-family:'JetBrains Mono',monospace;font-weight:900;direction:ltr}
+  .mob-jump-range{width:100%;height:34px;accent-color:var(--purple);cursor:pointer}
+  :root[data-theme="dark"] .mob-jump-range{accent-color:#EAB308}
+  .mob-jump-quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+  .mob-jump-quick .btn{padding:.4rem .25rem;font-size:.82rem}
+
+  /* ضبط طبقة الدرج والملاحظات فوق الشريط السفلي بدون تداخل */
+  .pdf-drawer{z-index:16;width:min(330px,88vw);padding-bottom:env(safe-area-inset-bottom,0px)}
+  .ann-paper-layer{z-index:14}
+  .ann-dock{bottom:calc(66px + env(safe-area-inset-bottom,0px))}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -1008,7 +1202,7 @@ const patternForColor = c => {
   const idx = Math.abs(parseInt(hex.slice(1), 16) || 0) % COLORS.length;
   return COLORS[idx].pat || 'dots';
 };
-const refreshIcons = () => { try { if (window.lucide && window.lucide.createIcons) window.lucide.createIcons(); } catch (e) { /* الأيقونات اختيارية */ } };
+const refreshIcons = () => { try { if (window.lucide && window.lucide.createIcons && document.querySelector('[data-lucide]')) window.lucide.createIcons(); } catch (e) { /* الأيقونات اختيارية */ } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 function formatSize(bytes) {
@@ -2096,6 +2290,10 @@ function openPdfViewer(l, blob) {
   const pageTextCache = new Map(); // pageNum -> { items: [{ str, norm, map, transform, width, height, dir, fontName }] }
   let searchOpen = false, searchQuery = '', searchMatches = [], searchIdx = -1, searchSeq = 0, searchTimer = null;
   let drawerOpen = false, drawerTab = 'notes';
+  const isMobViewer = () => window.matchMedia('(max-width:700px)').matches;
+  const isTouchDev = () => isMobViewer() || window.matchMedia('(pointer:coarse)').matches;
+  let mobAnnTrayOpen = false, mobImmersive = false, mobSheetMode = null; // null | 'more' | 'jump'
+  let scrollIdleTimer = null, isScrolling = false, singleTapTimer = null, lastTap = null, tapState = null;
   const measureCtx = document.createElement('canvas').getContext('2d');
   let tool = 'pan'; // pan | hl | pen | line | rect | note | eraser
   let annColor = prefGet('pdf-ann-color') || ANN_COLORS[0].hex;
@@ -2116,10 +2314,11 @@ function openPdfViewer(l, blob) {
         ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
         <div class="vacts">
           <button class="btn btn-sm btn-icon" data-v="search" id="pdfSearchBtn" aria-label="بحث داخل المحاضرة" title="بحث داخل المحاضرة (Ctrl+F)" aria-pressed="false">${ic('search')}</button>
-          <button class="btn btn-sm btn-icon" data-v="bookmark" id="pdfBmBtn" aria-label="إضافة إشارة مرجعية للصفحة" title="حفظ الصفحة بالإشارات المرجعية" aria-pressed="false">${ic('bookmark')}</button>
-          <button class="btn btn-sm" data-v="index" id="pdfIndexBtn" aria-label="فهرس الملاحظات والإشارات" title="فهرس الملاحظات والإشارات المرجعية" aria-pressed="false">${ic('layers')}<span class="vlbl"> الفهرس</span><span class="mono idx-cnt" id="pdfIdxCnt" hidden>0</span></button>
-          <button class="btn btn-sm btn-blue" data-v="dl" aria-label="تحميل" title="تحميل المحاضرة">${ic('download')}<span class="vlbl"> تحميل</span></button>
-          <button class="btn btn-sm btn-icon" data-v="tab" aria-label="فتح الملف الأصلي في تبويب جديد" title="فتح الملف الأصلي بدون تعديلات في تبويب جديد">${ic('external-link')}</button>
+          <button class="btn btn-sm btn-icon desk-only-vbtn" data-v="bookmark" id="pdfBmBtn" aria-label="إضافة إشارة مرجعية للصفحة" title="حفظ الصفحة بالإشارات المرجعية" aria-pressed="false">${ic('bookmark')}</button>
+          <button class="btn btn-sm desk-only-vbtn" data-v="index" id="pdfIndexBtn" aria-label="فهرس الملاحظات والإشارات" title="فهرس الملاحظات والإشارات المرجعية" aria-pressed="false">${ic('layers')}<span class="vlbl"> الفهرس</span><span class="mono idx-cnt" id="pdfIdxCnt" hidden>0</span></button>
+          <button class="btn btn-sm btn-blue desk-only-vbtn" data-v="dl" aria-label="تحميل" title="تحميل المحاضرة">${ic('download')}<span class="vlbl"> تحميل</span></button>
+          <button class="btn btn-sm btn-icon desk-only-vbtn" data-v="tab" aria-label="فتح الملف الأصلي في تبويب جديد" title="فتح الملف الأصلي بدون تعديلات في تبويب جديد">${ic('external-link')}</button>
+          <button class="btn btn-sm btn-icon mob-only-btn" data-mob="more" id="pdfMoreBtn" aria-label="خيارات إضافية" title="خيارات المحاضرة"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
           <button class="btn btn-sm btn-icon btn-coral" data-close aria-label="إغلاق العارض" title="إغلاق">${ic('x')}</button>
         </div>
       </div>
@@ -2165,13 +2364,28 @@ function openPdfViewer(l, blob) {
       </div>
       <div class="pdf-wrap">
         <div class="pdf-scroll" tabindex="0" aria-label="صفحات المحاضرة"><div class="pdf-pages"></div></div>
+        <button type="button" class="mob-page-pill" id="pdfMobPagePill" data-mob="jump" aria-label="رقم الصفحة — اضغط للانتقال السريع" title="اضغط للانتقال لأي صفحة"><span class="bm-star" id="mobPillStar" hidden>★</span><span class="mono" id="mobPillTxt">${curPage}/…</span></button>
         <aside class="pdf-drawer" id="pdfDrawer" hidden aria-label="فهرس الملاحظات والإشارات المرجعية"></aside>
         <div class="ann-paper-layer" id="annPaperLayer" hidden></div>
         <div class="pdf-msg"></div>
+      </div>
+      <nav class="mob-dock" id="pdfMobDock" aria-label="أدوات القراءة للموبايل">
+        <button type="button" class="mob-dock-btn on" id="mobBtnPan" data-mob="pan" aria-label="وضع القراءة">${ic('hand')}<span>قراءة</span></button>
+        <button type="button" class="mob-dock-btn" id="mobBtnAnn" data-mob="ann" aria-label="أدوات التأشير والتلوين">${ic('highlighter')}<span>تأشير</span><i class="mob-dot" id="mobAnnDot" style="--dot-c:${esc(annColor)}" aria-hidden="true"></i></button>
+        <button type="button" class="mob-dock-btn" id="mobBtnNote" data-mob="note" aria-label="إضافة ملاحظة">${ic('sticky-note')}<span>ملاحظة</span></button>
+        <button type="button" class="mob-dock-btn" id="mobBtnIdx" data-mob="index" aria-label="فهرس الملاحظات والإشارات">${ic('layers')}<span>الفهرس</span><span class="mono mob-cnt" id="mobIdxCnt" hidden>0</span></button>
+        <button type="button" class="mob-dock-btn" id="mobBtnNight" data-mob="night" aria-label="الوضع الليلي للصفحة">${ic('contrast')}<span>ليلي</span></button>
+      </nav>
+      <div class="mob-sheet-bg" id="pdfMobSheet" hidden>
+        <div class="mob-sheet" id="pdfMobSheetCard" role="dialog" aria-modal="true" aria-label="خيارات المحاضرة"></div>
       </div>`
   });
   current.isViewer = true;
   current.handleEscape = () => {
+    if (mobSheetMode) {
+      closeMobSheet();
+      return true;
+    }
     if (dialogOpen) {
       exportCancelled = true;
       hideMsg();
@@ -2191,6 +2405,10 @@ function openPdfViewer(l, blob) {
     }
     if (searchOpen) {
       toggleSearch(false);
+      return true;
+    }
+    if (mobAnnTrayOpen) {
+      setMobAnnTray(false);
       return true;
     }
     if (tool !== 'pan') {
@@ -2230,6 +2448,150 @@ function openPdfViewer(l, blob) {
   const pdfIndexBtn = m.querySelector('#pdfIndexBtn');
   const pdfIdxCnt = m.querySelector('#pdfIdxCnt');
   const pdfDrawer = m.querySelector('#pdfDrawer');
+  const mobPillStar = m.querySelector('#mobPillStar');
+  const mobPillTxt = m.querySelector('#mobPillTxt');
+  const mobBtnPan = m.querySelector('#mobBtnPan');
+  const mobBtnAnn = m.querySelector('#mobBtnAnn');
+  const mobAnnDot = m.querySelector('#mobAnnDot');
+  const mobBtnNote = m.querySelector('#mobBtnNote');
+  const mobBtnIdx = m.querySelector('#mobBtnIdx');
+  const mobIdxCnt = m.querySelector('#mobIdxCnt');
+  const mobBtnNight = m.querySelector('#mobBtnNight');
+  const pdfMobSheet = m.querySelector('#pdfMobSheet');
+  const pdfMobSheetCard = m.querySelector('#pdfMobSheetCard');
+
+  function setImmersive(on) {
+    const canImmersive = isMobViewer() && tool === 'pan' && !mobAnnTrayOpen && !drawerOpen && !searchOpen && !mobSheetMode && !openPaper && !adjustNote && !dialogOpen;
+    mobImmersive = !!(on && canImmersive);
+    m.classList.toggle('mob-immersive', mobImmersive);
+  }
+
+  function setMobAnnTray(open) {
+    mobAnnTrayOpen = !!open;
+    m.classList.toggle('mob-tray-open', mobAnnTrayOpen);
+    if (mobAnnTrayOpen) setImmersive(false);
+    syncMobDock();
+  }
+
+  function syncMobDock() {
+    if (!mobBtnPan) return;
+    const isDrawTool = tool === 'hl' || tool === 'pen' || tool === 'line' || tool === 'rect' || tool === 'eraser';
+    mobBtnPan.classList.toggle('on', tool === 'pan' && !mobAnnTrayOpen);
+    mobBtnAnn.classList.toggle('on', mobAnnTrayOpen || isDrawTool);
+    mobBtnNote.classList.toggle('on', tool === 'note');
+    mobBtnIdx.classList.toggle('on', drawerOpen);
+    if (mobAnnDot) {
+      mobAnnDot.style.setProperty('--dot-c', annColor);
+      mobAnnDot.classList.toggle('dirty', dirtyAnn);
+    }
+  }
+
+  function syncMobPagePill() {
+    if (mobPillTxt) mobPillTxt.textContent = `${curPage}/${numPages || '…'}`;
+    if (mobPillStar) mobPillStar.hidden = !bookmarks.has(curPage);
+  }
+
+  function closeMobSheet() {
+    mobSheetMode = null;
+    pdfMobSheet.hidden = true;
+    pdfMobSheetCard.innerHTML = '';
+  }
+
+  function renderMobSheet() {
+    if (!mobSheetMode) return;
+    if (mobSheetMode === 'more') {
+      const bmOn = bookmarks.has(curPage);
+      const pct = Math.round(scale * 100);
+      pdfMobSheetCard.innerHTML = `
+        <div class="mob-sheet-handle" aria-hidden="true"></div>
+        <div class="mob-sheet-head">
+          <span>خيارات المحاضرة</span>
+          <button type="button" class="btn btn-sm btn-icon" data-sheet-act="close" aria-label="إغلاق">${ic('x')}</button>
+        </div>
+        <div class="mob-sheet-zoom">
+          <button type="button" class="btn btn-sm btn-icon" data-sheet-act="zout" aria-label="تصغير">${ic('zoom-out')}</button>
+          <span class="mono zoom-val" id="mobSheetZoomVal">${pct}%</span>
+          <button type="button" class="btn btn-sm btn-icon" data-sheet-act="zin" aria-label="تكبير">${ic('zoom-in')}</button>
+          <button type="button" class="btn btn-sm btn-yellow btn-fit" data-sheet-act="fit">${ic('move-horizontal')} ملاءمة العرض</button>
+        </div>
+        <div class="mob-sheet-list">
+          <button type="button" class="mob-sheet-item ${bmOn ? 'is-on' : ''}" data-sheet-act="bookmark">
+            ${ic('bookmark')}<span>${bmOn ? `إزالة الإشارة المرجعية (ص ${curPage})` : `حفظ الصفحة ${curPage} في الإشارات المرجعية`}</span>
+          </button>
+          <button type="button" class="mob-sheet-item" data-sheet-act="to-jump">
+            ${ic('book-open')}<span>الانتقال السريع إلى صفحة… (${curPage}/${numPages || '…'})</span>
+          </button>
+          ${(dirtyAnn || dirtyBm) ? `<button type="button" class="mob-sheet-item is-mint" data-sheet-act="save">${ic('save')}<span>حفظ التعديلات والملاحظات الآن</span></button>` : ''}
+          <button type="button" class="mob-sheet-item is-blue" data-sheet-act="dl">
+            ${ic('download')}<span>تحميل المحاضرة (PDF)</span>
+          </button>
+          <button type="button" class="mob-sheet-item" data-sheet-act="tab">
+            ${ic('external-link')}<span>فتح الملف الأصلي بتبويب جديد</span>
+          </button>
+        </div>`;
+      refreshIcons();
+    } else if (mobSheetMode === 'jump') {
+      const tot = Math.max(1, numPages || 1);
+      pdfMobSheetCard.innerHTML = `
+        <div class="mob-sheet-handle" aria-hidden="true"></div>
+        <div class="mob-sheet-head">
+          <span>الانتقال السريع بين الصفحات</span>
+          <button type="button" class="btn btn-sm btn-icon" data-sheet-act="close" aria-label="إغلاق">${ic('x')}</button>
+        </div>
+        <form class="mob-jump-row" id="mobJumpForm" novalidate>
+          <input type="number" class="input" id="mobJumpInput" min="1" max="${tot}" value="${curPage}" inputmode="numeric" aria-label="رقم الصفحة">
+          <span class="badge mono">/ ${tot}</span>
+          <button type="submit" class="btn btn-sm btn-yellow">انتقال</button>
+        </form>
+        <input type="range" class="mob-jump-range" id="mobJumpRange" min="1" max="${tot}" value="${curPage}" aria-label="شريط التنقل بين الصفحات">
+        <div class="mob-jump-quick">
+          <button type="button" class="btn btn-sm" data-jump-to="1" ${curPage <= 1 ? 'disabled' : ''}>الأولى</button>
+          <button type="button" class="btn btn-sm" data-jump-to="${Math.max(1, curPage - 1)}" ${curPage <= 1 ? 'disabled' : ''}>السابقة</button>
+          <button type="button" class="btn btn-sm" data-jump-to="${Math.min(tot, curPage + 1)}" ${curPage >= tot ? 'disabled' : ''}>التالية</button>
+          <button type="button" class="btn btn-sm" data-jump-to="${tot}" ${curPage >= tot ? 'disabled' : ''}>الأخيرة</button>
+        </div>`;
+      refreshIcons();
+      const jForm = pdfMobSheetCard.querySelector('#mobJumpForm');
+      const jInp = pdfMobSheetCard.querySelector('#mobJumpInput');
+      const jRng = pdfMobSheetCard.querySelector('#mobJumpRange');
+      jRng.addEventListener('input', () => { jInp.value = jRng.value; });
+      jRng.addEventListener('change', () => { goTo(parseInt(jRng.value, 10) || 1, 'auto'); closeMobSheet(); });
+      jForm.addEventListener('submit', ev => {
+        ev.preventDefault();
+        goTo(parseInt(jInp.value, 10) || curPage, 'auto');
+        closeMobSheet();
+      });
+    }
+  }
+
+  function openMobSheet(kind) {
+    if (!numPages && kind === 'jump') return;
+    setImmersive(false);
+    if (mobAnnTrayOpen) setMobAnnTray(false);
+    if (drawerOpen) toggleDrawer(false);
+    mobSheetMode = kind;
+    pdfMobSheet.hidden = false;
+    renderMobSheet();
+  }
+
+  pdfMobSheet.addEventListener('click', e => {
+    if (e.target === pdfMobSheet) { closeMobSheet(); return; }
+    const jt = e.target.closest('[data-jump-to]');
+    if (jt) { goTo(parseInt(jt.dataset.jumpTo, 10) || 1, 'smooth'); closeMobSheet(); return; }
+    const act = e.target.closest('[data-sheet-act]');
+    if (!act) return;
+    switch (act.dataset.sheetAct) {
+      case 'close': closeMobSheet(); break;
+      case 'zin': zoomBy(1.25); renderMobSheet(); break;
+      case 'zout': zoomBy(0.8); renderMobSheet(); break;
+      case 'fit': fitWidth(); renderMobSheet(); break;
+      case 'bookmark': toggleBookmarkPage(curPage); renderMobSheet(); break;
+      case 'to-jump': mobSheetMode = 'jump'; renderMobSheet(); break;
+      case 'save': flush(true); closeMobSheet(); break;
+      case 'dl': closeMobSheet(); openDownloadDialog(); break;
+      case 'tab': closeMobSheet(); openTab(); break;
+    }
+  });
 
   function applyPdfNight(on) {
     scrollEl.classList.toggle('pdf-night', !!on);
@@ -2237,6 +2599,10 @@ function openPdfViewer(l, blob) {
       pdfNightBtn.classList.toggle('btn-purple', !!on);
       pdfNightBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
       pdfNightBtn.title = on ? 'إيقاف الوضع الليلي للصفحات' : 'وضع القراءة الليلي للصفحات';
+    }
+    if (mobBtnNight) {
+      mobBtnNight.classList.toggle('night-on', !!on);
+      mobBtnNight.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
   }
   applyPdfNight(prefGet('pdf-night-pages') === '1');
@@ -2265,11 +2631,13 @@ function openPdfViewer(l, blob) {
     scrollEl.classList.toggle('ann-mode-eraser', tool === 'eraser');
     scrollEl.classList.toggle('ann-mode-note', tool === 'note');
     scrollEl.classList.toggle('ann-no-select', tool !== 'pan' || !!adjustNote);
+    syncMobDock();
   }
   function setTool(nextTool) {
     if (adjustNote) cancelAdjustNote();
     tool = nextTool;
     activeDraw = null;
+    if (tool !== 'pan') setImmersive(false);
     updateAnnToolbar();
   }
   updateAnnToolbar();
@@ -2337,6 +2705,7 @@ function openPdfViewer(l, blob) {
     pdfBmBtn.classList.toggle('btn-yellow', on);
     pdfBmBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     pdfBmBtn.title = on ? `إزالة الصفحة ${curPage} من الإشارات المرجعية` : `حفظ الصفحة ${curPage} بالإشارات المرجعية`;
+    syncMobPagePill();
   }
 
   function updateIndexUI() {
@@ -2345,6 +2714,10 @@ function openPdfViewer(l, blob) {
     const sum = totalNotes + totalBms;
     pdfIdxCnt.textContent = String(sum);
     pdfIdxCnt.hidden = sum === 0;
+    if (mobIdxCnt) {
+      mobIdxCnt.textContent = String(sum);
+      mobIdxCnt.hidden = sum === 0;
+    }
     updateBookmarkBtn();
     if (drawerOpen) renderDrawer();
   }
@@ -2367,9 +2740,15 @@ function openPdfViewer(l, blob) {
   function toggleDrawer(force) {
     const next = typeof force === 'boolean' ? force : !drawerOpen;
     drawerOpen = next;
+    if (drawerOpen) {
+      setImmersive(false);
+      if (mobAnnTrayOpen) setMobAnnTray(false);
+      if (mobSheetMode) closeMobSheet();
+    }
     pdfDrawer.hidden = !drawerOpen;
     pdfIndexBtn.classList.toggle('btn-yellow', drawerOpen);
     pdfIndexBtn.setAttribute('aria-pressed', drawerOpen ? 'true' : 'false');
+    syncMobDock();
     if (drawerOpen) renderDrawer();
   }
 
@@ -2476,6 +2855,7 @@ function openPdfViewer(l, blob) {
     layer.className = 'pdf-text-layer';
     const frag = document.createDocumentFragment();
     const myScale = vp.scale;
+    let lastFontKey = '';
     const pageMatches = searchQuery ? searchMatches.filter(m2 => m2.page === p.n) : [];
     const byItem = new Map();
     for (const mt of pageMatches) {
@@ -2517,7 +2897,8 @@ function openPdfViewer(l, blob) {
       let tf = '';
       if (Math.abs(angle) > 0.002) tf += `rotate(${angle.toFixed(4)}rad) `;
       if (it.width > 0 && measureCtx) {
-        measureCtx.font = `${fontH}px sans-serif`;
+        const fKey = fontH.toFixed(1);
+        if (fKey !== lastFontKey) { measureCtx.font = `${fKey}px sans-serif`; lastFontKey = fKey; }
         const measured = measureCtx.measureText(it.str).width;
         const target = it.width * myScale;
         if (measured > 0.5 && target > 0.5) {
@@ -2623,6 +3004,7 @@ function openPdfViewer(l, blob) {
   function toggleSearch(force) {
     const next = typeof force === 'boolean' ? force : !searchOpen;
     searchOpen = next;
+    if (searchOpen) setImmersive(false);
     pdfSearchBar.hidden = !searchOpen;
     pdfSearchBtn.classList.toggle('btn-yellow', searchOpen);
     pdfSearchBtn.setAttribute('aria-pressed', searchOpen ? 'true' : 'false');
@@ -2667,7 +3049,7 @@ function openPdfViewer(l, blob) {
     }
     const cssW = Math.max(1, Math.round((p.bw || baseW) * scale));
     const cssH = Math.max(1, Math.round((p.bh || baseH) * scale));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isTouchDev() ? 1.5 : 2);
     const pw = Math.max(1, Math.floor(cssW * dpr));
     const ph = Math.max(1, Math.floor(cssH * dpr));
     if (p.annCanvas.width !== pw || p.annCanvas.height !== ph) {
@@ -2836,6 +3218,8 @@ function openPdfViewer(l, blob) {
   function openNotePaper(pageNum, note) {
     if (!note) return;
     if (adjustNote) cancelAdjustNote();
+    setImmersive(false);
+    if (mobAnnTrayOpen) setMobAnnTray(false);
     hideMsg();
     openPaper = { pageNum, noteId: note.id };
     const wrapRect = paperLayer.parentElement.getBoundingClientRect();
@@ -2845,7 +3229,8 @@ function openPdfViewer(l, blob) {
     const initW = isNarrow ? Math.round(wrapRect.width - 16) : clamp(Number(note.w) || Math.min(370, maxW), 210, maxW);
     const initH = isNarrow ? clamp(Number(note.h) || Math.round(wrapRect.height * 0.56), 190, maxH) : clamp(Number(note.h) || Math.min(290, maxH), 165, maxH);
     const initLeft = Math.max(8, Math.round((wrapRect.width - initW) / 2));
-    const initTop = isNarrow ? Math.max(8, Math.round(wrapRect.height - initH - 10)) : Math.max(8, Math.round((wrapRect.height - initH) / 2));
+    const dockOff = isNarrow ? 72 : 10;
+    const initTop = isNarrow ? Math.max(58, Math.round(wrapRect.height - initH - dockOff)) : Math.max(8, Math.round((wrapRect.height - initH) / 2));
 
     paperLayer.hidden = false;
     paperLayer.innerHTML = `
@@ -3062,6 +3447,8 @@ function openPdfViewer(l, blob) {
 
   function openNoteDialog(pageNum, x, y, existingNote) {
     closeNotePaper();
+    setImmersive(false);
+    if (mobAnnTrayOpen) setMobAnnTray(false);
     dialogOpen = true;
     let chosenColor = existingNote ? existingNote.c : annColor;
     msgEl.hidden = false;
@@ -3324,8 +3711,9 @@ function openPdfViewer(l, blob) {
       const vp = page.getViewport({ scale: myScale });
       const cssW = Math.round(vp.width), cssH = Math.round(vp.height);
       p.el.style.width = cssW + 'px'; p.el.style.height = cssH + 'px';
-      let os = Math.min(window.devicePixelRatio || 1, 2.5);
-      const MAX_PIXELS = 16000000;
+      const touchOpt = isTouchDev();
+      let os = Math.min(window.devicePixelRatio || 1, touchOpt ? 1.65 : 2.2);
+      const MAX_PIXELS = touchOpt ? 4200000 : 16000000;
       if (cssW * cssH * os * os > MAX_PIXELS) os = Math.sqrt(MAX_PIXELS / (cssW * cssH));
       os = Math.max(os, 0.5);
       const canvas = document.createElement('canvas');
@@ -3341,12 +3729,16 @@ function openPdfViewer(l, blob) {
       p.canvas = canvas; p.vp = vp; p.rendered = true;
       drawPageAnnotations(p);
       renderPageNotes(p);
-      try {
-        const entry = await extractPageText(p.n, page);
-        if (!closed && gen === generation && p.wanted && p.rendered) {
-          renderTextLayer(p, vp, entry);
-        }
-      } catch (te) {}
+      if (searchQuery || !touchOpt) {
+        try {
+          const entry = await extractPageText(p.n, page);
+          if (!closed && gen === generation && p.wanted && p.rendered) {
+            renderTextLayer(p, vp, entry);
+          }
+        } catch (te) {}
+      } else {
+        scheduleIdleTextLayers();
+      }
     } catch (err) {
       if (!(err && err.name === 'RenderingCancelledException') && !closed) {
         console.error('فشل رسم الصفحة', p.n, err);
@@ -3357,15 +3749,38 @@ function openPdfViewer(l, blob) {
       if (p.renderGen === gen) p.rendering = false;
     }
   }
+  let idleTextTimer = null;
+  function scheduleIdleTextLayers() {
+    clearTimeout(idleTextTimer);
+    if (closed || !numPages) return;
+    idleTextTimer = setTimeout(async () => {
+      if (closed || isScrolling) return;
+      const gen = generation;
+      for (const p of pages) {
+        if (closed || gen !== generation || isScrolling) return;
+        if (p.wanted && p.rendered && p.vp && !p.textLayer) {
+          try {
+            const entry = await extractPageText(p.n, null);
+            if (!closed && gen === generation && p.wanted && p.rendered && p.vp && !p.textLayer) {
+              renderTextLayer(p, p.vp, entry);
+            }
+          } catch (te) {}
+          await sleep(0);
+        }
+      }
+    }, 220);
+  }
+
   function observe() {
     if (io) io.disconnect();
+    const margin = isTouchDev() ? '35% 0px 35% 0px' : '60% 0px 60% 0px';
     io = new IntersectionObserver(entries => {
       entries.forEach(en => {
         const p = en.target.__p; if (!p) return;
         if (en.isIntersecting) { p.wanted = true; renderPage(p); drawPageAnnotations(p); renderPageNotes(p); }
         else { p.wanted = false; releasePage(p); }
       });
-    }, { root: scrollEl, rootMargin: '60% 0px 60% 0px' });
+    }, { root: scrollEl, rootMargin: margin });
     pages.forEach(p => io.observe(p.el));
   }
   function updateZoomLabel() { zoomLbl.textContent = Math.round(scale * 100) + '%'; }
@@ -3719,6 +4134,48 @@ function openPdfViewer(l, blob) {
     else scheduleRevoke(u, 10 * 60 * 1000);
   }
   m.addEventListener('click', e => {
+    const mb = e.target.closest('[data-mob]');
+    if (mb) {
+      switch (mb.dataset.mob) {
+        case 'pan':
+          setMobAnnTray(false);
+          setTool('pan');
+          break;
+        case 'ann':
+          if (mobAnnTrayOpen) {
+            setMobAnnTray(false);
+          } else {
+            if (tool === 'pan' || tool === 'note') setTool('hl');
+            setMobAnnTray(true);
+          }
+          break;
+        case 'note':
+          setMobAnnTray(false);
+          if (tool === 'note') {
+            setTool('pan');
+          } else {
+            setTool('note');
+            toast('اضغط بأي مكان على الصفحة لوضع ملاحظة 📝', 'info', 2200);
+          }
+          break;
+        case 'index':
+          toggleDrawer();
+          break;
+        case 'night': {
+          const nextOn = !scrollEl.classList.contains('pdf-night');
+          prefSet('pdf-night-pages', nextOn ? '1' : '0');
+          applyPdfNight(nextOn);
+          break;
+        }
+        case 'more':
+          openMobSheet('more');
+          break;
+        case 'jump':
+          openMobSheet('jump');
+          break;
+      }
+      return;
+    }
     const tb = e.target.closest('[data-tool]');
     if (tb) { setTool(tb.dataset.tool); return; }
     const cb = e.target.closest('[data-ann-color]');
@@ -3771,6 +4228,14 @@ function openPdfViewer(l, blob) {
     goTo(v, 'auto'); pgInput.value = curPage;
   });
   scrollEl.addEventListener('scroll', () => {
+    if (isTouchDev()) {
+      isScrolling = true;
+      clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = setTimeout(() => {
+        isScrolling = false;
+        if (!closed) scheduleIdleTextLayers();
+      }, 200);
+    }
     if (rafPending || !numPages) return;
     rafPending = true;
     requestAnimationFrame(() => {
@@ -3788,30 +4253,78 @@ function openPdfViewer(l, blob) {
     setScale(scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top);
   }, { passive: false });
 
-  // قرص الأصابع (Pinch Zoom)
+  // قرص الأصابع (Pinch Zoom) + ضغطتين للتكبير (Double-Tap) + ضغطة لوضع ملء الشاشة (Immersive) على الموبايل
   const dist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
   scrollEl.addEventListener('touchstart', e => {
-    if (e.touches.length !== 2 || !numPages) return;
-    const r = scrollEl.getBoundingClientRect();
-    const a = e.touches[0], b = e.touches[1];
-    const cx = (a.clientX + b.clientX) / 2 - r.left, cy = (a.clientY + b.clientY) / 2 - r.top;
-    pinch = { d0: dist(a, b), s0: scale, cx, cy, f: 1 };
-    pagesEl.style.transformOrigin = (scrollEl.scrollLeft + cx - pagesEl.offsetLeft) + 'px ' + (scrollEl.scrollTop + cy - pagesEl.offsetTop) + 'px';
+    if (!numPages) return;
+    if (e.touches.length === 2) {
+      tapState = null;
+      clearTimeout(singleTapTimer);
+      const r = scrollEl.getBoundingClientRect();
+      const a = e.touches[0], b = e.touches[1];
+      const cx = (a.clientX + b.clientX) / 2 - r.left, cy = (a.clientY + b.clientY) / 2 - r.top;
+      pinch = { d0: dist(a, b), s0: scale, cx, cy, f: 1 };
+      pagesEl.style.willChange = 'transform';
+      pagesEl.style.transformOrigin = (scrollEl.scrollLeft + cx - pagesEl.offsetLeft) + 'px ' + (scrollEl.scrollTop + cy - pagesEl.offsetTop) + 'px';
+      return;
+    }
+    if (e.touches.length === 1 && isMobViewer() && tool === 'pan' && !adjustNote && !dialogOpen && !openPaper && !drawerOpen && !mobSheetMode) {
+      if (e.target.closest('.ann-pin, button, input, a')) { tapState = null; return; }
+      const t0 = e.touches[0];
+      tapState = { x: t0.clientX, y: t0.clientY, t: Date.now(), moved: false };
+    } else {
+      tapState = null;
+    }
   }, { passive: true });
   scrollEl.addEventListener('touchmove', e => {
-    if (!pinch || e.touches.length !== 2) return;
-    e.preventDefault();
-    let f = dist(e.touches[0], e.touches[1]) / pinch.d0;
-    f = clamp(f, 0.25 / pinch.s0, 5 / pinch.s0);
-    pinch.f = f;
-    pagesEl.style.transform = 'scale(' + f + ')';
+    if (pinch && e.touches.length === 2) {
+      e.preventDefault();
+      let f = dist(e.touches[0], e.touches[1]) / pinch.d0;
+      f = clamp(f, 0.25 / pinch.s0, 5 / pinch.s0);
+      pinch.f = f;
+      pagesEl.style.transform = 'scale(' + f + ')';
+      return;
+    }
+    if (tapState && e.touches.length === 1) {
+      const t0 = e.touches[0];
+      if (Math.hypot(t0.clientX - tapState.x, t0.clientY - tapState.y) > 10) tapState.moved = true;
+    }
   }, { passive: false });
   const endPinch = e => {
-    if (!pinch || e.touches.length >= 2) return;
-    const { f, s0, cx, cy } = pinch;
-    pinch = null;
-    pagesEl.style.transform = ''; pagesEl.style.transformOrigin = '';
-    if (Math.abs(f - 1) > 0.02) setScale(s0 * f, cx, cy, true);
+    if (pinch && e.touches.length < 2) {
+      const { f, s0, cx, cy } = pinch;
+      pinch = null;
+      pagesEl.style.transform = ''; pagesEl.style.transformOrigin = ''; pagesEl.style.willChange = '';
+      if (Math.abs(f - 1) > 0.02) setScale(s0 * f, cx, cy, true);
+      return;
+    }
+    if (e.type === 'touchend' && tapState && !tapState.moved && e.touches.length === 0) {
+      const ts = tapState;
+      tapState = null;
+      if (Date.now() - ts.t > 280) return;
+      const sel = window.getSelection ? window.getSelection().toString().trim() : '';
+      if (sel) return;
+      const now = Date.now();
+      if (lastTap && (now - lastTap.t) < 270 && Math.hypot(ts.x - lastTap.x, ts.y - lastTap.y) < 38) {
+        clearTimeout(singleTapTimer);
+        lastTap = null;
+        const r = scrollEl.getBoundingClientRect();
+        const fs = fitScale();
+        if (scale <= fs * 1.15) setScale(Math.min(fs * 1.85, 4), ts.x - r.left, ts.y - r.top, true);
+        else fitWidth();
+      } else {
+        lastTap = { x: ts.x, y: ts.y, t: now };
+        clearTimeout(singleTapTimer);
+        singleTapTimer = setTimeout(() => {
+          lastTap = null;
+          if (!closed && tool === 'pan' && !mobAnnTrayOpen && !drawerOpen && !searchOpen && !mobSheetMode && !openPaper && !adjustNote && !dialogOpen) {
+            setImmersive(!mobImmersive);
+          }
+        }, 250);
+      }
+    } else if (e.type === 'touchcancel') {
+      tapState = null;
+    }
   };
   scrollEl.addEventListener('touchend', endPinch, { passive: true });
   scrollEl.addEventListener('touchcancel', endPinch, { passive: true });
@@ -3855,7 +4368,7 @@ function openPdfViewer(l, blob) {
     closed = true;
     exportCancelled = true;
     document.body.classList.remove('viewer-open');
-    clearTimeout(saveTimer); clearTimeout(resizeTimer); clearTimeout(searchTimer); pageTextCache.clear();
+    clearTimeout(saveTimer); clearTimeout(resizeTimer); clearTimeout(searchTimer); clearTimeout(scrollIdleTimer); clearTimeout(idleTextTimer); clearTimeout(singleTapTimer); pageTextCache.clear();
     flush(false);
     document.removeEventListener('keydown', onKey);
     document.removeEventListener('visibilitychange', onHide);
@@ -3887,6 +4400,7 @@ function openPdfViewer(l, blob) {
       try { p1.cleanup(); } catch (e) {}
       if (closed) return;
       pgTotal.textContent = numPages;
+      syncMobPagePill();
       for (let n = 1; n <= numPages; n++) {
         const el = document.createElement('div');
         el.className = 'pdf-page'; el.dataset.n = n;
