@@ -3712,8 +3712,8 @@ function openPdfViewer(l, blob) {
       const cssW = Math.round(vp.width), cssH = Math.round(vp.height);
       p.el.style.width = cssW + 'px'; p.el.style.height = cssH + 'px';
       const touchOpt = isTouchDev();
-      let os = Math.min(window.devicePixelRatio || 1, touchOpt ? 1.65 : 2.2);
-      const MAX_PIXELS = touchOpt ? 4200000 : 16000000;
+      let os = Math.min(window.devicePixelRatio || 1, touchOpt ? 2.75 : 2.5);
+      const MAX_PIXELS = touchOpt ? 8500000 : 16000000;
       if (cssW * cssH * os * os > MAX_PIXELS) os = Math.sqrt(MAX_PIXELS / (cssW * cssH));
       os = Math.max(os, 0.5);
       const canvas = document.createElement('canvas');
