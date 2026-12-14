@@ -1653,21 +1653,151 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   padding:.55rem .7rem;font-size:.85rem;font-weight:800;border-radius:2px;display:flex;gap:.45rem;align-items:flex-start;
 }
 
+/* عناصر مساعدة للعرض المتجاوب (كمبيوتر مقابل موبايل) */
+.sch-hero-toprow{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.sch-hero-mob-icacts,.sch-fmt-chip,.sch-mob-fab,.sch-bar .m-short,.sch-tab-name .d-short,.sch-tab-dots{display:none}
+.sch-tab-name{display:inline-flex;align-items:center;gap:.3rem}
+
 @media (max-width:860px){
   .sch-hero{padding-inline-end:1.25rem}
   .sch-hero-art{display:none}
   .sch-board{grid-template-columns:repeat(var(--sch-cols,5), minmax(240px, 1fr))}
 }
-@media (max-width:640px){
-  .sch-hero{padding:1rem}
-  .sch-hero-acts{width:100%}
-  .sch-hero-acts .btn{flex:1 1 auto}
-  .sch-bar{gap:.5rem}
-  .sch-bar-grp{width:100%;justify-content:space-between}
-  .sch-bar .seg{width:100%;display:flex}
-  .sch-bar .seg button{flex:1;padding:.45rem .35rem;font-size:.82rem}
-  .sch-agenda-side{width:96px;padding:.6rem .35rem}
-  .sch-agenda-body{padding:.68rem .72rem}
+
+/* =====================================================================
+   تجربة الموبايل الاحترافية لصفحة الجدول الدراسي (<= 700px — v34)
+   - هيرو مضغوط بسطرين + أزرار أيقونات سريعة بالزاوية
+   - إخفاء إيقاع الأسبوع المكرر ودمج نقاطه الملونة داخل شريط الأيام مباشرة
+   - شريط أيام متماثل بصف واحد مثل التطبيقات الأصلية + زر عائم بمتناول الإبهام
+   ===================================================================== */
+@media (max-width:700px){
+  .sch-page{padding-bottom:4.8rem}
+
+  /* 1) هيرو مضغوط وأنيق بدون زحمة أو نص طويل */
+  .sch-hero{padding:.85rem .9rem;box-shadow:5px 5px 0 var(--shadow)}
+  .sch-hero-content{gap:.42rem}
+  .sch-hero-toprow{flex-wrap:nowrap;align-items:center}
+  .sch-hero-kicker{gap:.35rem;min-width:0}
+  .sch-hero-kicker .sticker{font-size:.72rem;padding:.06rem .5rem;transform:rotate(-2deg)}
+  .sch-hero-today{font-size:.74rem;padding:.04rem .42rem}
+  .sch-hero-mob-icacts{display:inline-flex;align-items:center;gap:.35rem;flex:none}
+  .sch-hero-mob-icacts .btn-icon{
+    width:36px;height:36px;min-width:36px;min-height:36px;padding:0;
+    border-color:var(--accent-border);box-shadow:2px 2px 0 var(--accent-shadow);
+  }
+  .sch-hero-mob-icacts .ic{width:16px;height:16px}
+  .sch-hero h1{font-size:1.28rem;line-height:1.22;margin-top:.05rem}
+  .sch-hero .sub.is-default{display:none}
+  .sch-hero .sub.has-custom{font-size:.8rem;margin-top:-.1rem}
+  .sch-hero-acts{display:none}
+
+  /* شريط إحصائيات نحيف بسطر واحد + زر 12/24 مدمج */
+  .sch-hero-stats{
+    gap:.32rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:.12rem;padding-bottom:1px;
+  }
+  .sch-hero-stats::-webkit-scrollbar{display:none}
+  .sch-hero-stats .badge{
+    font-size:.74rem;padding:.1rem .44rem;gap:.24rem;white-space:nowrap;flex:none;
+    box-shadow:2px 2px 0 var(--accent-shadow);
+  }
+  .sch-hero-stats .stat-full{display:none}
+  .sch-fmt-chip{
+    display:inline-flex;cursor:pointer;margin-inline-start:auto;
+    background:var(--purple)!important;color:var(--ink-accent)!important;
+    font-family:'JetBrains Mono',monospace;font-weight:900;
+  }
+  :root[data-theme="dark"] .sch-fmt-chip{color:#F3E8FF!important;border-color:#743CA3!important}
+
+  /* 2) إخفاء صندوق إيقاع الأسبوع المكرر (دمجنا نقاطه داخل شريط الأيام!) */
+  .sch-rhythm{display:none}
+
+  /* 3) بطاقة الآن / القادم مضغوطة */
+  .sch-now-card{
+    margin-top:.7rem;padding:.72rem .8rem;gap:.65rem;box-shadow:4px 4px 0 var(--shadow);
+  }
+  .home-sch-dot{width:40px;height:40px;font-size:1.25rem}
+  .home-sch-title{font-size:.98rem}
+  .home-sch-meta{font-size:.76rem;gap:.4rem}
+
+  /* 4) شريط التبديل بصف واحد أنيق بدون زر 12 ساعة المعلّق */
+  .sch-bar{margin:.75rem 0 .7rem;gap:.4rem}
+  .sch-bar-grp{width:100%}
+  .sch-bar-desk-fmt{display:none}
+  .sch-bar .seg{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:4px 4px 0 var(--shadow)}
+  .sch-bar .seg button{
+    padding:.48rem .25rem;min-height:42px;font-size:.86rem;font-weight:900;
+    display:inline-flex;align-items:center;justify-content:center;gap:.26rem;
+  }
+  .sch-bar .m-full{display:none}
+  .sch-bar .m-short{display:inline}
+
+  /* 5) شريط الأيام المتماثل بصف واحد + نقاط ملونة للحصص (بدون 2-2-1!) */
+  .sch-day-tabs{
+    display:grid;
+    grid-template-columns:repeat(var(--sch-cols,5), minmax(54px, 1fr));
+    gap:.36rem;overflow-x:auto;padding:.15rem .1rem .45rem;margin-bottom:.65rem;
+    scrollbar-width:none;
+  }
+  .sch-day-tabs::-webkit-scrollbar{display:none}
+  .sch-day-tab{
+    min-width:0;padding:.48rem .2rem .38rem;gap:.22rem;
+    box-shadow:3px 3px 0 var(--shadow);border-width:2.5px;
+  }
+  .sch-day-tab::before{height:4px}
+  .sch-day-tab.on{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow);outline-offset:1px;outline-width:2px}
+  .sch-tab-name{flex-direction:column;gap:.12rem;font-size:.82rem;line-height:1.15}
+  .sch-tab-name .d-full{display:none}
+  .sch-tab-name .d-short{display:inline}
+  .sch-day-tab .day-today-tag{
+    font-size:.58rem;padding:0 .26rem;line-height:1.3;border-width:1.5px;
+  }
+  .sch-tab-cnt{display:none}
+  .sch-tab-dots{
+    display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:8px;margin-top:.08rem;
+  }
+  .sch-tab-dots i{
+    width:7px;height:7px;border-radius:1.5px;border:1.5px solid #000;background:var(--dc,#00F5D4);display:block;
+  }
+  .sch-tab-dots.is-empty i{
+    width:12px;height:3px;border:0;border-radius:2px;background:currentColor;opacity:.28;
+  }
+
+  /* 6) بطاقات عرض اليوم وحالة الفراغ بتناسق موبايل أصلي */
+  .sch-agenda{gap:.65rem}
+  .sch-agenda-card{box-shadow:4px 4px 0 var(--shadow)}
+  .sch-agenda-side{width:88px;padding:.58rem .32rem;gap:.18rem}
+  .sch-agenda-side .ic-big{font-size:1.35rem}
+  .sch-agenda-side .tm{font-size:.74rem}
+  .sch-agenda-side .dur{font-size:.64rem;padding:.02rem .28rem}
+  .sch-agenda-body{padding:.65rem .72rem;gap:.34rem}
+  .sch-agenda-head h3{font-size:.98rem}
+  .sch-agenda-meta{font-size:.78rem;gap:.42rem}
+  .sch-agenda-acts .btn-sm{min-height:36px;padding:.24rem .55rem;font-size:.82rem}
+  .sch-agenda-acts .btn-icon{min-width:36px;width:36px;height:36px}
+
+  .sch-page .empty{
+    padding:1.35rem 1rem;gap:.55rem;box-shadow:5px 5px 0 var(--shadow);
+  }
+  .sch-page .empty h3{font-size:1.15rem}
+  .sch-page .empty p{font-size:.84rem;line-height:1.5}
+  .sch-page .empty .btn-lg{padding:.55rem 1rem;font-size:.92rem}
+
+  /* 7) عرض الأسبوع (Board) بسلاسة سحب أفقية على الموبايل */
+  .sch-board{
+    grid-template-columns:repeat(var(--sch-cols,5), minmax(78vw, 285px));
+    gap:.75rem;scroll-snap-type:x proximity;padding-bottom:.6rem;
+  }
+  .sch-col{scroll-snap-align:start;min-height:300px;box-shadow:5px 5px 0 var(--shadow)}
+
+  /* 8) زر الإضافة العائم بمتناول الإبهام (Floating Neo-Brutalism Pill) */
+  .sch-mob-fab{
+    display:inline-flex;align-items:center;gap:.4rem;
+    position:fixed;inset-inline-end:max(14px,env(safe-area-inset-right,0px));
+    bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:28;
+    padding:.62rem 1.05rem;min-height:48px;font-size:.94rem;font-weight:900;
+    box-shadow:5px 5px 0 var(--shadow);border-radius:3px;
+  }
+  body.has-banner .sch-mob-fab{bottom:calc(11.8rem + env(safe-area-inset-bottom,0px))}
   .sch-form-row{grid-template-columns:minmax(0,1fr)}
 }
 
@@ -2654,21 +2784,29 @@ function scheduleView() {
   const activeDaysCount = new Set(sch.items.map(it => it.day)).size;
   const todayFullName = (SCH_DAY_NAMES[today] && SCH_DAY_NAMES[today].full) || 'اليوم';
 
-  // 1) الهيرو الفني مع الرسمة التوضيحية
+  // 1) الهيرو الفني مع الرسمة التوضيحية (مضغوط وأنيق كالتطبيقات الأصلية على الموبايل)
   const head = `
     <section class="card sch-hero">
       <div class="sch-hero-art">${buildSchHeroArtSvg(todayFullName)}</div>
       <div class="sch-hero-content">
-        <div class="sch-hero-kicker">
-          <span class="sticker">Weekly Planner</span>
-          <span class="badge" style="background:var(--surface);color:var(--ink);border-color:var(--accent-border)">اليوم: ${esc(todayFullName)}</span>
+        <div class="sch-hero-toprow">
+          <div class="sch-hero-kicker">
+            <span class="sticker">Weekly Planner</span>
+            <span class="badge sch-hero-today" style="background:var(--surface);color:var(--ink);border-color:var(--accent-border)">اليوم: ${esc(todayFullName)}</span>
+          </div>
+          <div class="sch-hero-mob-icacts">
+            <button type="button" class="btn btn-sm btn-icon btn-yellow" data-sch="png" ${totalClasses ? '' : 'disabled'} title="حفظ صورة PNG" aria-label="حفظ صورة PNG">${SCH_IMG_SVG}</button>
+            <button type="button" class="btn btn-sm btn-icon btn-mint" data-sch="share-menu" title="مشاركة / استيراد" aria-label="مشاركة أو استيراد الجدول">${ic('share-2')}</button>
+            <button type="button" class="btn btn-sm btn-icon" data-sch="settings" title="إعدادات الجدول" aria-label="إعدادات الجدول">${SCH_GEAR_SVG}</button>
+          </div>
         </div>
         <h1>${esc(sch.title)}</h1>
-        <div class="sub">${sch.subtitle ? esc(sch.subtitle) : 'مساحة منظمة وأنيقة لمحاضراتك الأسبوعية — بضغطة واحدة تفتح محاضرات أي مادة أو تصدّر جدولك كصورة.'}</div>
+        <div class="sub ${sch.subtitle ? 'has-custom' : 'is-default'}">${sch.subtitle ? esc(sch.subtitle) : 'مساحة منظمة وأنيقة لمحاضراتك الأسبوعية — بضغطة واحدة تفتح محاضرات أي مادة أو تصدّر جدولك كصورة.'}</div>
         <div class="sch-hero-stats">
-          <span class="badge">${ic('calendar')} <span class="mono">${totalClasses}</span> حصة أسبوعياً</span>
-          <span class="badge">${SCH_CLOCK_SVG} <span class="mono">${totalHours}</span> ساعة</span>
-          <span class="badge">${ic('layers')} <span class="mono">${activeDaysCount}/${sch.days.length}</span> أيام دوام</span>
+          <span class="badge">${ic('calendar')} <span class="mono">${totalClasses}</span> <span class="stat-u">حصة</span><span class="stat-full"> أسبوعياً</span></span>
+          <span class="badge">${SCH_CLOCK_SVG} <span class="mono">${totalHours}</span> <span class="stat-u">ساعة</span></span>
+          <span class="badge">${ic('layers')} <span class="mono">${activeDaysCount}/${sch.days.length}</span> <span class="stat-u">أيام</span><span class="stat-full"> دوام</span></span>
+          <button type="button" class="badge sch-fmt-chip" data-sch="toggle-fmt" title="تبديل نظام الوقت بين 12 و 24 ساعة" aria-label="تبديل نظام الوقت">${sch.timeFormat === '24' ? '24 س' : '12 س'}</button>
         </div>
         <div class="sch-hero-acts">
           <button class="btn btn-sm btn-coral" data-sch="add">${ic('plus')} حصة جديدة</button>
@@ -2754,17 +2892,17 @@ function scheduleView() {
     }
   }
 
-  // 3) شريط تبديل العرض الـ 3 (بدون تكرار زر الإضافة)
+  // 3) شريط تبديل العرض الـ 3 (نظيف بسطر واحد بدون تكرار)
   const bar = `
     <div class="sch-bar">
       <div class="sch-bar-grp">
         <div class="seg" role="group" aria-label="طريقة عرض الجدول">
-          <button type="button" data-sch="mode" data-val="board" class="${mode === 'board' ? 'on' : ''}">✨ بطاقات الأيام</button>
-          <button type="button" data-sch="mode" data-val="timeline" class="${mode === 'timeline' ? 'on' : ''}">🕒 الخط الزمني</button>
-          <button type="button" data-sch="mode" data-val="day" class="${mode === 'day' ? 'on' : ''}">📱 عرض اليوم</button>
+          <button type="button" data-sch="mode" data-val="day" class="${mode === 'day' ? 'on' : ''}">📱 <span class="m-full">عرض اليوم</span><span class="m-short">اليوم</span></button>
+          <button type="button" data-sch="mode" data-val="board" class="${mode === 'board' ? 'on' : ''}">✨ <span class="m-full">بطاقات الأيام</span><span class="m-short">الأسبوع</span></button>
+          <button type="button" data-sch="mode" data-val="timeline" class="${mode === 'timeline' ? 'on' : ''}">🕒 <span class="m-full">الخط الزمني</span><span class="m-short">الزمني</span></button>
         </div>
       </div>
-      <div class="sch-bar-grp">
+      <div class="sch-bar-grp sch-bar-desk-fmt">
         <button type="button" class="btn btn-sm" data-sch="toggle-fmt" title="تبديل صيغة الوقت بين 12 ساعة و 24 ساعة">${SCH_CLOCK_SVG} نظام ${sch.timeFormat === '24' ? '24 ساعة' : '12 ساعة'}</button>
       </div>
     </div>`;
@@ -2910,13 +3048,18 @@ function scheduleView() {
   } else {
     const selDay = getSelectedScheduleDay();
     const dayTabs = sch.days.map(d => {
-      const cnt = sch.items.filter(it => it.day === d).length;
+      const itemsD = sch.items.filter(it => it.day === d);
+      const cnt = itemsD.length;
       const isT = d === today;
       const dCol = SCH_DAY_NAMES[d].accent;
       const dPat = patternForColor(dCol);
-      return `<button type="button" class="sch-day-tab ${d === selDay ? 'on' : ''} ${isT ? 'is-today' : ''}" data-pat="${dPat}" style="--c:${dCol}" data-sch="day" data-val="${d}">
-        <span style="display:inline-flex;align-items:center;gap:.32rem">${esc(SCH_DAY_NAMES[d].full)}${isT ? '<span class="day-today-tag">اليوم</span>' : ''}</span>
-        <small>${cnt ? cnt + ' حصة' : 'راحة'}</small>
+      const dotsHtml = cnt
+        ? `<span class="sch-tab-dots" aria-hidden="true">${itemsD.slice(0, 4).map(it => `<i style="--dc:${resolveClassMeta(it).color}"></i>`).join('')}</span>`
+        : '<span class="sch-tab-dots is-empty" aria-hidden="true"><i></i></span>';
+      return `<button type="button" class="sch-day-tab ${d === selDay ? 'on' : ''} ${isT ? 'is-today' : ''}" data-pat="${dPat}" style="--c:${dCol}" data-sch="day" data-val="${d}" aria-selected="${d === selDay}">
+        <span class="sch-tab-name"><span class="d-full">${esc(SCH_DAY_NAMES[d].full)}</span><span class="d-short">${esc(SCH_DAY_NAMES[d].short)}</span>${isT ? '<span class="day-today-tag">اليوم</span>' : ''}</span>
+        <small class="sch-tab-cnt">${cnt ? cnt + ' حصة' : 'راحة'}</small>
+        ${dotsHtml}
       </button>`;
     }).join('');
     const dayItems = sch.items
@@ -2970,10 +3113,11 @@ function scheduleView() {
         <div class="acts"><button class="btn btn-lg btn-yellow" data-sch="add" data-day="${selDay}">${ic('plus')} إضافة حصة ليوم ${esc(SCH_DAY_NAMES[selDay].full)}</button></div>
       </div>`;
     }
-    bodyHtml = `<div class="sch-day-tabs" role="tablist" aria-label="أيام الأسبوع">${dayTabs}</div>${listHtml}`;
+    bodyHtml = `<div class="sch-day-tabs" style="--sch-cols:${sch.days.length}" role="tablist" aria-label="أيام الأسبوع">${dayTabs}</div>${listHtml}`;
   }
 
-  return head + rhythmHtml + nowHtml + bar + bodyHtml;
+  const mobFab = `<button type="button" class="btn btn-coral sch-mob-fab" data-sch="add" aria-label="إضافة حصة جديدة">${ic('plus')}<span>حصة جديدة</span></button>`;
+  return `<div class="sch-page">${head}${rhythmHtml}${nowHtml}${bar}${bodyHtml}${mobFab}</div>`;
 }
 
 /* ----- نافذة إضافة / تعديل حصة في الجدول ----- */
