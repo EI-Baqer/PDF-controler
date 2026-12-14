@@ -3712,16 +3712,21 @@ function openPdfViewer(l, blob) {
       const cssW = Math.round(vp.width), cssH = Math.round(vp.height);
       p.el.style.width = cssW + 'px'; p.el.style.height = cssH + 'px';
       const touchOpt = isTouchDev();
-      let os = Math.min(window.devicePixelRatio || 1, touchOpt ? 2.75 : 2.5);
-      const MAX_PIXELS = touchOpt ? 8500000 : 16000000;
+      const dpr = window.devicePixelRatio || 1;
+      let os = touchOpt
+        ? Math.min(3.5, Math.max(Math.min(dpr, 3), 1200 / Math.max(1, cssW)))
+        : Math.min(dpr, 2.5);
+      const MAX_PIXELS = touchOpt ? 9000000 : 16000000;
       if (cssW * cssH * os * os > MAX_PIXELS) os = Math.sqrt(MAX_PIXELS / (cssW * cssH));
       os = Math.max(os, 0.5);
       const canvas = document.createElement('canvas');
       canvas.className = 'pdf-bg-canvas';
-      canvas.width = Math.max(1, Math.floor(vp.width * os));
-      canvas.height = Math.max(1, Math.floor(vp.height * os));
+      canvas.width = Math.max(1, Math.round(cssW * os));
+      canvas.height = Math.max(1, Math.round(cssH * os));
+      const sx = canvas.width / vp.width;
+      const sy = canvas.height / vp.height;
       const ctx = canvas.getContext('2d', { alpha: false });
-      const task = page.render({ canvasContext: ctx, viewport: vp, transform: os !== 1 ? [os, 0, 0, os, 0, 0] : null, background: '#ffffff' });
+      const task = page.render({ canvasContext: ctx, viewport: vp, transform: [sx, 0, 0, sy, 0, 0], background: '#ffffff' });
       p.task = task;
       try { await task.promise; } finally { if (p.task === task) p.task = null; }
       if (closed || gen !== generation || !p.wanted) { canvas.width = 0; canvas.height = 0; return; }
@@ -4389,11 +4394,22 @@ function openPdfViewer(l, blob) {
     try {
       const data = new Uint8Array(await blob.arrayBuffer());
       if (closed) return;
-      loadingTask = pdfjsLib.getDocument({ data, isEvalSupported: false });
+      const pdfVer = (window.pdfjsLib && pdfjsLib.version) ? String(pdfjsLib.version) : '3.11.174';
+      const pdfCdn = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${pdfVer}/`;
+      const useStdFonts = navigator.onLine || prefGet('pdf-std-fonts-v1') === pdfVer;
+      loadingTask = pdfjsLib.getDocument({
+        data,
+        isEvalSupported: false,
+        standardFontDataUrl: pdfCdn + 'standard_fonts/',
+        cMapUrl: pdfCdn + 'cmaps/',
+        cMapPacked: true,
+        useSystemFonts: !useStdFonts
+      });
       loadingTask.onPassword = (update, reason) => { if (!closed) askPassword(update, reason); };
       pdfDoc = await loadingTask.promise;
       if (closed) { try { loadingTask.destroy(); } catch (e) {} return; }
       numPages = pdfDoc.numPages;
+      if (navigator.onLine) prefSet('pdf-std-fonts-v1', pdfVer);
       const p1 = await pdfDoc.getPage(1);
       const v1 = p1.getViewport({ scale: 1 });
       baseW = v1.width; baseH = v1.height;
@@ -4850,8 +4866,15 @@ function registerSW() {
   if (!('serviceWorker' in navigator)) return;
   if (location.protocol !== 'https:' && location.protocol !== 'http:') return; // file:// لا يدعم Service Worker
   const hadController = !!navigator.serviceWorker.controller;
+  let swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController) toast('تم تحديث التطبيق إلى نسخة أحدث. أعد تحميل الصفحة للاستفادة منها.', 'info', 12000);
+    if (!hadController || swReloaded) return;
+    if (!state.busy && !current) {
+      swReloaded = true;
+      location.reload();
+    } else {
+      toast('تم تحديث التطبيق إلى نسخة أحدث. أعد تحميل الصفحة للاستفادة منها.', 'info', 12000);
+    }
   });
   navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' })
     .then(() => navigator.serviceWorker.ready)
