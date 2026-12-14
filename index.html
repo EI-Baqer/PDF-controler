@@ -2636,9 +2636,11 @@ function loadScheduleFromStorage() {
   } catch (e) { return defaultSchedule(); }
 }
 
-function saveSchedule(nextSch, silent) {
-  state.schedule = sanitizeSchedule({ ...nextSch, updatedAt: Date.now() });
+function saveSchedule(nextSch, silent, fromSync) {
+  const stamped = fromSync ? nextSch : { ...nextSch, updatedAt: Date.now() };
+  state.schedule = sanitizeSchedule(stamped);
   try { localStorage.setItem(SCH_KEY, JSON.stringify(state.schedule)); } catch (e) {}
+  if (!fromSync) window.DriveSync && window.DriveSync.notifyChange();
   if (!silent) renderAll();
 }
 
@@ -7527,7 +7529,8 @@ if (window.pdfjsLib) {
 window.__PDF_APP__ = {
   state, dbPutSubjects, dbPutLecture, dbDeleteLecture, dbDeleteSubject, dbGetFile,
   loadAll, renderAll, refreshEstimate, toast, openModal, closeModal, confirmDialog,
-  esc, ic, refreshIcons, formatSize, formatDate, requireDB
+  esc, ic, refreshIcons, formatSize, formatDate, requireDB,
+  saveSchedule, sanitizeSchedule, defaultSchedule, SCH_KEY
 };
 
 function applyTheme(theme, persist) {

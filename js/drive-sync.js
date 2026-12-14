@@ -639,6 +639,13 @@
     return Number(item && (item.updatedAt || item.createdAt)) || 0;
   }
 
+  function schTs(sch) {
+    if (!sch || typeof sch !== 'object') return 0;
+    const t = Number(sch.updatedAt) || 0;
+    if (t > 0) return t;
+    return (Array.isArray(sch.items) && sch.items.length > 0) ? 1 : 0;
+  }
+
   function pruneOldTombstones(map) {
     const cutoff = Date.now() - 90 * 24 * 60 * 60 * 1000;
     const out = {};
@@ -795,13 +802,32 @@
         }
       }
 
-      // 7) حفظ البيانات المدمجة محلياً في IndexedDB
+      // 7) دمج الجدول الدراسي الأسبوعي بين الجهاز والسحابة (الأحدث يفوز تلقائياً)
+      let mergedSchedule = null;
+      if (app.state.schedule || (remote && remote.schedule)) {
+        const cleanSch = s => (app.sanitizeSchedule ? app.sanitizeSchedule(s) : s);
+        const localSch = app.state.schedule ? cleanSch(app.state.schedule) : null;
+        const remoteSch = (remote && remote.schedule && typeof remote.schedule === 'object')
+          ? cleanSch(remote.schedule) : null;
+        const lTs = schTs(localSch);
+        const rTs = schTs(remoteSch);
+        if (rTs > lTs && remoteSch) {
+          mergedSchedule = remoteSch;
+          if (app.saveSchedule) app.saveSchedule(mergedSchedule, true, true);
+        } else if (lTs > 0 && localSch) {
+          mergedSchedule = localSch;
+        } else {
+          mergedSchedule = remoteSch || localSch;
+        }
+      }
+
+      // 8) حفظ البيانات المدمجة محلياً في IndexedDB
       if (mergedSubjects.length) await app.dbPutSubjects(mergedSubjects);
       for (const lec of mergedLectures) {
         await app.dbPutLecture(lec, null);
       }
 
-      // 8) رفع الفهرس المحدّث إلى Google Drive
+      // 9) رفع الفهرس المحدّث (المواد + المحاضرات + الجدول الدراسي) إلى Google Drive
       statusText = 'جاري حفظ الفهرس السحابي…';
       updateCloudButton();
 
@@ -809,13 +835,17 @@
         subjects: pruneOldTombstones(delSubjects),
         lectures: pruneOldTombstones(delLectures)
       };
-      await saveRemoteMeta(folderId, metaFileId, {
+      const metaPayload = {
         version: 1,
         updatedAt: Date.now(),
         subjects: mergedSubjects,
         lectures: mergedLectures,
         deleted: cleanedDeleted
-      });
+      };
+      if (mergedSchedule && schTs(mergedSchedule) > 0) {
+        metaPayload.schedule = mergedSchedule;
+      }
+      await saveRemoteMeta(folderId, metaFileId, metaPayload);
 
       tombstones = { subjects: cleanedDeleted.subjects, lectures: cleanedDeleted.lectures, driveDeletes: [] };
       saveJSON(LS_TOMBS, tombstones);
@@ -988,6 +1018,10 @@
       tx.objectStore('lectures').clear();
       tx.objectStore('files').clear();
       await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+      if (app.defaultSchedule && app.saveSchedule) {
+        app.saveSchedule(app.defaultSchedule(), true, true);
+      }
+      try { if (app.SCH_KEY) localStorage.removeItem(app.SCH_KEY); } catch (e) {}
       await app.loadAll();
       app.state.route = { name: 'home' };
       app.renderAll();
@@ -1028,7 +1062,7 @@
             <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
           </div>
           <div class="modal-body">
-            <p style="font-weight:800">اربط حسابك الجامعي أو الشخصي في Google لتبقى محاضراتك متزامنة تلقائياً بين الموبايل واللابتوب.</p>
+            <p style="font-weight:800">اربط حسابك الجامعي أو الشخصي في Google لتبقى محاضراتك وملاحظاتك وجدولك الدراسي متزامنة تلقائياً بين الموبايل واللابتوب.</p>
             <div class="cloud-note">
               • تُحفظ ملفاتك داخل <b>Google Drive الخاص بك</b> (15 GB مجاناً).<br>
               • صلاحية آمنة (<span class="mono">drive.file</span>): التطبيق يرى فقط المجلد الذي ينشئه ولا يمكنه الاطلاع على أي ملفات أخرى بحسابك.<br>
@@ -1075,6 +1109,7 @@
             <div class="line"><span>الجلسة</span><span class="badge">${app.esc(sessionType)}</span></div>
             <div class="line"><span>آخر مزامنة</span><span class="mono badge">${app.esc(lastStr)}</span></div>
             <div class="line"><span>المحاضرات بالسحابة</span><span class="mono badge">${syncedCount}/${app.state.lectures.length}</span></div>
+            <div class="line"><span>الجدول الدراسي</span><span class="badge">${(() => { const n = (app.state.schedule && Array.isArray(app.state.schedule.items)) ? app.state.schedule.items.length : 0; return n ? `<span class="mono">${n}</span> حصة متزامنة` : 'متزامن (فارغ)'; })()}</span></div>
           </div>
           <button class="btn btn-lg btn-mint btn-block" id="btnSyncNow" ${syncing ? 'disabled' : ''}>
             ${app.ic('refresh-cw')} ${status === 'needs_auth' ? 'تجديد الجلسة ومزامنة الآن' : 'مزامنة الآن'}
@@ -1153,7 +1188,8 @@
 
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible' || !user || !navigator.onLine) return;
-      if (syncState.pending || (canSilentRefresh() && !hasValidToken())) {
+      const stale = (Date.now() - (syncState.lastSyncAt || 0)) > 45000;
+      if (syncState.pending || (canSilentRefresh() && !hasValidToken()) || (stale && (hasValidToken() || canSilentRefresh()))) {
         syncNow({ interactive: false, silent: true });
       }
     });
