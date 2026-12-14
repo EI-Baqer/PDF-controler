@@ -526,7 +526,99 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .pdf-scroll.pdf-night .pdf-page .pdf-text-layer mark.pdf-hit.active{background:rgba(244,63,94,.58);box-shadow:0 0 0 2px #FFE4E6}
 .pdf-scroll.ann-no-select .pdf-text-layer{pointer-events:none;user-select:none;-webkit-user-select:none}
 .pdf-page canvas.ann-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;background:transparent;pointer-events:none;z-index:3;mix-blend-mode:multiply}
-.pdf-page .ann-notes{position:absolute;inset:0;pointer-events:none;z-index:4}
+.pdf-page .ann-tapes{position:absolute;inset:0;pointer-events:none;z-index:4}
+.pdf-page .ann-notes{position:absolute;inset:0;pointer-events:none;z-index:5}
+
+/* شرائط الإخفاء التفاعلية للاختبار الذاتي (Tape / Active Recall) */
+.ann-tape{
+  position:absolute;pointer-events:auto;cursor:pointer;
+  touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;
+  border:2px solid #000;border-radius:2px;box-shadow:2px 2px 0 rgba(0,0,0,.78);
+  background-color:var(--tc,#FFDE00);
+  background-image:repeating-linear-gradient(
+    -45deg,
+    rgba(0,0,0,.13) 0 5px,
+    transparent 5px 10px
+  );
+  display:flex;align-items:center;justify-content:center;overflow:hidden;
+  transition:background-color .16s ease,opacity .16s ease,box-shadow .14s ease,border-style .12s ease,transform .12s ease;
+}
+.ann-tape:hover{filter:brightness(1.05);box-shadow:3px 3px 0 #000}
+.ann-tape .tp-mark{
+  font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:900;line-height:1;
+  color:#000;background:rgba(255,255,255,.78);border:1.5px solid #000;border-radius:2px;
+  padding:1px 4px;pointer-events:none;transition:opacity .14s ease,transform .14s ease;
+}
+.ann-tape.is-tiny .tp-mark{display:none}
+.ann-tape.is-open{
+  background-color:transparent!important;
+  background-image:none!important;
+  border:2px dashed var(--tc,#FFDE00);
+  box-shadow:inset 0 0 0 999px rgba(255,222,0,.09);
+}
+.ann-tape.is-open .tp-mark{opacity:0;transform:scale(.6)}
+.ann-tape.is-mastered.is-open{
+  border-color:#10B981;
+  box-shadow:inset 0 0 0 999px rgba(16,185,129,.12);
+}
+.ann-tape.is-mastered::after{
+  content:"✓";position:absolute;top:1px;right:2px;
+  font-size:10px;font-weight:900;line-height:1;
+  background:#10B981;color:#000;border:1.5px solid #000;border-radius:2px;padding:0 3px;
+  pointer-events:none;
+}
+.ann-tape.is-focus{
+  outline:3px solid #FF5E5B;outline-offset:2px;z-index:6;
+  animation:tapePulse 1.4s ease-in-out infinite;
+}
+@keyframes tapePulse{
+  0%,100%{outline-color:#FF5E5B;box-shadow:0 0 0 2px rgba(255,94,91,.35)}
+  50%{outline-color:#FFDE00;box-shadow:0 0 0 5px rgba(255,222,0,.35)}
+}
+.pdf-scroll.pdf-night .ann-tape{
+  border-color:#E2E8F0;box-shadow:2px 2px 0 rgba(0,0,0,.9);
+}
+.pdf-scroll.pdf-night .ann-tape.is-open{
+  border-color:var(--tc,#FFDE00);
+  box-shadow:inset 0 0 0 999px rgba(255,255,255,.07);
+}
+.pdf-scroll.ann-mode-draw .ann-tape{pointer-events:none;opacity:.88}
+.pdf-scroll.ann-mode-eraser .ann-tape{cursor:cell;pointer-events:auto}
+.pdf-scroll.ann-mode-note .ann-tape{pointer-events:none;opacity:.82}
+.pdf-scroll.ann-mode-adjust .ann-tape{pointer-events:none;opacity:.5}
+
+/* زر الاختبار الذاتي في الشريط العلوي للكمبيوتر */
+.ann-btn.ann-recall{width:auto;padding:0 .5rem;gap:.3rem;font-size:.8rem}
+.ann-btn.ann-recall.on{background:var(--mint);color:var(--ink-accent);border-color:var(--border)}
+:root[data-theme="dark"] .ann-btn.ann-recall.on{border-color:#1D7A70;color:#CCFBF1}
+.ann-btn.ann-recall .rc-cnt{font-family:'JetBrains Mono',monospace;font-size:.74rem;font-weight:900;opacity:.9}
+
+/* شريط الاختبار الذاتي العائم (Active Recall Session Bar) */
+.recall-bar{
+  position:absolute;left:12px;right:12px;bottom:14px;z-index:11;
+  max-width:540px;margin-inline:auto;direction:rtl;
+  background:var(--surface);color:var(--ink);
+  border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);
+  border-radius:2px;padding:.55rem .7rem;
+  display:flex;flex-direction:column;gap:.48rem;
+  animation:pop .16s steps(4,end);
+}
+.recall-top{display:flex;align-items:center;gap:.45rem;flex-wrap:nowrap}
+.recall-stat{display:inline-flex;align-items:center;gap:.35rem;font-weight:900;font-size:.86rem;white-space:nowrap}
+.recall-prog{flex:1;height:12px;border:2px solid var(--border);background:var(--surface-2);border-radius:2px;overflow:hidden;min-width:44px}
+.recall-prog>i{display:block;height:100%;background:var(--mint);width:0;transition:width .2s ease}
+:root[data-theme="dark"] .recall-prog>i{background:#1D7A70}
+.recall-mini{display:inline-flex;align-items:center;gap:.25rem;flex:none}
+.recall-mini .btn-icon{width:32px;height:32px;min-width:32px;min-height:32px;padding:0;box-shadow:2px 2px 0 var(--shadow)}
+.recall-acts{display:flex;align-items:center;gap:.45rem}
+.recall-acts .btn{flex:1;min-height:38px;padding:.35rem .6rem;font-size:.88rem}
+.recall-sub-acts{display:flex;align-items:center;justify-content:space-between;gap:.4rem;font-size:.78rem;font-weight:800;color:var(--muted)}
+.recall-sub-acts button{
+  cursor:pointer;background:var(--surface-2);color:var(--ink);border:2px solid var(--border);
+  border-radius:2px;padding:.15rem .5rem;font-size:.76rem;font-weight:800;
+}
+.recall-sub-acts button:hover{background:var(--yellow);color:var(--ink-accent)}
+.mob-recall-pill{display:none}
 
 /* شريط البحث داخل المحاضرة */
 .pdf-searchbar{
@@ -783,13 +875,13 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .pdf-msg .err{background:var(--coral);color:var(--ink-accent);border:var(--bw) solid var(--border);padding:.3rem .6rem;font-weight:800}
 
 /* عناصر عارض الموبايل الاحترافي (مخفية على اللابتوب والشاشات الكبيرة بالكامل) */
-.mob-only-btn,.mob-page-pill,.mob-dock,.mob-sheet-bg{display:none}
+.mob-only-btn,.mob-page-pill,.mob-recall-pill,.mob-dock,.mob-sheet-bg{display:none}
 
 /* تنعيم الحركات على الموبايل وشاشات اللمس لتكون 60fps بدون تقطيع steps() */
 @media (max-width:960px),(pointer:coarse){
   .sidebar,.app.sidebar-open .sidebar{transition:transform .26s cubic-bezier(.22,1,.36,1)}
   .sidebar.open{will-change:transform}
-  .modal,.ann-paper,.ann-dock,.pdf-drawer{animation:mobPop .2s cubic-bezier(.22,1,.36,1)}
+  .modal,.ann-paper,.ann-dock,.pdf-drawer,.recall-bar{animation:mobPop .2s cubic-bezier(.22,1,.36,1)}
   .toast{animation:mobSlide .22s cubic-bezier(.22,1,.36,1)}
 }
 @keyframes mobPop{from{transform:translate3d(0,12px,0) scale(.97);opacity:.35}to{transform:none;opacity:1}}
@@ -854,12 +946,36 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   .modal-viewer.mob-immersive .mob-page-pill{
     transform:translate3d(0,calc(54px + env(safe-area-inset-bottom,0px)),0);opacity:.65;
   }
-  .modal-viewer.mob-tray-open .mob-page-pill{opacity:0;pointer-events:none}
+  .modal-viewer.mob-tray-open .mob-page-pill,
+  .modal-viewer.mob-recall-on .mob-page-pill{opacity:0;pointer-events:none}
+
+  /* كبسولة الاختبار الذاتي العائمة (تظهر فقط عند وجود شرائط إخفاء بالمحاضرة) */
+  .mob-recall-pill{
+    display:inline-flex;align-items:center;gap:.32rem;cursor:pointer;
+    position:absolute;right:10px;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:7;
+    padding:.28rem .68rem;min-height:34px;border:2.5px solid var(--border);border-radius:2px;
+    background:var(--mint);color:var(--ink-accent);box-shadow:3px 3px 0 var(--shadow);
+    font-size:.8rem;font-weight:900;direction:rtl;
+    transition:transform .24s cubic-bezier(.22,1,.36,1),opacity .2s ease;
+  }
+  :root[data-theme="dark"] .mob-recall-pill{border-color:#1D7A70;color:#CCFBF1}
+  .mob-recall-pill:active{transform:scale(.95)}
+  .modal-viewer.mob-immersive .mob-recall-pill{
+    transform:translate3d(0,calc(54px + env(safe-area-inset-bottom,0px)),0);opacity:.65;
+  }
+  .modal-viewer.mob-tray-open .mob-recall-pill,
+  .modal-viewer.mob-recall-on .mob-recall-pill{opacity:0;pointer-events:none}
+
+  .recall-bar{
+    left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));
+    padding:.5rem .6rem;box-shadow:5px 5px 0 var(--shadow);
+  }
+  .recall-acts .btn{min-height:42px}
 
   /* 3) درج أدوات التأشير العائم فوق الشريط السفلي (صفّين مرتّبين بدون تمرير أفقي) */
   .pdfbar{
     position:absolute;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom,0px));
-    z-index:11;padding:.45rem .5rem;border:var(--bw) solid var(--border);border-radius:2px;
+    z-index:11;padding:.45rem .48rem;border:var(--bw) solid var(--border);border-radius:2px;
     background:var(--surface);box-shadow:5px 5px 0 var(--shadow);
     transform:translate3d(0,18px,0) scale(.98);opacity:0;pointer-events:none;
     transition:transform .2s cubic-bezier(.22,1,.36,1),opacity .16s ease;
@@ -869,25 +985,26 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   .pdfbar .grp{display:none!important}
   .pdfbar .annbar{
     width:100%;border:0;box-shadow:none;background:transparent;padding:0;
-    display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.32rem .22rem;
+    display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.3rem .16rem;
     overflow:visible;
   }
-  .pdfbar .ann-sep,.pdfbar [data-tool="pan"],.pdfbar [data-tool="note"]{display:none!important}
-  .pdfbar .ann-btn{width:38px;height:38px;min-width:38px;min-height:38px;flex:none}
+  .pdfbar .ann-sep,.pdfbar [data-tool="pan"],.pdfbar [data-tool="note"],.pdfbar #annRecallBtn{display:none!important}
+  .pdfbar .ann-btn{width:36px;height:36px;min-width:36px;min-height:36px;flex:none}
   .pdfbar [data-tool="hl"]{order:1}
-  .pdfbar [data-tool="pen"]{order:2}
-  .pdfbar [data-tool="line"]{order:3}
-  .pdfbar [data-tool="rect"]{order:4}
-  .pdfbar [data-tool="eraser"]{order:5}
-  .pdfbar #annSizeBtn{order:6}
+  .pdfbar [data-tool="tape"]{order:2}
+  .pdfbar [data-tool="pen"]{order:3}
+  .pdfbar [data-tool="line"]{order:4}
+  .pdfbar [data-tool="rect"]{order:5}
+  .pdfbar [data-tool="eraser"]{order:6}
+  .pdfbar #annSizeBtn{order:7}
   .pdfbar .ann-colors{
-    order:7;flex:1 1 auto;justify-content:flex-start;gap:.35rem;padding:.15rem 0 0;
+    order:8;flex:1 1 auto;justify-content:flex-start;gap:.3rem;padding:.15rem 0 0;
   }
-  .pdfbar .ann-col{width:26px;height:26px}
-  .pdfbar #annUndoBtn{order:8}
-  .pdfbar #annRedoBtn{order:9}
-  .pdfbar #annClearBtn{order:10}
-  .pdfbar #annSaveBtn{order:11}
+  .pdfbar .ann-col{width:24px;height:24px}
+  .pdfbar #annUndoBtn{order:9}
+  .pdfbar #annRedoBtn{order:10}
+  .pdfbar #annClearBtn{order:11}
+  .pdfbar #annSaveBtn{order:12}
 
   /* 4) الشريط السفلي الرئيسي الموحّد بيد واحدة (5 أزرار يومية فقط) */
   .mob-dock{
@@ -1701,6 +1818,7 @@ function lectureCard(l, showSubject) {
   const tag = l.tag ? `<span class="badge strip-tag" title="رقم / وسم المحاضرة"><span class="mono">${esc(l.tag)}</span></span>` : '';
   const resume = l.lastPage > 1 ? (l.pages ? `${l.lastPage}/${l.pages}` : String(l.lastPage)) : '';
   const annCount = countLectureAnnotations(l.annotations);
+  const tapeCount = countLectureTapes(l.annotations);
   const bmCount = Array.isArray(l.bookmarks) ? l.bookmarks.length : 0;
   return `
     <article class="card lec ${l.read ? 'is-read' : ''}" style="--c:${safeColor(s.color)}">
@@ -1712,6 +1830,7 @@ function lectureCard(l, showSubject) {
           <span title="تاريخ الإضافة">${ic('calendar')}<span class="mono">${esc(formatDate(l.createdAt))}</span></span>
           ${resume ? `<span title="آخر صفحة وصلت إليها">${ic('bookmark')}<span class="mono">${resume}</span></span>` : ''}
           ${annCount ? `<span title="تعديلات وملاحظات محفوظة">${ic('highlighter')}<span class="mono">${annCount}</span></span>` : ''}
+          ${tapeCount ? `<span title="شرائط حفظ واختبار ذاتي">${TAPE_ICON_SVG}<span class="mono">${tapeCount}</span></span>` : ''}
           ${bmCount ? `<span title="صفحات محفوظة بالإشارات المرجعية">${ic('bookmark')}<span class="mono">${bmCount}</span></span>` : ''}
         </div>
         <button class="btn btn-sm status ${l.read ? 'btn-mint' : ''}" data-action="toggle-read" data-id="${esc(l.id)}" aria-pressed="${l.read ? 'true' : 'false'}">
@@ -1976,10 +2095,12 @@ const ANN_COLORS = [
   { hex: '#C084FC', name: 'بنفسجي' }
 ];
 const ANN_SIZES = [
-  { id: 'sm', label: 'رفيع', dot: 6, hl: 0.017, pen: 0.0028, line: 0.0036, rect: 0.003 },
-  { id: 'md', label: 'متوسط', dot: 10, hl: 0.028, pen: 0.005, line: 0.0055, rect: 0.0046 },
-  { id: 'lg', label: 'عريض', dot: 14, hl: 0.042, pen: 0.0085, line: 0.0085, rect: 0.0068 }
+  { id: 'sm', label: 'رفيع', dot: 6, hl: 0.017, pen: 0.0028, line: 0.0036, rect: 0.003, tape: 0.026 },
+  { id: 'md', label: 'متوسط', dot: 10, hl: 0.028, pen: 0.005, line: 0.0055, rect: 0.0046, tape: 0.036 },
+  { id: 'lg', label: 'عريض', dot: 14, hl: 0.042, pen: 0.0085, line: 0.0085, rect: 0.0068, tape: 0.05 }
 ];
+const TAPE_ICON_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M8 6L3 11M14 6L4 16M20 6L8 18M21 11L14 18"/></svg>';
+const RECALL_ICON_SVG = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>';
 
 function sanitizeBookmarks(raw, maxPage) {
   if (!Array.isArray(raw)) return [];
@@ -2084,6 +2205,12 @@ function sanitizeAnnotations(raw) {
           id, t, c, w: Math.max(0.001, Math.min(0.05, Number(item.w) || 0.005)),
           x1: r4(item.x1), y1: r4(item.y1), x2: r4(item.x2), y2: r4(item.y2)
         });
+      } else if (t === 'tape') {
+        const ax = r4(Math.min(item.x1, item.x2)), bx = r4(Math.max(item.x1, item.x2));
+        const ay = r4(Math.min(item.y1, item.y2)), by = r4(Math.max(item.y1, item.y2));
+        if (bx - ax >= 0.008 && by - ay >= 0.006) {
+          clean.push({ id, t: 'tape', c, x1: ax, y1: ay, x2: bx, y2: by });
+        }
       } else if (t === 'note' && typeof item.text === 'string' && item.text.trim()) {
         const nt = { id, t: 'note', c, x: r4(item.x), y: r4(item.y), text: item.text.trim().slice(0, 800) };
         const sc = Number(item.s);
@@ -2105,6 +2232,17 @@ function countLectureAnnotations(raw) {
   let total = 0;
   for (const arr of Object.values(raw)) {
     if (Array.isArray(arr)) total += arr.length;
+  }
+  return total;
+}
+
+function countLectureTapes(raw) {
+  if (!raw || typeof raw !== 'object') return 0;
+  let total = 0;
+  for (const arr of Object.values(raw)) {
+    if (Array.isArray(arr)) {
+      for (const it of arr) { if (it && it.t === 'tape') total++; }
+    }
   }
   return total;
 }
@@ -2173,6 +2311,43 @@ function drawAnnotationItem(ctx, W, H, item, forExport) {
     ctx.strokeStyle = hexToRgba(item.c, 0.96);
     ctx.lineWidth = lw;
     ctx.strokeRect(x, y, rw, rh);
+  } else if (item.t === 'tape') {
+    const x = Math.min(item.x1, item.x2) * W;
+    const y = Math.min(item.y1, item.y2) * H;
+    const rw = Math.abs(item.x2 - item.x1) * W;
+    const rh = Math.abs(item.y2 - item.y1) * H;
+    const revealed = !!(forExport && item._revealed);
+    ctx.globalCompositeOperation = 'source-over';
+    if (revealed) {
+      ctx.fillStyle = hexToRgba(item.c, 0.12);
+      ctx.fillRect(x, y, rw, rh);
+      ctx.strokeStyle = hexToRgba(item.c, 0.95);
+      ctx.lineWidth = Math.max(1.5, W * 0.0024);
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(x, y, rw, rh);
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = item.c || '#FFDE00';
+      ctx.fillRect(x, y, rw, rh);
+      // خطوط مائلة احترافية فوق الشريط (Neo-Brutalism Tape)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, rw, rh);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+      ctx.lineWidth = Math.max(2, W * 0.003);
+      const step = Math.max(10, Math.round(W * 0.014));
+      for (let d = -rh; d < rw + rh; d += step) {
+        ctx.beginPath();
+        ctx.moveTo(x + d, y + rh);
+        ctx.lineTo(x + d + rh, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = Math.max(1.8, W * 0.0024);
+      ctx.strokeRect(x, y, rw, rh);
+    }
   } else if (item.t === 'note' && forExport) {
     // رسم الملاحظة النصية كمربع واضح عند التصدير إلى PDF
     const noteSc = Math.max(0.75, Math.min(1.6, Number(item.s) || 1));
@@ -2294,8 +2469,15 @@ function openPdfViewer(l, blob) {
   const isTouchDev = () => isMobViewer() || window.matchMedia('(pointer:coarse)').matches;
   let mobAnnTrayOpen = false, mobImmersive = false, mobSheetMode = null; // null | 'more' | 'jump'
   let scrollIdleTimer = null, isScrolling = false, singleTapTimer = null, lastTap = null, tapState = null;
+  // حالة شرائط الإخفاء ووضع الاختبار الذاتي (Active Recall)
+  const revealedTapes = new Set();
+  const masteredTapes = new Set();
+  let recallMode = false;
+  let recallFocusId = null;
+  let tapeTap = null;
+  let shownFirstTapeHint = false;
   const measureCtx = document.createElement('canvas').getContext('2d');
-  let tool = 'pan'; // pan | hl | pen | line | rect | note | eraser
+  let tool = 'pan'; // pan | hl | tape | pen | line | rect | note | eraser
   let annColor = prefGet('pdf-ann-color') || ANN_COLORS[0].hex;
   if (!ANN_COLORS.some(x => x.hex.toUpperCase() === annColor.toUpperCase())) annColor = ANN_COLORS[0].hex;
   let sizeIdx = Math.max(0, Math.min(ANN_SIZES.length - 1, parseInt(prefGet('pdf-ann-size') || '1', 10) || 1));
@@ -2331,6 +2513,7 @@ function openPdfViewer(l, blob) {
         <div class="annbar" role="toolbar" aria-label="أدوات التحديد والتلوين والملاحظات">
           <button class="ann-btn on" data-tool="pan" aria-label="وضع القراءة ونسخ النص" title="وضع القراءة ونسخ النص">${ic('hand')}</button>
           <button class="ann-btn" data-tool="hl" aria-label="قلم تظليل (هايلايتر)" title="تظليل (هايلايتر) — اضغط Shift لخط مستقيم">${ic('highlighter')}</button>
+          <button class="ann-btn" data-tool="tape" aria-label="شريط إخفاء للحفظ والاختبار الذاتي" title="شريط إخفاء (اسحب فوق أي تعريف أو قانون لتغطيته واختبار نفسك)">${TAPE_ICON_SVG}</button>
           <button class="ann-btn" data-tool="note" aria-label="إضافة ملاحظة نصية" title="إضافة ملاحظة نصية">${ic('sticky-note')}</button>
           <button class="ann-btn" data-tool="eraser" aria-label="ممحاة" title="ممحاة (اضغط أو مرّر على التحديد لمسحه)">${ic('eraser')}</button>
           <button class="ann-btn" data-tool="pen" aria-label="قلم كتابة ورسم حر" title="قلم حر">${ic('pencil')}</button>
@@ -2346,6 +2529,7 @@ function openPdfViewer(l, blob) {
           <button class="ann-btn" data-v="redo" id="annRedoBtn" aria-label="إعادة" title="إعادة (Ctrl+Y)" disabled>${ic('redo-2')}</button>
           <button class="ann-btn" data-v="clear-page" id="annClearBtn" aria-label="مسح تعديلات الصفحة الحالية" title="مسح تعديلات هذه الصفحة">${ic('trash-2')}</button>
           <button class="ann-btn ann-save" data-v="save-ann" id="annSaveBtn" aria-label="حفظ التعديلات" title="حفظ التعديلات (Ctrl+S)">${ic('save')}</button>
+          <button class="ann-btn ann-recall" data-v="recall" id="annRecallBtn" aria-label="وضع الاختبار الذاتي لشرائط الحفظ" title="وضع الاختبار الذاتي (Active Recall)" aria-pressed="false" hidden>${RECALL_ICON_SVG}<span class="rc-cnt" id="annRecallCnt">0</span></button>
         </div>
         <div class="grp">
           <button class="btn btn-sm btn-icon" data-v="zout" aria-label="تصغير" title="تصغير (-)">${ic('zoom-out')}</button>
@@ -2365,6 +2549,8 @@ function openPdfViewer(l, blob) {
       <div class="pdf-wrap">
         <div class="pdf-scroll" tabindex="0" aria-label="صفحات المحاضرة"><div class="pdf-pages"></div></div>
         <button type="button" class="mob-page-pill" id="pdfMobPagePill" data-mob="jump" aria-label="رقم الصفحة — اضغط للانتقال السريع" title="اضغط للانتقال لأي صفحة"><span class="bm-star" id="mobPillStar" hidden>★</span><span class="mono" id="mobPillTxt">${curPage}/…</span></button>
+        <button type="button" class="mob-recall-pill" id="pdfMobRecallPill" data-v="recall" aria-label="بدء اختبار الحفظ لشرائط الإخفاء" hidden>${RECALL_ICON_SVG}<span>اختبار</span><span class="mono" id="mobRecallCnt">0</span></button>
+        <div class="recall-bar" id="pdfRecallBar" hidden role="region" aria-label="شريط الاختبار الذاتي للحفظ"></div>
         <aside class="pdf-drawer" id="pdfDrawer" hidden aria-label="فهرس الملاحظات والإشارات المرجعية"></aside>
         <div class="ann-paper-layer" id="annPaperLayer" hidden></div>
         <div class="pdf-msg"></div>
@@ -2405,6 +2591,10 @@ function openPdfViewer(l, blob) {
     }
     if (searchOpen) {
       toggleSearch(false);
+      return true;
+    }
+    if (recallMode) {
+      setRecallMode(false);
       return true;
     }
     if (mobAnnTrayOpen) {
@@ -2459,9 +2649,14 @@ function openPdfViewer(l, blob) {
   const mobBtnNight = m.querySelector('#mobBtnNight');
   const pdfMobSheet = m.querySelector('#pdfMobSheet');
   const pdfMobSheetCard = m.querySelector('#pdfMobSheetCard');
+  const annRecallBtn = m.querySelector('#annRecallBtn');
+  const annRecallCnt = m.querySelector('#annRecallCnt');
+  const pdfMobRecallPill = m.querySelector('#pdfMobRecallPill');
+  const mobRecallCnt = m.querySelector('#mobRecallCnt');
+  const pdfRecallBar = m.querySelector('#pdfRecallBar');
 
   function setImmersive(on) {
-    const canImmersive = isMobViewer() && tool === 'pan' && !mobAnnTrayOpen && !drawerOpen && !searchOpen && !mobSheetMode && !openPaper && !adjustNote && !dialogOpen;
+    const canImmersive = isMobViewer() && tool === 'pan' && !recallMode && !mobAnnTrayOpen && !drawerOpen && !searchOpen && !mobSheetMode && !openPaper && !adjustNote && !dialogOpen;
     mobImmersive = !!(on && canImmersive);
     m.classList.toggle('mob-immersive', mobImmersive);
   }
@@ -2475,7 +2670,7 @@ function openPdfViewer(l, blob) {
 
   function syncMobDock() {
     if (!mobBtnPan) return;
-    const isDrawTool = tool === 'hl' || tool === 'pen' || tool === 'line' || tool === 'rect' || tool === 'eraser';
+    const isDrawTool = tool === 'hl' || tool === 'tape' || tool === 'pen' || tool === 'line' || tool === 'rect' || tool === 'eraser';
     mobBtnPan.classList.toggle('on', tool === 'pan' && !mobAnnTrayOpen);
     mobBtnAnn.classList.toggle('on', mobAnnTrayOpen || isDrawTool);
     mobBtnNote.classList.toggle('on', tool === 'note');
@@ -2515,6 +2710,7 @@ function openPdfViewer(l, blob) {
           <button type="button" class="btn btn-sm btn-yellow btn-fit" data-sheet-act="fit">${ic('move-horizontal')} ملاءمة العرض</button>
         </div>
         <div class="mob-sheet-list">
+          ${getAllTapesList().length ? `<button type="button" class="mob-sheet-item is-mint" data-sheet-act="recall">${RECALL_ICON_SVG}<span>${recallMode ? 'إغلاق وضع الاختبار الذاتي' : `بدء اختبار الحفظ (${getAllTapesList().length} شريط)`}</span></button>` : ''}
           <button type="button" class="mob-sheet-item ${bmOn ? 'is-on' : ''}" data-sheet-act="bookmark">
             ${ic('bookmark')}<span>${bmOn ? `إزالة الإشارة المرجعية (ص ${curPage})` : `حفظ الصفحة ${curPage} في الإشارات المرجعية`}</span>
           </button>
@@ -2585,6 +2781,7 @@ function openPdfViewer(l, blob) {
       case 'zin': zoomBy(1.25); renderMobSheet(); break;
       case 'zout': zoomBy(0.8); renderMobSheet(); break;
       case 'fit': fitWidth(); renderMobSheet(); break;
+      case 'recall': closeMobSheet(); setRecallMode(!recallMode); break;
       case 'bookmark': toggleBookmarkPage(curPage); renderMobSheet(); break;
       case 'to-jump': mobSheetMode = 'jump'; renderMobSheet(); break;
       case 'save': flush(true); closeMobSheet(); break;
@@ -2627,7 +2824,7 @@ function openPdfViewer(l, blob) {
     annSaveBtn.classList.toggle('dirty', dirtyAnn);
     annSaveBtn.classList.toggle('saved', !dirtyAnn && countLectureAnnotations(annotations) > 0);
     annSaveBtn.title = dirtyAnn ? 'توجد تعديلات غير محفوظة — اضغط للحفظ (Ctrl+S)' : 'تم حفظ التعديلات (Ctrl+S)';
-    scrollEl.classList.toggle('ann-mode-draw', tool === 'hl' || tool === 'pen' || tool === 'line' || tool === 'rect');
+    scrollEl.classList.toggle('ann-mode-draw', tool === 'hl' || tool === 'tape' || tool === 'pen' || tool === 'line' || tool === 'rect');
     scrollEl.classList.toggle('ann-mode-eraser', tool === 'eraser');
     scrollEl.classList.toggle('ann-mode-note', tool === 'note');
     scrollEl.classList.toggle('ann-no-select', tool !== 'pan' || !!adjustNote);
@@ -2635,6 +2832,7 @@ function openPdfViewer(l, blob) {
   }
   function setTool(nextTool) {
     if (adjustNote) cancelAdjustNote();
+    if (nextTool !== 'pan' && recallMode) setRecallMode(false);
     tool = nextTool;
     activeDraw = null;
     if (tool !== 'pan') setImmersive(false);
@@ -2660,7 +2858,7 @@ function openPdfViewer(l, blob) {
     redoStack.length = 0;
     dirtyAnn = true;
     const p = pages[n - 1];
-    if (p) { drawPageAnnotations(p); renderPageNotes(p); }
+    if (p) { drawPageAnnotations(p); renderPageTapes(p); renderPageNotes(p); }
     updateAnnToolbar();
     updateIndexUI();
     schedulePersist();
@@ -2672,7 +2870,7 @@ function openPdfViewer(l, blob) {
     setPageAnns(op.page, JSON.parse(JSON.stringify(op.before)));
     dirtyAnn = true;
     const p = pages[op.page - 1];
-    if (p) { drawPageAnnotations(p); renderPageNotes(p); }
+    if (p) { drawPageAnnotations(p); renderPageTapes(p); renderPageNotes(p); }
     updateAnnToolbar();
     updateIndexUI();
     schedulePersist();
@@ -2684,7 +2882,7 @@ function openPdfViewer(l, blob) {
     setPageAnns(op.page, JSON.parse(JSON.stringify(op.after)));
     dirtyAnn = true;
     const p = pages[op.page - 1];
-    if (p) { drawPageAnnotations(p); renderPageNotes(p); }
+    if (p) { drawPageAnnotations(p); renderPageTapes(p); renderPageNotes(p); }
     updateAnnToolbar();
     updateIndexUI();
     schedulePersist();
@@ -2700,6 +2898,284 @@ function openPdfViewer(l, blob) {
     return out;
   }
 
+  function getAllTapesList() {
+    const out = [];
+    for (let n = 1; n <= numPages; n++) {
+      const list = pageAnns(n).filter(x => x.t === 'tape');
+      list.forEach((tp, idxT) => out.push({ page: n, num: idxT + 1, tape: tp }));
+    }
+    return out;
+  }
+
+  function refreshAllRenderedTapes() {
+    for (const p of pages) {
+      if (p.tapesEl || pageAnns(p.n).some(x => x.t === 'tape')) renderPageTapes(p);
+    }
+  }
+
+  function renderPageTapes(p) {
+    const tapes = pageAnns(p.n).filter(x => x.t === 'tape');
+    if (!tapes.length) {
+      if (p.tapesEl) p.tapesEl.innerHTML = '';
+      return;
+    }
+    if (!p.tapesEl) {
+      const d = document.createElement('div');
+      d.className = 'ann-tapes';
+      if (p.notesEl) p.el.insertBefore(d, p.notesEl);
+      else p.el.appendChild(d);
+      p.tapesEl = d;
+    }
+    const pageH = Math.max(1, (p.bh || baseH) * scale);
+    p.tapesEl.innerHTML = tapes.map((tp, i) => {
+      const x = Math.min(tp.x1, tp.x2);
+      const y = Math.min(tp.y1, tp.y2);
+      const w = Math.abs(tp.x2 - tp.x1);
+      const h = Math.abs(tp.y2 - tp.y1);
+      const isOpen = revealedTapes.has(tp.id);
+      const isMastered = masteredTapes.has(tp.id);
+      const isFocus = recallMode && recallFocusId === tp.id;
+      const isTiny = (h * pageH) < 20;
+      return `<div role="button" tabindex="0" class="ann-tape${isOpen ? ' is-open' : ''}${isMastered ? ' is-mastered' : ''}${isFocus ? ' is-focus' : ''}${isTiny ? ' is-tiny' : ''}"
+        data-tape-id="${esc(tp.id)}" data-tape-page="${p.n}"
+        style="left:${(x * 100).toFixed(2)}%;top:${(y * 100).toFixed(2)}%;width:${(w * 100).toFixed(2)}%;height:${(h * 100).toFixed(2)}%;--tc:${esc(tp.c)}"
+        aria-pressed="${isOpen ? 'true' : 'false'}"
+        title="${isOpen ? 'اضغط لإعادة الإخفاء' : 'اضغط لكشف الجواب'}"
+        aria-label="${isOpen ? `شريط ${i + 1} مكشوف — اضغط لإعادة الإخفاء` : `شريط إخفاء ${i + 1} — اضغط لكشف الجواب`}"><span class="tp-mark">؟</span></div>`;
+    }).join('');
+  }
+
+  function syncRecallTriggersUI() {
+    const all = getAllTapesList();
+    const tot = all.length;
+    // تنظيف المعرفات المحذوفة من حالة الاختبار
+    const validIds = new Set(all.map(x => x.tape.id));
+    for (const tid of Array.from(revealedTapes)) { if (!validIds.has(tid)) revealedTapes.delete(tid); }
+    for (const tid of Array.from(masteredTapes)) { if (!validIds.has(tid)) masteredTapes.delete(tid); }
+    if (recallFocusId && !validIds.has(recallFocusId)) recallFocusId = null;
+
+    if (annRecallBtn) {
+      annRecallBtn.hidden = tot === 0;
+      annRecallBtn.classList.toggle('on', recallMode);
+      annRecallBtn.setAttribute('aria-pressed', recallMode ? 'true' : 'false');
+      if (annRecallCnt) annRecallCnt.textContent = recallMode ? `${masteredTapes.size}/${tot}` : String(tot);
+    }
+    if (pdfMobRecallPill) {
+      pdfMobRecallPill.hidden = tot === 0;
+      if (mobRecallCnt) mobRecallCnt.textContent = String(tot);
+    }
+    if (recallMode && tot === 0) {
+      setRecallMode(false);
+      return;
+    }
+    if (recallMode) renderRecallBar();
+  }
+
+  function focusTapeItem(entry, shouldScroll = true) {
+    if (!entry) return;
+    recallFocusId = entry.tape.id;
+    refreshAllRenderedTapes();
+    renderRecallBar();
+    if (shouldScroll) {
+      const p = pages[entry.page - 1];
+      if (p) {
+        const yPx = p.el.offsetTop + Math.min(entry.tape.y1, entry.tape.y2) * ((p.bh || baseH) * scale);
+        const targetTop = Math.max(0, yPx - scrollEl.clientHeight * 0.34);
+        const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        scrollEl.scrollTo({ top: targetTop, behavior: smooth ? 'smooth' : 'auto' });
+        if (entry.page !== curPage) setPage(entry.page);
+      }
+    }
+  }
+
+  function stepRecallFocus(dir, onlyUnmastered) {
+    const all = getAllTapesList();
+    if (!all.length) return;
+    const pool = onlyUnmastered ? all.filter(x => !masteredTapes.has(x.tape.id)) : all;
+    if (!pool.length) {
+      recallFocusId = null;
+      refreshAllRenderedTapes();
+      renderRecallBar();
+      return;
+    }
+    const curIdx = all.findIndex(x => x.tape.id === recallFocusId);
+    if (curIdx < 0) {
+      focusTapeItem(pool[0], true);
+      return;
+    }
+    for (let step = 1; step <= all.length; step++) {
+      const idx2 = ((curIdx + dir * step) % all.length + all.length) % all.length;
+      const cand = all[idx2];
+      if (!onlyUnmastered || !masteredTapes.has(cand.tape.id)) {
+        focusTapeItem(cand, true);
+        return;
+      }
+    }
+    focusTapeItem(pool[0], true);
+  }
+
+  function hideAllTapes(resetMastered) {
+    revealedTapes.clear();
+    if (resetMastered) masteredTapes.clear();
+    refreshAllRenderedTapes();
+    if (recallMode) {
+      const all = getAllTapesList();
+      if (all.length) focusTapeItem(all[0], true);
+      else renderRecallBar();
+    }
+    syncRecallTriggersUI();
+  }
+
+  function revealAllTapes() {
+    const all = getAllTapesList();
+    all.forEach(x => revealedTapes.add(x.tape.id));
+    refreshAllRenderedTapes();
+    if (recallMode) renderRecallBar();
+    syncRecallTriggersUI();
+  }
+
+  function toggleTapeReveal(tapeId, pageNum) {
+    const isNowOpen = !revealedTapes.has(tapeId);
+    if (isNowOpen) revealedTapes.add(tapeId);
+    else {
+      revealedTapes.delete(tapeId);
+      masteredTapes.delete(tapeId);
+    }
+    if (recallMode) recallFocusId = tapeId;
+    const p = pages[pageNum - 1];
+    if (p) renderPageTapes(p);
+    syncRecallTriggersUI();
+  }
+
+  function setRecallMode(on) {
+    const all = getAllTapesList();
+    if (on && !all.length) {
+      toast('ارسم شرائط إخفاء أولاً فوق التعاريف أو القوانين لتبدأ الاختبار الذاتي.', 'info', 3000);
+      return;
+    }
+    recallMode = !!on;
+    m.classList.toggle('mob-recall-on', recallMode);
+    pdfRecallBar.hidden = !recallMode;
+    if (recallMode) {
+      setImmersive(false);
+      if (mobAnnTrayOpen) setMobAnnTray(false);
+      if (drawerOpen) toggleDrawer(false);
+      if (mobSheetMode) closeMobSheet();
+      if (openPaper) closeNotePaper();
+      if (tool !== 'pan') { tool = 'pan'; activeDraw = null; updateAnnToolbar(); }
+      // بدء الاختبار بإخفاء الشرائط غير المتقنة والتركيز على أول شريط
+      const nextUnmastered = all.find(x => !masteredTapes.has(x.tape.id)) || all[0];
+      all.forEach(x => { if (!masteredTapes.has(x.tape.id)) revealedTapes.delete(x.tape.id); });
+      focusTapeItem(nextUnmastered, true);
+    } else {
+      recallFocusId = null;
+      pdfRecallBar.innerHTML = '';
+      refreshAllRenderedTapes();
+    }
+    syncRecallTriggersUI();
+  }
+
+  function renderRecallBar() {
+    if (!recallMode) return;
+    const all = getAllTapesList();
+    const tot = all.length;
+    if (!tot) { setRecallMode(false); return; }
+    const mastered = masteredTapes.size;
+    const pct = Math.round((mastered / tot) * 100);
+    const doneAll = mastered >= tot;
+    let curEntry = all.find(x => x.tape.id === recallFocusId);
+    if (!curEntry && !doneAll) {
+      curEntry = all.find(x => !masteredTapes.has(x.tape.id)) || all[0];
+      recallFocusId = curEntry ? curEntry.tape.id : null;
+    }
+    const curOpen = curEntry ? revealedTapes.has(curEntry.tape.id) : false;
+    const curOrder = curEntry ? (all.indexOf(curEntry) + 1) : tot;
+
+    let actsHtml = '';
+    if (doneAll) {
+      actsHtml = `
+        <button type="button" class="btn btn-sm btn-yellow" data-rc="restart">${ic('rotate-ccw')} جولة اختبار جديدة</button>
+        <button type="button" class="btn btn-sm btn-mint" data-rc="close">${ic('check')} إنهاء</button>`;
+    } else if (!curOpen) {
+      actsHtml = `
+        <button type="button" class="btn btn-sm btn-yellow" data-rc="reveal">${ic('eye')} كشف الجواب (شريط ${curOrder} • ص ${curEntry.page})</button>`;
+    } else {
+      actsHtml = `
+        <button type="button" class="btn btn-sm btn-mint" data-rc="master">${ic('check-circle-2')} حفظتها ✔</button>
+        <button type="button" class="btn btn-sm btn-coral" data-rc="retry">${ic('rotate-ccw')} راجعها لاحقاً</button>`;
+    }
+
+    pdfRecallBar.innerHTML = `
+      <div class="recall-top">
+        <span class="recall-stat">${RECALL_ICON_SVG}<span>${doneAll ? 'أتقنت الكل!' : 'اختبار الحفظ'}</span><span class="badge mono">${mastered}/${tot}</span></span>
+        <div class="recall-prog" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+        <div class="recall-mini">
+          <button type="button" class="btn btn-sm btn-icon" data-rc="prev" title="الشريط السابق" aria-label="الشريط السابق">${ic('chevron-up')}</button>
+          <button type="button" class="btn btn-sm btn-icon" data-rc="next" title="الشريط التالي" aria-label="الشريط التالي">${ic('chevron-down')}</button>
+          <button type="button" class="btn btn-sm btn-icon btn-coral" data-rc="close" title="إغلاق وضع الاختبار" aria-label="إغلاق وضع الاختبار">${ic('x')}</button>
+        </div>
+      </div>
+      <div class="recall-acts">${actsHtml}</div>
+      <div class="recall-sub-acts">
+        <span>${doneAll ? '🎉 أحسنت! جاهز للامتحان' : (curOpen ? 'قيّم تذكّرك للجواب أو اضغط التالي' : 'تذكّر الإجابة ثم اضغط كشف أو المس الشريط')}</span>
+        <span style="display:inline-flex;gap:.3rem">
+          <button type="button" data-rc="hide-all">إخفاء الكل</button>
+          <button type="button" data-rc="show-all">كشف الكل</button>
+        </span>
+      </div>`;
+    refreshIcons();
+  }
+
+  pdfRecallBar.addEventListener('click', e => {
+    const b = e.target.closest('[data-rc]');
+    if (!b) return;
+    const all = getAllTapesList();
+    const curEntry = all.find(x => x.tape.id === recallFocusId);
+    switch (b.dataset.rc) {
+      case 'close': setRecallMode(false); break;
+      case 'prev': stepRecallFocus(-1, false); break;
+      case 'next': stepRecallFocus(1, false); break;
+      case 'hide-all': hideAllTapes(false); break;
+      case 'show-all': revealAllTapes(); break;
+      case 'restart': hideAllTapes(true); toast('بدأت جولة اختبار جديدة 🎯', 'info', 2000); break;
+      case 'reveal':
+        if (curEntry) {
+          revealedTapes.add(curEntry.tape.id);
+          const p = pages[curEntry.page - 1];
+          if (p) renderPageTapes(p);
+          renderRecallBar();
+        }
+        break;
+      case 'master':
+        if (curEntry) {
+          revealedTapes.add(curEntry.tape.id);
+          masteredTapes.add(curEntry.tape.id);
+          const p = pages[curEntry.page - 1];
+          if (p) renderPageTapes(p);
+          if (masteredTapes.size >= all.length) {
+            recallFocusId = null;
+            refreshAllRenderedTapes();
+            syncRecallTriggersUI();
+            toast(`🎉 أحسنت! أتقنت جميع نقاط المحاضرة (${all.length}/${all.length})`, 'success', 3800);
+          } else {
+            stepRecallFocus(1, true);
+            syncRecallTriggersUI();
+          }
+        }
+        break;
+      case 'retry':
+        if (curEntry) {
+          revealedTapes.delete(curEntry.tape.id);
+          masteredTapes.delete(curEntry.tape.id);
+          const p = pages[curEntry.page - 1];
+          if (p) renderPageTapes(p);
+          stepRecallFocus(1, true);
+          syncRecallTriggersUI();
+        }
+        break;
+    }
+  });
+
   function updateBookmarkBtn() {
     const on = bookmarks.has(curPage);
     pdfBmBtn.classList.toggle('btn-yellow', on);
@@ -2710,8 +3186,9 @@ function openPdfViewer(l, blob) {
 
   function updateIndexUI() {
     const totalNotes = getAllNotesList().length;
+    const totalTapes = getAllTapesList().length;
     const totalBms = bookmarks.size;
-    const sum = totalNotes + totalBms;
+    const sum = totalNotes + totalTapes + totalBms;
     pdfIdxCnt.textContent = String(sum);
     pdfIdxCnt.hidden = sum === 0;
     if (mobIdxCnt) {
@@ -2719,6 +3196,7 @@ function openPdfViewer(l, blob) {
       mobIdxCnt.hidden = sum === 0;
     }
     updateBookmarkBtn();
+    syncRecallTriggersUI();
     if (drawerOpen) renderDrawer();
   }
 
@@ -2754,6 +3232,7 @@ function openPdfViewer(l, blob) {
 
   function renderDrawer() {
     const notes = getAllNotesList();
+    const tapes = getAllTapesList();
     const bms = Array.from(bookmarks).filter(n => !numPages || n <= numPages).sort((a, b) => a - b);
     let bodyHtml = '';
     if (drawerTab === 'notes') {
@@ -2765,6 +3244,31 @@ function openPdfViewer(l, blob) {
               <span class="badge mono">ص ${item.page}</span>
             </button>`).join('')
         : `<div class="pdf-drawer-empty">لا توجد ملاحظات مكتوبة بعد.<br>اختر أداة الملاحظة من الشريط واضغط على أي مكان بالصفحة لإضافة أول ملاحظة.</div>`;
+    } else if (drawerTab === 'tapes') {
+      if (tapes.length) {
+        const byPage = new Map();
+        for (const tp of tapes) {
+          if (!byPage.has(tp.page)) byPage.set(tp.page, []);
+          byPage.get(tp.page).push(tp);
+        }
+        const rows = Array.from(byPage.entries()).map(([pg, arr]) => {
+          const openC = arr.filter(x => revealedTapes.has(x.tape.id)).length;
+          return `<button type="button" class="pdf-idx-item" data-jump-page="${pg}">
+            <span class="pdf-idx-dot" style="--pc:${esc(arr[0].tape.c)}"></span>
+            <span class="pdf-idx-tx">صفحة ${pg} — ${arr.length} شريط حفظ ${openC ? `(مكشوف ${openC})` : '(مخفي)'}</span>
+            <span class="badge mono">ص ${pg}</span>
+          </button>`;
+        }).join('');
+        bodyHtml = `
+          <button type="button" class="btn btn-sm btn-mint btn-block" data-dtape="start">${RECALL_ICON_SVG} ابدأ اختبار الحفظ (${tapes.length})</button>
+          <div style="display:flex;gap:.4rem">
+            <button type="button" class="btn btn-sm" style="flex:1" data-dtape="hide">إخفاء الكل</button>
+            <button type="button" class="btn btn-sm" style="flex:1" data-dtape="show">كشف الكل</button>
+          </div>
+          ${rows}`;
+      } else {
+        bodyHtml = `<div class="pdf-drawer-empty">لا توجد شرائط إخفاء بعد.<br>اختر أداة <b>شريط الإخفاء</b> من شريط التأشير واسحبها فوق أي تعريف أو قانون لتغطيته واختبار حفظك للامتحان.</div>`;
+      }
     } else {
       const addCurBtn = !bookmarks.has(curPage) && numPages
         ? `<button type="button" class="btn btn-sm btn-yellow btn-block" data-bm-add="${curPage}">${ic('bookmark')} حفظ الصفحة الحالية (ص ${curPage})</button>`
@@ -2787,8 +3291,9 @@ function openPdfViewer(l, blob) {
         <button type="button" class="btn btn-sm btn-icon" id="btnCloseDrawer" style="margin-inline-start:auto" aria-label="إغلاق الفهرس">${ic('x')}</button>
       </div>
       <div class="pdf-drawer-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="${drawerTab === 'notes'}" class="${drawerTab === 'notes' ? 'on' : ''}" data-dtab="notes">${ic('sticky-note')} الملاحظات <span class="mono">${notes.length}</span></button>
-        <button type="button" role="tab" aria-selected="${drawerTab === 'bookmarks'}" class="${drawerTab === 'bookmarks' ? 'on' : ''}" data-dtab="bookmarks">${ic('bookmark')} الإشارات <span class="mono">${bms.length}</span></button>
+        <button type="button" role="tab" aria-selected="${drawerTab === 'notes'}" class="${drawerTab === 'notes' ? 'on' : ''}" data-dtab="notes">ملاحظات <span class="mono">${notes.length}</span></button>
+        <button type="button" role="tab" aria-selected="${drawerTab === 'tapes'}" class="${drawerTab === 'tapes' ? 'on' : ''}" data-dtab="tapes">شرائط <span class="mono">${tapes.length}</span></button>
+        <button type="button" role="tab" aria-selected="${drawerTab === 'bookmarks'}" class="${drawerTab === 'bookmarks' ? 'on' : ''}" data-dtab="bookmarks">إشارات <span class="mono">${bms.length}</span></button>
       </div>
       <div class="pdf-drawer-body">${bodyHtml}</div>`;
     refreshIcons();
@@ -2798,6 +3303,13 @@ function openPdfViewer(l, blob) {
     if (e.target.closest('#btnCloseDrawer')) { toggleDrawer(false); return; }
     const tabBtn = e.target.closest('[data-dtab]');
     if (tabBtn) { drawerTab = tabBtn.dataset.dtab; renderDrawer(); return; }
+    const dtapeBtn = e.target.closest('[data-dtape]');
+    if (dtapeBtn) {
+      if (dtapeBtn.dataset.dtape === 'start') { toggleDrawer(false); setRecallMode(true); }
+      else if (dtapeBtn.dataset.dtape === 'hide') { hideAllTapes(false); renderDrawer(); }
+      else if (dtapeBtn.dataset.dtape === 'show') { revealAllTapes(); renderDrawer(); }
+      return;
+    }
     const addBtn = e.target.closest('[data-bm-add]');
     if (addBtn) { toggleBookmarkPage(parseInt(addBtn.dataset.bmAdd, 10)); return; }
     const delBtn = e.target.closest('[data-bm-del]');
@@ -3061,7 +3573,7 @@ function openPdfViewer(l, blob) {
 
   function drawPageAnnotations(p, previewItem) {
     const list = pageAnns(p.n);
-    const hasCanvasItems = list.some(x => x.t !== 'note') || !!previewItem;
+    const hasCanvasItems = list.some(x => x.t !== 'note' && x.t !== 'tape') || !!previewItem;
     if (!hasCanvasItems) {
       if (p.annCanvas) {
         const ctx = p.annCanvas.getContext('2d');
@@ -3073,7 +3585,7 @@ function openPdfViewer(l, blob) {
     const ctx = c.getContext('2d');
     ctx.clearRect(0, 0, c.width, c.height);
     for (const item of list) {
-      if (item.t !== 'note') drawAnnotationItem(ctx, c.width, c.height, item, false);
+      if (item.t !== 'note' && item.t !== 'tape') drawAnnotationItem(ctx, c.width, c.height, item, false);
     }
     if (previewItem) drawAnnotationItem(ctx, c.width, c.height, previewItem, false);
   }
@@ -3595,7 +4107,10 @@ function openPdfViewer(l, blob) {
         pg.cleanup();
         const anns = pageAnns(n);
         for (const it of anns) {
-          if (it.t !== 'note') drawAnnotationItem(ctx, c.width, c.height, it, true);
+          if (it.t !== 'note' && it.t !== 'tape') drawAnnotationItem(ctx, c.width, c.height, it, true);
+        }
+        for (const it of anns) {
+          if (it.t === 'tape') drawAnnotationItem(ctx, c.width, c.height, { ...it, _revealed: revealedTapes.has(it.id) }, true);
         }
         for (const it of anns) {
           if (it.t === 'note') drawAnnotationItem(ctx, c.width, c.height, it, true);
@@ -3733,6 +4248,7 @@ function openPdfViewer(l, blob) {
       p.el.insertBefore(canvas, p.el.firstChild);
       p.canvas = canvas; p.vp = vp; p.rendered = true;
       drawPageAnnotations(p);
+      renderPageTapes(p);
       renderPageNotes(p);
       if (searchQuery || !touchOpt) {
         try {
@@ -3782,7 +4298,7 @@ function openPdfViewer(l, blob) {
     io = new IntersectionObserver(entries => {
       entries.forEach(en => {
         const p = en.target.__p; if (!p) return;
-        if (en.isIntersecting) { p.wanted = true; renderPage(p); drawPageAnnotations(p); renderPageNotes(p); }
+        if (en.isIntersecting) { p.wanted = true; renderPage(p); drawPageAnnotations(p); renderPageTapes(p); renderPageNotes(p); }
         else { p.wanted = false; releasePage(p); }
       });
     }, { root: scrollEl, rootMargin: margin });
@@ -3795,6 +4311,7 @@ function openPdfViewer(l, blob) {
       releasePage(p);
       p.el.style.width = Math.round((p.bw || baseW) * scale) + 'px';
       p.el.style.height = Math.round((p.bh || baseH) * scale) + 'px';
+      renderPageTapes(p);
       renderPageNotes(p);
     });
     observe();
@@ -3843,7 +4360,7 @@ function openPdfViewer(l, blob) {
     if (item.t === 'line') {
       return pointToSegDist(nx, ny, item.x1, item.y1, item.x2, item.y2) <= Math.max((item.w || 0.006) * 1.4, 0.02);
     }
-    if (item.t === 'rect') {
+    if (item.t === 'rect' || item.t === 'tape') {
       const minX = Math.min(item.x1, item.x2), maxX = Math.max(item.x1, item.x2);
       const minY = Math.min(item.y1, item.y2), maxY = Math.max(item.y1, item.y2);
       const pad = 0.015;
@@ -3964,6 +4481,23 @@ function openPdfViewer(l, blob) {
       }
       return;
     }
+    const tapeEl = e.target.closest('.ann-tape');
+    if (tapeEl) {
+      const pn = parseInt(tapeEl.dataset.tapePage, 10);
+      const tid = tapeEl.dataset.tapeId;
+      if (tool === 'eraser') {
+        e.preventDefault();
+        e.stopPropagation();
+        const before = clonePageAnns(pn);
+        commitPageChange(pn, before, before.filter(x => x.id !== tid));
+        return;
+      }
+      if (tool === 'pan') {
+        e.stopPropagation();
+        tapeTap = { id: tid, pageNum: pn, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+        return;
+      }
+    }
     if (tool === 'pan') return;
     const pageEl = e.target.closest('.pdf-page');
     if (!pageEl || !pageEl.__p) return;
@@ -3995,13 +4529,22 @@ function openPdfViewer(l, blob) {
       item = { id: uid(), t: 'line', c: annColor, w: sz.line, x1: r4(nx), y1: r4(ny), x2: r4(nx), y2: r4(ny) };
     } else if (tool === 'rect') {
       item = { id: uid(), t: 'rect', c: annColor, w: sz.rect, x1: r4(nx), y1: r4(ny), x2: r4(nx), y2: r4(ny) };
+    } else if (tool === 'tape') {
+      const hh = (sz.tape || 0.036) / 2;
+      item = { id: uid(), t: 'tape', c: annColor, x1: r4(nx), y1: r4(clamp(ny - hh, 0, 1)), x2: r4(nx), y2: r4(clamp(ny + hh, 0, 1)) };
     }
     if (!item) return;
-    activeDraw = { mode: tool, p, pointerId: e.pointerId, item, startY: r4(ny) };
+    activeDraw = { mode: tool, p, pointerId: e.pointerId, item, startX: r4(nx), startY: r4(ny), tapeHalfH: (sz.tape || 0.036) / 2 };
     drawPageAnnotations(p, item);
   });
 
   pagesEl.addEventListener('pointermove', e => {
+    if (tapeTap && tapeTap.pointerId === e.pointerId) {
+      if (activePointers.size > 1 || Math.hypot(e.clientX - tapeTap.startX, e.clientY - tapeTap.startY) >= 10) {
+        tapeTap.moved = true;
+      }
+      return;
+    }
     if (pinAction && pinAction.pointerId === e.pointerId) {
       if (activePointers.size > 1) {
         if (pinAction.mode === 'tap') pinAction.moved = true;
@@ -4069,11 +4612,30 @@ function openPdfViewer(l, blob) {
     } else if (item.t === 'rect') {
       item.x2 = r4(nx); item.y2 = r4(ny);
       drawPageAnnotations(p, item);
+    } else if (item.t === 'tape') {
+      const dy = Math.abs(ny - activeDraw.startY);
+      item.x1 = activeDraw.startX;
+      item.x2 = r4(nx);
+      if (dy < 0.022) {
+        const cy = (activeDraw.startY + ny) * 0.5;
+        item.y1 = r4(clamp(cy - activeDraw.tapeHalfH, 0, 1));
+        item.y2 = r4(clamp(cy + activeDraw.tapeHalfH, 0, 1));
+      } else {
+        item.y1 = activeDraw.startY;
+        item.y2 = r4(ny);
+      }
+      drawPageAnnotations(p, item);
     }
   });
 
   function finishPointer(e, cancelled) {
     activePointers.delete(e.pointerId);
+    if (tapeTap && tapeTap.pointerId === e.pointerId) {
+      const tt = tapeTap;
+      tapeTap = null;
+      if (!cancelled && !tt.moved) toggleTapeReveal(tt.id, tt.pageNum);
+      return;
+    }
     if (pinAction && pinAction.pointerId === e.pointerId) {
       const pa = pinAction;
       pinAction = null;
@@ -4112,17 +4674,36 @@ function openPdfViewer(l, blob) {
       drawPageAnnotations(d.p);
       return;
     }
+    if (it.t === 'tape') {
+      const ax = Math.min(it.x1, it.x2), bx = Math.max(it.x1, it.x2);
+      const ay = Math.min(it.y1, it.y2), by = Math.max(it.y1, it.y2);
+      if ((bx - ax) < 0.015) {
+        drawPageAnnotations(d.p);
+        return;
+      }
+      it.x1 = ax; it.x2 = bx; it.y1 = ay; it.y2 = by;
+    }
     if ((it.t === 'hl' || it.t === 'pen') && Array.isArray(it.pts) && it.pts.length > 4) {
       it.pts = simplifyPoints(it.pts, 0.0018);
     }
     const before = clonePageAnns(d.p.n);
     const after = before.concat([it]);
     commitPageChange(d.p.n, before, after);
+    if (it.t === 'tape' && !shownFirstTapeHint && getAllTapesList().length === 1) {
+      shownFirstTapeHint = true;
+      toast('تم وضع شريط الإخفاء ✔ بوضع القراءة اضغط عليه لكشفه، أو ابدأ «اختبار الحفظ» 🎯', 'info', 4200);
+    }
   }
   pagesEl.addEventListener('pointerup', e => finishPointer(e, false));
   pagesEl.addEventListener('pointercancel', e => finishPointer(e, true));
   pagesEl.addEventListener('keydown', e => {
     if (e.key !== 'Enter' && e.key !== ' ') return;
+    const tapeEl = e.target.closest('.ann-tape');
+    if (tapeEl && tool === 'pan') {
+      e.preventDefault();
+      toggleTapeReveal(tapeEl.dataset.tapeId, parseInt(tapeEl.dataset.tapePage, 10));
+      return;
+    }
     const pin = e.target.closest('.ann-pin');
     if (!pin) return;
     e.preventDefault();
@@ -4213,6 +4794,7 @@ function openPdfViewer(l, blob) {
       case 'redo': doRedo(); break;
       case 'clear-page': openClearPageDialog(); break;
       case 'save-ann': flush(true); break;
+      case 'recall': setRecallMode(!recallMode); break;
       case 'search': toggleSearch(); break;
       case 'search-close': toggleSearch(false); break;
       case 'find-prev': focusSearchMatch(searchIdx - 1); break;
@@ -4273,8 +4855,8 @@ function openPdfViewer(l, blob) {
       pagesEl.style.transformOrigin = (scrollEl.scrollLeft + cx - pagesEl.offsetLeft) + 'px ' + (scrollEl.scrollTop + cy - pagesEl.offsetTop) + 'px';
       return;
     }
-    if (e.touches.length === 1 && isMobViewer() && tool === 'pan' && !adjustNote && !dialogOpen && !openPaper && !drawerOpen && !mobSheetMode) {
-      if (e.target.closest('.ann-pin, button, input, a')) { tapState = null; return; }
+    if (e.touches.length === 1 && isMobViewer() && tool === 'pan' && !recallMode && !adjustNote && !dialogOpen && !openPaper && !drawerOpen && !mobSheetMode) {
+      if (e.target.closest('.ann-pin, .ann-tape, button, input, a')) { tapState = null; return; }
       const t0 = e.touches[0];
       tapState = { x: t0.clientX, y: t0.clientY, t: Date.now(), moved: false };
     } else {
@@ -4420,7 +5002,7 @@ function openPdfViewer(l, blob) {
       for (let n = 1; n <= numPages; n++) {
         const el = document.createElement('div');
         el.className = 'pdf-page'; el.dataset.n = n;
-        const p = { n, el, canvas: null, textLayer: null, vp: null, annCanvas: null, notesEl: null, task: null, rendered: false, rendering: false, wanted: false, bw: 0, bh: 0, renderGen: -1 };
+        const p = { n, el, canvas: null, textLayer: null, vp: null, annCanvas: null, tapesEl: null, notesEl: null, task: null, rendered: false, rendering: false, wanted: false, bw: 0, bh: 0, renderGen: -1 };
         el.__p = p;
         pagesEl.appendChild(el);
         pages.push(p);
