@@ -300,12 +300,7 @@ select.input{cursor:pointer;padding-inline-end:.5rem}
 .seg button+button{border-inline-start:var(--bw) solid var(--border)}
 .seg button.on{background:var(--mint);color:var(--ink-accent)}
 :root[data-theme="dark"] .seg button.on{color:#CCFBF1}
-.seg button[data-val="board"].on{background:var(--purple);color:var(--ink-accent)}
-:root[data-theme="dark"] .seg button[data-val="board"].on{color:#F3E8FF}
-.seg button[data-val="timeline"].on{background:var(--mint);color:var(--ink-accent)}
-:root[data-theme="dark"] .seg button[data-val="timeline"].on{color:#CCFBF1}
-.seg button[data-val="day"].on{background:var(--coral);color:var(--ink-accent)}
-:root[data-theme="dark"] .seg button[data-val="day"].on{color:#FFE4E6}
+
 
 /* ---------- Lecture card ---------- */
 .lec{display:flex;flex-direction:column;overflow:hidden;position:relative;content-visibility:auto;contain-intrinsic-size:auto 230px}
@@ -1121,7 +1116,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* نقش هندسي خفيف ومتناسق فوق لون المادة + تحويل ألوان المواد السبعة لألوان غامقة فخمة بالوضع الليلي */
-.subj,.subj-card .top,.subj-head,.lec .strip,.viewer-head,.swatch,.sch-ticket-top,.sch-ticket-ic,.sch-tl-ev,.sch-day-accent{
+.subj,.subj-card .top,.subj-head,.lec .strip,.viewer-head,.swatch,.sch-ticket-top,.sch-ticket-ic{
   position:relative;
   background-color:var(--c);
 }
@@ -1132,16 +1127,13 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 :root[data-theme="dark"] .viewer-head,
 :root[data-theme="dark"] .swatch,
 :root[data-theme="dark"] .sch-ticket-top,
-:root[data-theme="dark"] .sch-ticket-ic,
-:root[data-theme="dark"] .sch-tl-ev,
-:root[data-theme="dark"] .sch-day-accent{
+:root[data-theme="dark"] .sch-ticket-ic{
   background-color:var(--cd, var(--c));
 }
 :root[data-theme="dark"] .subj,
 :root[data-theme="dark"] .subj-head,
 :root[data-theme="dark"] .swatch,
-:root[data-theme="dark"] .sch-ticket-ic,
-:root[data-theme="dark"] .sch-tl-ev{
+:root[data-theme="dark"] .sch-ticket-ic{
   border-color:var(--cb, var(--border));
 }
 :root[data-theme="dark"] [data-pat="dots"]{--cd:#6B460B;--cb:#9C6A19}
@@ -1234,7 +1226,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 }
 
 /* =====================================================================
-   صفحة الجدول الدراسي الإبداعي (Creative University Planner — v32)
+   صفحة الجدول الدراسي الإبداعي (Day Cards Planner — v37)
    ===================================================================== */
 /* تنسيق الوقت الذري — يمنع انعكاس ص/م أو التفاف الأسطر نهائياً */
 .sch-time-range{
@@ -1305,6 +1297,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 }
 .sch-hero-art svg{width:100%;height:100%;display:block}
 .sch-hero-content{position:relative;z-index:2;display:flex;flex-direction:column;gap:.65rem}
+.sch-hero-toprow{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
 .sch-hero-kicker{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .sch-hero h1{font-size:clamp(1.5rem,3.6vw,2.25rem);font-weight:900;line-height:1.18;overflow-wrap:anywhere}
 .sch-hero .sub{font-size:.94rem;font-weight:700;opacity:.9;max-width:56ch}
@@ -1314,25 +1307,25 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .sch-hero-acts .btn{border-color:var(--accent-border);box-shadow:4px 4px 0 var(--accent-shadow)}
 .sch-hero-acts .btn:hover{box-shadow:1px 1px 0 var(--accent-shadow)}
 
-/* شريط إيقاع الأسبوع المصغّر (Weekly Rhythm Strip) */
+/* شريط إيقاع الأسبوع المصغّر (ينقل بسلاسة لعمود أي يوم عند الضغط) */
 .sch-rhythm{
-  margin-top:.9rem;padding:.55rem .75rem;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;
+  margin-top:.95rem;padding:.55rem .75rem;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;
   background:var(--surface);border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);border-radius:2px;
 }
 .sch-rhythm-lbl{font-size:.8rem;font-weight:900;color:var(--muted);white-space:nowrap}
 .sch-rhythm-days{display:flex;gap:.4rem;flex:1;flex-wrap:wrap}
 .sch-rhythm-pill{
   flex:1 1 78px;display:flex;align-items:center;justify-content:space-between;gap:.35rem;
-  padding:.28rem .58rem;background:var(--surface-2);color:var(--ink);
+  padding:.3rem .58rem;background:var(--surface-2);color:var(--ink);
   border:2px solid var(--border);border-inline-start:5px solid var(--c,var(--blue));
-  border-radius:2px;cursor:pointer;font-size:.78rem;font-weight:900;
+  border-radius:2px;cursor:pointer;font-size:.79rem;font-weight:900;
   transition:transform .08s,background-color .1s,box-shadow .08s;
 }
 .sch-rhythm-pill:hover{transform:translate(-1px,-1px);box-shadow:2px 2px 0 var(--shadow)}
 .sch-rhythm-pill.is-today{background:var(--yellow);color:var(--ink-accent)}
 :root[data-theme="dark"] .sch-rhythm-pill.is-today{background:#6B460B;color:#FEF3C7;border-color:#9C6A19}
 .sch-rhythm-dots{display:inline-flex;gap:3px;align-items:center}
-.sch-rhythm-dots i{width:7px;height:7px;border-radius:1px;border:1.5px solid #000;background:var(--dc,#00F5D4);display:block}
+.sch-rhythm-dots i{width:7px;height:7px;border-radius:1.5px;border:1.5px solid #000;background:var(--dc,#00F5D4);display:block}
 .sch-rhythm-dots .empty-dash{opacity:.38;font-weight:900;font-size:.74rem}
 
 /* بطاقة الحالة الحية (الآن / القادم) */
@@ -1345,14 +1338,9 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .sch-now-prog{width:100%;height:9px;border:2px solid var(--border);background:var(--surface-2);border-radius:2px;overflow:hidden;margin-top:.25rem}
 .sch-now-prog>i{display:block;height:100%;background:linear-gradient(90deg,#10B981,#00F5D4);transition:width .3s ease}
 
-/* شريط التبديل النظيف بين طرق العرض الـ 3 (بدون أزرار مكررة) */
-.sch-bar{
-  margin:1.15rem 0 1rem;display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;
-}
-.sch-bar-grp{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
-
-/* ---------- 2) العرض الإبداعي الأول: أعمدة الأيام الفنية (Board View) ---------- */
+/* ---------- 2) بطاقات الأيام الفنية (Day Cards Board) ---------- */
 .sch-board{
+  margin-top:1.15rem;
   display:grid;gap:1rem;
   grid-template-columns:repeat(var(--sch-cols,5), minmax(215px, 1fr));
   align-items:start;
@@ -1361,7 +1349,8 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 .sch-col{
   display:flex;flex-direction:column;min-height:360px;
   background:var(--surface);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);
-  border-radius:2px;overflow:hidden;position:relative;
+  border-radius:2px;overflow:hidden;position:relative;scroll-margin-top:80px;
+  transition:outline-color .2s ease,box-shadow .2s ease;
 }
 .sch-col.is-today{
   box-shadow:6px 6px 0 var(--shadow), 0 0 0 2px var(--yellow);
@@ -1369,6 +1358,9 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 :root[data-theme="dark"] .sch-col.is-today{
   border-color:#C68A1E;
   box-shadow:6px 6px 0 var(--shadow), 0 0 0 1px rgba(251,191,36,.35);
+}
+.sch-col.is-flash{
+  outline:3px solid var(--mint);outline-offset:3px;
 }
 .sch-col-head{
   padding:.72rem .8rem;border-bottom:var(--bw) solid var(--border);
@@ -1486,149 +1478,9 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
   text-align:center;gap:.5rem;padding:1.4rem .6rem;color:var(--muted);
 }
-.sch-col-empty svg{width:56px;height:56px;opacity:.75}
+.sch-col-empty svg{width:56px;height:56px;opacity:.75;flex:none}
 .sch-col-empty span{font-size:.82rem;font-weight:800}
 .sch-col-empty .btn{margin-top:.2rem}
-
-/* ---------- 3) العرض الإبداعي الثاني: الخط الزمني الحقيقي (Pro Timeline) ---------- */
-.sch-tl-wrap{
-  overflow-x:auto;-webkit-overflow-scrolling:touch;
-  background:var(--surface);border:var(--bw) solid var(--border);box-shadow:6px 6px 0 var(--shadow);
-  border-radius:2px;
-}
-.sch-tl{
-  min-width:700px;display:flex;flex-direction:column;
-}
-.sch-tl-head{
-  display:grid;grid-template-columns:86px repeat(var(--sch-cols,5), minmax(0,1fr));
-  border-bottom:var(--bw) solid var(--border);background:var(--surface-2);position:sticky;top:0;z-index:5;
-}
-.sch-tl-hcell{
-  padding:.65rem .4rem;text-align:center;font-weight:900;font-size:.92rem;
-  border-inline-start:2px solid var(--border);position:relative;
-}
-.sch-tl-hcell:first-child{border-inline-start:0;background:var(--blue);color:var(--ink-accent)}
-:root[data-theme="dark"] .sch-tl-hcell:first-child{color:#DBEAFE}
-.sch-tl-hcell.is-today{background:var(--yellow);color:var(--ink-accent)}
-:root[data-theme="dark"] .sch-tl-hcell.is-today{background:#6B460B;color:#FEF3C7}
-.sch-tl-body{
-  display:grid;grid-template-columns:86px repeat(var(--sch-cols,5), minmax(0,1fr));
-  position:relative;
-}
-.sch-tl-hours{
-  display:flex;flex-direction:column;background:var(--surface-2);
-}
-.sch-tl-hr{
-  height:74px;display:flex;align-items:flex-start;justify-content:center;
-  padding-top:6px;border-bottom:1.5px dashed var(--border);
-  font-size:.76rem;font-weight:900;color:var(--muted);
-}
-.sch-tl-daycol{
-  position:relative;border-inline-start:2px solid var(--border);
-  background:var(--surface);
-}
-.sch-tl-daycol.is-today{background:rgba(255,222,0,.07)}
-:root[data-theme="dark"] .sch-tl-daycol.is-today{background:rgba(251,191,36,.05)}
-.sch-tl-slot{
-  height:74px;border-bottom:1.5px dashed rgba(128,128,128,.28);position:relative;
-  cursor:pointer;transition:background-color .1s;
-}
-.sch-tl-slot:hover{background:rgba(0,245,212,.12)}
-.sch-tl-slot:hover::after{
-  content:"+ إضافة";position:absolute;inset:0;display:grid;place-items:center;
-  font-size:.74rem;font-weight:900;color:var(--muted);pointer-events:none;
-}
-/* مؤشر الوقت الحالي المتحرك داخل الخط الزمني */
-.sch-tl-now{
-  position:absolute;left:0;right:0;height:2.5px;background:#EF4444;z-index:6;pointer-events:none;
-  box-shadow:0 0 8px rgba(239,68,68,.55);
-}
-.sch-tl-now::before{
-  content:"";position:absolute;top:-4px;inset-inline-start:-5px;width:10px;height:10px;
-  border-radius:50%;background:#EF4444;border:2px solid var(--surface);
-}
-.sch-tl-ev{
-  position:absolute;z-index:4;padding:.38rem .48rem;overflow:hidden;
-  background-color:var(--c);color:var(--ink-accent);
-  border:2.5px solid var(--border);box-shadow:3px 3px 0 var(--shadow);border-radius:2px;
-  display:flex;flex-direction:column;gap:.18rem;cursor:pointer;
-  transition:transform .08s,box-shadow .08s,z-index .08s;
-}
-:root[data-theme="dark"] .sch-tl-ev{background-color:var(--cd, var(--c));border-color:var(--cb, var(--border))}
-.sch-tl-ev:hover{transform:translate(1px,1px);box-shadow:1px 1px 0 var(--shadow);z-index:8}
-.sch-tl-ev.is-now{outline:3px solid #10B981;outline-offset:1px;z-index:7}
-.sch-tl-ev-top{display:flex;align-items:center;gap:.3rem;font-weight:900;font-size:.82rem;line-height:1.2}
-.sch-tl-ev-top span.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.sch-tl-ev-time{font-size:.7rem;font-weight:800;opacity:.92}
-.sch-tl-ev-sub{display:flex;gap:.25rem;flex-wrap:wrap;margin-top:auto}
-.sch-tl-ev-sub .sch-pill{font-size:.66rem;padding:.02rem .3rem}
-
-/* ---------- 4) العرض الإبداعي الثالث: عرض اليوم (ممتاز للموبايل) ---------- */
-.sch-day-tabs{
-  display:flex;gap:.48rem;overflow-x:auto;padding:.2rem .1rem .55rem;margin-bottom:.75rem;
-  -webkit-overflow-scrolling:touch;scrollbar-width:thin;
-}
-.sch-day-tab{
-  position:relative;overflow:hidden;
-  flex:1 0 auto;min-width:92px;cursor:pointer;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.16rem;
-  padding:.58rem .65rem .48rem;background:var(--surface);color:var(--ink);
-  border:var(--bw) solid var(--border);box-shadow:4px 4px 0 var(--shadow);border-radius:2px;
-  font-weight:900;font-size:.9rem;transition:transform .08s,box-shadow .08s,background-color .12s;
-}
-.sch-day-tab::before{
-  content:"";position:absolute;top:0;left:0;right:0;height:5px;background:var(--c,var(--blue));
-  transition:opacity .12s;
-}
-.sch-day-tab:hover{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--shadow)}
-.sch-day-tab.on{
-  background:var(--c,var(--mint));color:var(--ink-accent);
-  transform:translate(3px,3px);box-shadow:1px 1px 0 var(--shadow);
-  outline:var(--bw) solid var(--border);outline-offset:2px;
-}
-.sch-day-tab.on::before{opacity:0}
-:root[data-theme="dark"] .sch-day-tab.on{
-  background:var(--cd,var(--mint));color:#F8FAFC;border-color:var(--cb,var(--border));
-  outline-color:var(--cb,var(--border));
-}
-.sch-day-tab.is-today:not(.on){
-  background:var(--surface-2);
-}
-.sch-day-tab .day-today-tag{
-  font-size:.64rem;font-weight:900;padding:0 .35rem;border-radius:2px;
-  background:var(--coral);color:#fff;border:1.5px solid #000;line-height:1.4;
-}
-.sch-day-tab.on .day-today-tag{background:var(--surface);color:var(--ink);border-color:var(--accent-border)}
-.sch-day-tab small{font-size:.72rem;font-weight:800;opacity:.88}
-
-.sch-agenda{display:flex;flex-direction:column;gap:.8rem}
-.sch-agenda-card{
-  display:flex;align-items:stretch;overflow:hidden;
-  background:var(--surface);border:var(--bw) solid var(--border);box-shadow:5px 5px 0 var(--shadow);border-radius:2px;
-}
-.sch-agenda-card.is-now{outline:3px solid #10B981;outline-offset:2px}
-.sch-agenda-side{
-  width:116px;flex:none;padding:.75rem .45rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.24rem;
-  color:var(--ink-accent);border-inline-end:var(--bw) solid var(--border);text-align:center;
-}
-.sch-agenda-side .ic-big{font-size:1.55rem;line-height:1}
-.sch-agenda-side .tm{font-size:.8rem;font-weight:900;line-height:1.35;display:flex;flex-direction:column;align-items:center}
-.sch-agenda-side .dur{
-  font-size:.68rem;font-weight:900;padding:.04rem .36rem;border-radius:2px;
-  background:var(--surface);color:var(--ink);border:1.5px solid var(--accent-border);
-}
-.sch-agenda-body{
-  flex:1;min-width:0;padding:.78rem .88rem;display:flex;flex-direction:column;gap:.42rem;
-}
-.sch-agenda-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem}
-.sch-agenda-head h3{font-size:1.08rem;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
-.sch-agenda-meta{display:flex;gap:.55rem;flex-wrap:wrap;font-size:.83rem;font-weight:700;color:var(--muted)}
-.sch-agenda-meta span{display:inline-flex;align-items:center;gap:.26rem}
-.sch-agenda-note{
-  font-size:.83rem;font-weight:700;padding:.38rem .6rem;background:var(--surface-2);
-  border-inline-start:3px solid var(--border);color:var(--ink);overflow-wrap:anywhere;
-}
-.sch-agenda-acts{display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.12rem}
 
 /* عناصر نموذج إضافة/تعديل الحصة وإعدادات الجدول */
 .sch-form-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
@@ -1654,9 +1506,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 }
 
 /* عناصر مساعدة للعرض المتجاوب (كمبيوتر مقابل موبايل) */
-.sch-hero-toprow{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-.sch-hero-mob-icacts,.sch-fmt-chip,.sch-mob-fab,.sch-bar .m-short,.sch-tab-name .d-short,.sch-tab-dots{display:none}
-.sch-tab-name{display:inline-flex;align-items:center;gap:.3rem}
+.sch-hero-mob-icacts,.sch-fmt-chip,.sch-mob-fab{display:none}
 
 @media (max-width:860px){
   .sch-hero{padding-inline-end:1.25rem}
@@ -1665,15 +1515,16 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 }
 
 /* =====================================================================
-   تجربة الموبايل الاحترافية لصفحة الجدول الدراسي (<= 700px — v34)
-   - هيرو مضغوط بسطرين + أزرار أيقونات سريعة بالزاوية
-   - إخفاء إيقاع الأسبوع المكرر ودمج نقاطه الملونة داخل شريط الأيام مباشرة
-   - شريط أيام متماثل بصف واحد مثل التطبيقات الأصلية + زر عائم بمتناول الإبهام
+   تجربة الموبايل لبطاقات الأيام فقط (<= 700px — v37)
+   - هيرو مضغوط بسطرين + أيقونات سريعة بالزاوية + زر 12/24 مدمج
+   - شريط قفز سريع للأيام بصف واحد متساوي + نقاط ملونة للحصص
+   - بطاقات الأيام بعرض كامل مرتبة عمودياً (والأيام الفارغة مضغوطة أنيقة)
+   - زر عائم بمتناول الإبهام لإضافة حصة جديدة
    ===================================================================== */
 @media (max-width:700px){
   .sch-page{padding-bottom:4.8rem}
 
-  /* 1) هيرو مضغوط وأنيق بدون زحمة أو نص طويل */
+  /* 1) هيرو مضغوط وأنيق بدون زحمة */
   .sch-hero{padding:.85rem .9rem;box-shadow:5px 5px 0 var(--shadow)}
   .sch-hero-content{gap:.42rem}
   .sch-hero-toprow{flex-wrap:nowrap;align-items:center}
@@ -1708,88 +1559,54 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   }
   :root[data-theme="dark"] .sch-fmt-chip{color:#F3E8FF!important;border-color:#743CA3!important}
 
-  /* 2) إخفاء صندوق إيقاع الأسبوع المكرر (دمجنا نقاطه داخل شريط الأيام!) */
-  .sch-rhythm{display:none}
+  /* 2) شريط القفز السريع للأيام بصف واحد متساوي بدون 2-2-1 */
+  .sch-rhythm{
+    margin-top:.72rem;padding:.4rem;gap:0;
+    background:transparent;border:0;box-shadow:none;
+  }
+  .sch-rhythm-lbl{display:none}
+  .sch-rhythm-days{
+    display:grid;width:100%;
+    grid-template-columns:repeat(var(--sch-cols,5), minmax(52px, 1fr));
+    gap:.34rem;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;
+  }
+  .sch-rhythm-days::-webkit-scrollbar{display:none}
+  .sch-rhythm-pill{
+    flex:none;flex-direction:column;align-items:center;justify-content:center;gap:.22rem;
+    padding:.45rem .2rem .36rem;border-inline-start:2px solid var(--border);
+    border-top:4px solid var(--c,var(--blue));box-shadow:3px 3px 0 var(--shadow);
+    font-size:.78rem;line-height:1.15;background:var(--surface);
+  }
+  .sch-rhythm-pill:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow)}
+  .sch-rhythm-dots{min-height:8px;justify-content:center}
 
   /* 3) بطاقة الآن / القادم مضغوطة */
   .sch-now-card{
-    margin-top:.7rem;padding:.72rem .8rem;gap:.65rem;box-shadow:4px 4px 0 var(--shadow);
+    margin-top:.65rem;padding:.72rem .8rem;gap:.65rem;box-shadow:4px 4px 0 var(--shadow);
   }
   .home-sch-dot{width:40px;height:40px;font-size:1.25rem}
   .home-sch-title{font-size:.98rem}
   .home-sch-meta{font-size:.76rem;gap:.4rem}
 
-  /* 4) شريط التبديل بصف واحد أنيق بدون زر 12 ساعة المعلّق */
-  .sch-bar{margin:.75rem 0 .7rem;gap:.4rem}
-  .sch-bar-grp{width:100%}
-  .sch-bar-desk-fmt{display:none}
-  .sch-bar .seg{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));box-shadow:4px 4px 0 var(--shadow)}
-  .sch-bar .seg button{
-    padding:.48rem .25rem;min-height:42px;font-size:.86rem;font-weight:900;
-    display:inline-flex;align-items:center;justify-content:center;gap:.26rem;
-  }
-  .sch-bar .m-full{display:none}
-  .sch-bar .m-short{display:inline}
-
-  /* 5) شريط الأيام المتماثل بصف واحد + نقاط ملونة للحصص (بدون 2-2-1!) */
-  .sch-day-tabs{
-    display:grid;
-    grid-template-columns:repeat(var(--sch-cols,5), minmax(54px, 1fr));
-    gap:.36rem;overflow-x:auto;padding:.15rem .1rem .45rem;margin-bottom:.65rem;
-    scrollbar-width:none;
-  }
-  .sch-day-tabs::-webkit-scrollbar{display:none}
-  .sch-day-tab{
-    min-width:0;padding:.48rem .2rem .38rem;gap:.22rem;
-    box-shadow:3px 3px 0 var(--shadow);border-width:2.5px;
-  }
-  .sch-day-tab::before{height:4px}
-  .sch-day-tab.on{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--shadow);outline-offset:1px;outline-width:2px}
-  .sch-tab-name{flex-direction:column;gap:.12rem;font-size:.82rem;line-height:1.15}
-  .sch-tab-name .d-full{display:none}
-  .sch-tab-name .d-short{display:inline}
-  .sch-day-tab .day-today-tag{
-    font-size:.58rem;padding:0 .26rem;line-height:1.3;border-width:1.5px;
-  }
-  .sch-tab-cnt{display:none}
-  .sch-tab-dots{
-    display:inline-flex;align-items:center;justify-content:center;gap:3px;min-height:8px;margin-top:.08rem;
-  }
-  .sch-tab-dots i{
-    width:7px;height:7px;border-radius:1.5px;border:1.5px solid #000;background:var(--dc,#00F5D4);display:block;
-  }
-  .sch-tab-dots.is-empty i{
-    width:12px;height:3px;border:0;border-radius:2px;background:currentColor;opacity:.28;
-  }
-
-  /* 6) بطاقات عرض اليوم وحالة الفراغ بتناسق موبايل أصلي */
-  .sch-agenda{gap:.65rem}
-  .sch-agenda-card{box-shadow:4px 4px 0 var(--shadow)}
-  .sch-agenda-side{width:88px;padding:.58rem .32rem;gap:.18rem}
-  .sch-agenda-side .ic-big{font-size:1.35rem}
-  .sch-agenda-side .tm{font-size:.74rem}
-  .sch-agenda-side .dur{font-size:.64rem;padding:.02rem .28rem}
-  .sch-agenda-body{padding:.65rem .72rem;gap:.34rem}
-  .sch-agenda-head h3{font-size:.98rem}
-  .sch-agenda-meta{font-size:.78rem;gap:.42rem}
-  .sch-agenda-acts .btn-sm{min-height:36px;padding:.24rem .55rem;font-size:.82rem}
-  .sch-agenda-acts .btn-icon{min-width:36px;width:36px;height:36px}
-
-  .sch-page .empty{
-    padding:1.35rem 1rem;gap:.55rem;box-shadow:5px 5px 0 var(--shadow);
-  }
-  .sch-page .empty h3{font-size:1.15rem}
-  .sch-page .empty p{font-size:.84rem;line-height:1.5}
-  .sch-page .empty .btn-lg{padding:.55rem 1rem;font-size:.92rem}
-
-  /* 7) عرض الأسبوع (Board) بسلاسة سحب أفقية على الموبايل */
+  /* 4) بطاقات الأيام بعرض كامل مرتبة عمودياً (بدون تمرير أفقي متعب) */
   .sch-board{
-    grid-template-columns:repeat(var(--sch-cols,5), minmax(78vw, 285px));
-    gap:.75rem;scroll-snap-type:x proximity;padding-bottom:.6rem;
+    margin-top:.75rem;
+    grid-template-columns:minmax(0, 1fr);
+    gap:.8rem;overflow:visible;padding-bottom:.2rem;
   }
-  .sch-col{scroll-snap-align:start;min-height:300px;box-shadow:5px 5px 0 var(--shadow)}
+  .sch-col{min-height:0;box-shadow:5px 5px 0 var(--shadow)}
+  .sch-col-head{padding:.6rem .75rem}
+  .sch-col-body{padding:.6rem;gap:.55rem}
+  .sch-col.is-empty .sch-col-body{padding:.48rem .68rem}
+  .sch-col-empty{
+    flex-direction:row;justify-content:space-between;text-align:start;
+    padding:.1rem 0;gap:.55rem;
+  }
+  .sch-col-empty svg{width:30px;height:30px}
+  .sch-col-empty span{flex:1;font-size:.82rem}
+  .sch-col-empty .btn{margin-top:0;min-height:34px;padding:.2rem .55rem;font-size:.78rem}
 
-  /* 8) زر الإضافة العائم بمتناول الإبهام (Floating Neo-Brutalism Pill) */
+  /* 5) زر الإضافة العائم بمتناول الإبهام */
   .sch-mob-fab{
     display:inline-flex;align-items:center;gap:.4rem;
     position:fixed;inset-inline-end:max(14px,env(safe-area-inset-right,0px));
@@ -1870,7 +1687,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
 </div>
 
 <script src="./js/drive-config.js"></script>
-<script src="./js/drive-sync.js"></script>
+<script src="./js/drive-sync.js?v=37"></script>
 <script src="./js/holiday-xmas.js" defer></script>
 <script>
 (() => {
@@ -2620,12 +2437,17 @@ function sanitizeSchedule(raw) {
         kind,
         color: safeColor(it.color),
         icon: Array.from(String(it.icon || '').trim()).slice(0, 3).join('') || '📘',
-        note: String(it.note || '').trim().slice(0, 160)
+        note: String(it.note || '').trim().slice(0, 160),
+        updatedAt: Number(it.updatedAt) || Number(raw.updatedAt) || 0
       });
     }
   }
   items.sort((a, b) => (timeToMin(a.start) - timeToMin(b.start)) || (timeToMin(a.end) - timeToMin(b.end)));
-  return { version: 1, title, subtitle, days, timeFormat, items, updatedAt: Number(raw.updatedAt) || 0 };
+  return {
+    version: 1, title, subtitle, days, timeFormat, items,
+    updatedAt: Number(raw.updatedAt) || 0,
+    settingsUpdatedAt: Number(raw.settingsUpdatedAt) || 0
+  };
 }
 
 function loadScheduleFromStorage() {
@@ -2646,7 +2468,6 @@ function saveSchedule(nextSch, silent, fromSync) {
 
 // تهيئة حالة الجدول ضمن state
 state.schedule = loadScheduleFromStorage();
-state.schViewMode = null; // null = تلقائي ('board' للكمبيوتر، 'day' للموبايل) | 'board' | 'timeline' | 'day'
 state.schDay = null;
 
 function resolveClassMeta(it) {
@@ -2657,11 +2478,6 @@ function resolveClassMeta(it) {
     icon: s ? (s.icon || '📘') : (it.icon || '📘'),
     subject: s
   };
-}
-
-function getScheduleViewMode() {
-  if (state.schViewMode === 'board' || state.schViewMode === 'timeline' || state.schViewMode === 'day') return state.schViewMode;
-  return window.matchMedia('(max-width:760px)').matches ? 'day' : 'board';
 }
 
 function getSelectedScheduleDay() {
@@ -2745,40 +2561,19 @@ function homeScheduleStripHtml() {
     </section>`;
 }
 
-/* حساب توزيع الحصص المتقاطعة جنباً إلى جنب في عرض الخط الزمني */
-function layoutDayTimelineItems(dayItems) {
-  const sorted = dayItems.slice().sort((a, b) => (timeToMin(a.start) - timeToMin(b.start)) || (timeToMin(b.end) - timeToMin(a.end)));
-  const placed = [];
-  let cluster = [];
-  let clusterEnd = -1;
-  const flushCluster = () => {
-    if (!cluster.length) return;
-    const cols = [];
-    cluster.forEach(item => {
-      const sM = timeToMin(item.start);
-      let cIdx = cols.findIndex(endT => endT <= sM);
-      if (cIdx < 0) { cIdx = cols.length; cols.push(0); }
-      cols[cIdx] = timeToMin(item.end);
-      item._col = cIdx;
-    });
-    const totalCols = Math.max(1, cols.length);
-    cluster.forEach(item => { item._cols = totalCols; placed.push(item); });
-    cluster = [];
-    clusterEnd = -1;
-  };
-  for (const it of sorted) {
-    const sM = timeToMin(it.start), eM = timeToMin(it.end);
-    if (cluster.length && sM >= clusterEnd) flushCluster();
-    cluster.push({ ...it });
-    if (eM > clusterEnd) clusterEnd = eM;
-  }
-  flushCluster();
-  return placed;
+function scrollToScheduleDayCol(dayNum) {
+  const col = document.querySelector(`.sch-col[data-sch-col="${dayNum}"]`);
+  if (!col) return;
+  const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try { col.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start', inline: 'nearest' }); } catch (e) {}
+  col.classList.remove('is-flash');
+  void col.offsetWidth;
+  col.classList.add('is-flash');
+  setTimeout(() => col.classList.remove('is-flash'), 1100);
 }
 
 function scheduleView() {
   const sch = state.schedule;
-  const mode = getScheduleViewMode();
   const today = new Date().getDay();
   const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
   const totalClasses = sch.items.length;
@@ -2815,17 +2610,18 @@ function scheduleView() {
           <button class="btn btn-sm btn-yellow" data-sch="png" ${totalClasses ? '' : 'disabled'} title="حفظ الجدول كبوستر PNG عالي الدقة">${SCH_IMG_SVG} حفظ صورة</button>
           <button class="btn btn-sm btn-mint" data-sch="share-menu">${ic('share-2')} مشاركة / استيراد</button>
           <button class="btn btn-sm" data-sch="settings">${SCH_GEAR_SVG} إعدادات</button>
+          <button class="btn btn-sm" data-sch="toggle-fmt" title="تبديل صيغة الوقت بين 12 ساعة و 24 ساعة">${SCH_CLOCK_SVG} نظام ${sch.timeFormat === '24' ? '24 ساعة' : '12 ساعة'}</button>
         </div>
       </div>
     </section>`;
 
-  // شريط إيقاع الأسبوع البصري (يظهر التوزيع اللوني للأسبوع)
+  // 2) شريط إيقاع الأسبوع البصري (ينقل بسلاسة إلى بطاقة أي يوم)
   const rhythmPills = sch.days.map(d => {
     const itemsD = sch.items.filter(it => it.day === d);
     const dots = itemsD.length
-      ? itemsD.slice(0, 5).map(it => `<i style="--dc:${resolveClassMeta(it).color}"></i>`).join('')
+      ? itemsD.slice(0, 4).map(it => `<i style="--dc:${resolveClassMeta(it).color}"></i>`).join('')
       : '<span class="empty-dash">—</span>';
-    return `<button type="button" class="sch-rhythm-pill ${d === today ? 'is-today' : ''}" style="--c:${SCH_DAY_NAMES[d].accent}" data-sch="jump-day" data-val="${d}" title="${esc(SCH_DAY_NAMES[d].full)}: ${itemsD.length} حصة">
+    return `<button type="button" class="sch-rhythm-pill ${d === today ? 'is-today' : ''}" style="--c:${SCH_DAY_NAMES[d].accent}" data-sch="jump-day" data-val="${d}" title="انتقل إلى ${esc(SCH_DAY_NAMES[d].full)} (${itemsD.length} حصة)">
       <span>${esc(SCH_DAY_NAMES[d].short)}</span>
       <span class="sch-rhythm-dots">${dots}</span>
     </button>`;
@@ -2833,10 +2629,10 @@ function scheduleView() {
   const rhythmHtml = `
     <div class="sch-rhythm" aria-label="توزيع الحصص خلال الأسبوع">
       <span class="sch-rhythm-lbl">إيقاع الأسبوع</span>
-      <div class="sch-rhythm-days">${rhythmPills}</div>
+      <div class="sch-rhythm-days" style="--sch-cols:${sch.days.length}">${rhythmPills}</div>
     </div>`;
 
-  // 2) بطاقة الحالة الحية (الآن / القادم)
+  // 3) بطاقة الحالة الحية (الآن / القادم)
   const live = getLiveScheduleStatus();
   let nowHtml = '';
   if (live) {
@@ -2894,232 +2690,75 @@ function scheduleView() {
     }
   }
 
-  // 3) شريط تبديل العرض الـ 3 (نظيف بسطر واحد بدون تكرار)
-  const bar = `
-    <div class="sch-bar">
-      <div class="sch-bar-grp">
-        <div class="seg" role="group" aria-label="طريقة عرض الجدول">
-          <button type="button" data-sch="mode" data-val="day" class="${mode === 'day' ? 'on' : ''}">📱 <span class="m-full">عرض اليوم</span><span class="m-short">اليوم</span></button>
-          <button type="button" data-sch="mode" data-val="board" class="${mode === 'board' ? 'on' : ''}">✨ <span class="m-full">بطاقات الأيام</span><span class="m-short">الأسبوع</span></button>
-          <button type="button" data-sch="mode" data-val="timeline" class="${mode === 'timeline' ? 'on' : ''}">🕒 <span class="m-full">الخط الزمني</span><span class="m-short">الزمني</span></button>
-        </div>
-      </div>
-      <div class="sch-bar-grp sch-bar-desk-fmt">
-        <button type="button" class="btn btn-sm" data-sch="toggle-fmt" title="تبديل صيغة الوقت بين 12 ساعة و 24 ساعة">${SCH_CLOCK_SVG} نظام ${sch.timeFormat === '24' ? '24 ساعة' : '12 ساعة'}</button>
-      </div>
-    </div>`;
-
-  let bodyHtml = '';
-
-  if (mode === 'board') {
-    const colsHtml = sch.days.map(d => {
-      const isT = d === today;
-      const dayItems = sch.items.filter(it => it.day === d).sort((a, b) => timeToMin(a.start) - timeToMin(b.start));
-      let inner = '';
-      if (dayItems.length) {
-        dayItems.forEach((it, idxI) => {
-          if (idxI > 0) {
-            const gap = timeToMin(it.start) - timeToMin(dayItems[idxI - 1].end);
-            if (gap >= 15) {
-              inner += `<div class="sch-gap-pill">☕ استراحة ${esc(fmtMinutesDiff(gap))}</div>`;
-            }
-          }
-          const meta = resolveClassMeta(it);
-          const pat = patternForColor(meta.color);
-          const kInfo = SCH_KINDS[it.kind] || SCH_KINDS.lecture;
-          const isNow = isT && nowMin >= timeToMin(it.start) && nowMin < timeToMin(it.end);
-          inner += `
-            <article class="sch-ticket ${isNow ? 'is-now' : ''}" data-sch="edit" data-id="${esc(it.id)}" role="button" tabindex="0" aria-label="${esc(meta.title)}">
-              <div class="sch-ticket-top" data-pat="${pat}" style="--c:${meta.color}">
-                ${fmtRangeHtml(it.start, it.end)}
-                <span class="sch-ticket-dur">${esc(fmtDuration(it.start, it.end))}</span>
-              </div>
-              <div class="sch-ticket-body">
-                <div class="sch-ticket-head">
-                  <span class="sch-ticket-ic" data-pat="${pat}" style="--c:${meta.color}" aria-hidden="true">${esc(meta.icon)}</span>
-                  <div class="sch-ticket-title">${esc(meta.title)}</div>
-                </div>
-                <div class="sch-ticket-meta">
-                  <span class="sch-pill ${kInfo.cls}">${esc(kInfo.label)}</span>
-                  ${it.room ? `<span class="sch-pill">📍 ${esc(it.room)}</span>` : ''}
-                  ${it.teacher ? `<span class="sch-pill">👤 ${esc(it.teacher)}</span>` : ''}
-                </div>
-                ${it.note ? `<div class="sch-ticket-note" style="--c:${meta.color}">${esc(it.note)}</div>` : ''}
-              </div>
-              <div class="sch-ticket-foot">
-                ${meta.subject
-                  ? `<a class="sch-link-btn" href="#/subject/${encodeURIComponent(meta.subject.id)}" data-stop="1">${ic('book-open')} المحاضرات</a>`
-                  : `<span style="font-size:.72rem;font-weight:800;color:var(--muted)">${isNow ? '🟢 جارية الآن' : 'حصة مجدولة'}</span>`}
-                <button type="button" class="sch-edit-mini" data-sch="edit" data-id="${esc(it.id)}" aria-label="تعديل الحصة" title="تعديل أو حذف">${ic('pencil')}</button>
-              </div>
-            </article>`;
-        });
-      } else {
-        inner = `
-          <div class="sch-col-empty">
-            ${SCH_EMPTY_CUP_SVG}
-            <span>لا توجد محاضرات</span>
-            <button type="button" class="btn btn-sm" data-sch="add" data-day="${d}">${ic('plus')} إضافة حصة</button>
-          </div>`;
-      }
-      return `
-        <section class="sch-col ${isT ? 'is-today' : ''}">
-          <header class="sch-col-head" style="--day-c:${SCH_DAY_NAMES[d].accent}">
-            <div class="sch-col-title">
-              <span>${esc(SCH_DAY_NAMES[d].full)}</span>
-              ${isT ? '<span class="sch-today-pill">اليوم</span>' : ''}
-            </div>
-            <div class="sch-col-sub">
-              ${dayItems.length ? `<span class="badge mono">${dayItems.length}</span>` : ''}
-              <button type="button" class="sch-col-add-ic" data-sch="add" data-day="${d}" title="إضافة حصة ليوم ${esc(SCH_DAY_NAMES[d].full)}" aria-label="إضافة حصة ليوم ${esc(SCH_DAY_NAMES[d].full)}">${ic('plus')}</button>
-            </div>
-          </header>
-          <div class="sch-col-body">${inner}</div>
-        </section>`;
-    }).join('');
-    bodyHtml = `<div class="sch-board" style="--sch-cols:${sch.days.length}">${colsHtml}</div>`;
-
-  } else if (mode === 'timeline') {
-    const HOUR_H = 74;
-    let startH = 8, endH = 16;
-    if (sch.items.length) {
-      const minStart = Math.min(...sch.items.map(it => Math.floor(timeToMin(it.start) / 60)));
-      const maxEnd = Math.max(...sch.items.map(it => Math.ceil(timeToMin(it.end) / 60)));
-      startH = Math.max(6, Math.min(8, minStart));
-      endH = Math.min(23, Math.max(startH + 7, maxEnd));
-    }
-    const totalHoursSpan = endH - startH;
-    const hoursArr = [];
-    for (let h = startH; h < endH; h++) hoursArr.push(h);
-
-    const hCells = `<div class="sch-tl-hcell">الوقت</div>` + sch.days.map(d => {
-      const isT = d === today;
-      return `<div class="sch-tl-hcell ${isT ? 'is-today' : ''}">${esc(SCH_DAY_NAMES[d].full)}${isT ? '<span class="sch-today-pill">اليوم</span>' : ''}</div>`;
-    }).join('');
-
-    const hourLabels = hoursArr.map(h => `<div class="sch-tl-hr">${fmtTimeHtml(String(h).padStart(2, '0') + ':00')}</div>`).join('');
-    const showNowLine = nowMin >= startH * 60 && nowMin <= endH * 60;
-    const nowTopPx = ((nowMin - startH * 60) / 60) * HOUR_H;
-
-    const dayCols = sch.days.map(d => {
-      const isT = d === today;
-      const slotsBg = hoursArr.map(h => {
-        const sStr = String(h).padStart(2, '0') + ':00';
-        const eStr = String(Math.min(23, h + 1)).padStart(2, '0') + ':30';
-        return `<div class="sch-tl-slot" data-sch="add" data-day="${d}" data-start="${sStr}" data-end="${eStr}" title="اضغط لإضافة حصة الساعة ${esc(fmtTime(sStr))}"></div>`;
-      }).join('');
-
-      const placed = layoutDayTimelineItems(sch.items.filter(it => it.day === d));
-      const eventsHtml = placed.map(it => {
-        const meta = resolveClassMeta(it);
-        const pat = patternForColor(meta.color);
-        const sM = timeToMin(it.start), eM = timeToMin(it.end);
-        const topPx = Math.max(2, ((sM - startH * 60) / 60) * HOUR_H + 2);
-        const hPx = Math.max(40, ((eM - sM) / 60) * HOUR_H - 4);
-        const wPct = 100 / it._cols;
-        const rightPct = it._col * wPct;
-        const isNow = isT && nowMin >= sM && nowMin < eM;
-        return `
-          <div class="sch-tl-ev ${isNow ? 'is-now' : ''}" data-pat="${pat}"
-            style="--c:${meta.color};top:${topPx.toFixed(1)}px;height:${hPx.toFixed(1)}px;right:calc(${rightPct.toFixed(2)}% + 4px);width:calc(${wPct.toFixed(2)}% - 8px)"
-            data-sch="edit" data-id="${esc(it.id)}" role="button" tabindex="0" title="${esc(meta.title)} (${esc(fmtTime(it.start))} – ${esc(fmtTime(it.end))})">
-            <div class="sch-tl-ev-top"><span aria-hidden="true">${esc(meta.icon)}</span><span class="nm">${esc(meta.title)}</span></div>
-            <div class="sch-tl-ev-time">${fmtRangeHtml(it.start, it.end)}</div>
-            ${hPx >= 72 ? `<div class="sch-tl-ev-sub">
-              ${it.room ? `<span class="sch-pill">📍 ${esc(it.room)}</span>` : ''}
-              ${meta.subject ? `<a class="sch-pill" href="#/subject/${encodeURIComponent(meta.subject.id)}" data-stop="1" style="text-decoration:none">📖 المحاضرات</a>` : ''}
-            </div>` : ''}
-          </div>`;
-      }).join('');
-
-      const nowLine = (isT && showNowLine) ? `<div class="sch-tl-now" style="top:${nowTopPx.toFixed(1)}px"></div>` : '';
-      return `<div class="sch-tl-daycol ${isT ? 'is-today' : ''}" style="height:${totalHoursSpan * HOUR_H}px">${slotsBg}${eventsHtml}${nowLine}</div>`;
-    }).join('');
-
-    bodyHtml = `
-      <div class="sch-tl-wrap">
-        <div class="sch-tl" style="--sch-cols:${sch.days.length}">
-          <div class="sch-tl-head">${hCells}</div>
-          <div class="sch-tl-body">
-            <div class="sch-tl-hours">${hourLabels}</div>
-            ${dayCols}
-          </div>
-        </div>
-      </div>`;
-
-  } else {
-    const selDay = getSelectedScheduleDay();
-    const dayTabs = sch.days.map(d => {
-      const itemsD = sch.items.filter(it => it.day === d);
-      const cnt = itemsD.length;
-      const isT = d === today;
-      const dCol = SCH_DAY_NAMES[d].accent;
-      const dPat = patternForColor(dCol);
-      const dotsHtml = cnt
-        ? `<span class="sch-tab-dots" aria-hidden="true">${itemsD.slice(0, 4).map(it => `<i style="--dc:${resolveClassMeta(it).color}"></i>`).join('')}</span>`
-        : '<span class="sch-tab-dots is-empty" aria-hidden="true"><i></i></span>';
-      return `<button type="button" class="sch-day-tab ${d === selDay ? 'on' : ''} ${isT ? 'is-today' : ''}" data-pat="${dPat}" style="--c:${dCol}" data-sch="day" data-val="${d}" aria-selected="${d === selDay}">
-        <span class="sch-tab-name"><span class="d-full">${esc(SCH_DAY_NAMES[d].full)}</span><span class="d-short">${esc(SCH_DAY_NAMES[d].short)}</span>${isT ? '<span class="day-today-tag">اليوم</span>' : ''}</span>
-        <small class="sch-tab-cnt">${cnt ? cnt + ' حصة' : 'راحة'}</small>
-        ${dotsHtml}
-      </button>`;
-    }).join('');
-    const dayItems = sch.items
-      .filter(it => it.day === selDay)
-      .sort((a, b) => timeToMin(a.start) - timeToMin(b.start));
-
-    let listHtml = '';
+  // 4) بطاقات الأيام (الطريقة الوحيدة المعتمدة للكمبيوتر والموبايل)
+  const colsHtml = sch.days.map(d => {
+    const isT = d === today;
+    const dayItems = sch.items.filter(it => it.day === d).sort((a, b) => timeToMin(a.start) - timeToMin(b.start));
+    let inner = '';
     if (dayItems.length) {
-      let agendaCards = '';
       dayItems.forEach((it, idxI) => {
         if (idxI > 0) {
           const gap = timeToMin(it.start) - timeToMin(dayItems[idxI - 1].end);
-          if (gap >= 15) agendaCards += `<div class="sch-gap-pill" style="margin:0">☕ استراحة / فراغ لمدة ${esc(fmtMinutesDiff(gap))}</div>`;
+          if (gap >= 15) {
+            inner += `<div class="sch-gap-pill">☕ استراحة ${esc(fmtMinutesDiff(gap))}</div>`;
+          }
         }
         const meta = resolveClassMeta(it);
         const pat = patternForColor(meta.color);
         const kInfo = SCH_KINDS[it.kind] || SCH_KINDS.lecture;
-        const isNow = selDay === today && nowMin >= timeToMin(it.start) && nowMin < timeToMin(it.end);
-        agendaCards += `
-          <article class="sch-agenda-card ${isNow ? 'is-now' : ''}">
-            <div class="sch-agenda-side sch-day-accent" data-pat="${pat}" style="--c:${meta.color}">
-              <span class="ic-big" aria-hidden="true">${esc(meta.icon)}</span>
-              <span class="tm">${fmtTimeHtml(it.start)}<span style="font-size:.66rem;opacity:.75">إلى</span>${fmtTimeHtml(it.end)}</span>
-              <span class="dur">${esc(fmtDuration(it.start, it.end))}</span>
+        const isNow = isT && nowMin >= timeToMin(it.start) && nowMin < timeToMin(it.end);
+        inner += `
+          <article class="sch-ticket ${isNow ? 'is-now' : ''}" data-sch="edit" data-id="${esc(it.id)}" role="button" tabindex="0" aria-label="${esc(meta.title)}">
+            <div class="sch-ticket-top" data-pat="${pat}" style="--c:${meta.color}">
+              ${fmtRangeHtml(it.start, it.end)}
+              <span class="sch-ticket-dur">${esc(fmtDuration(it.start, it.end))}</span>
             </div>
-            <div class="sch-agenda-body">
-              <div class="sch-agenda-head">
-                <h3>${esc(meta.title)}</h3>
+            <div class="sch-ticket-body">
+              <div class="sch-ticket-head">
+                <span class="sch-ticket-ic" data-pat="${pat}" style="--c:${meta.color}" aria-hidden="true">${esc(meta.icon)}</span>
+                <div class="sch-ticket-title">${esc(meta.title)}</div>
+              </div>
+              <div class="sch-ticket-meta">
                 <span class="sch-pill ${kInfo.cls}">${esc(kInfo.label)}</span>
+                ${it.room ? `<span class="sch-pill">📍 ${esc(it.room)}</span>` : ''}
+                ${it.teacher ? `<span class="sch-pill">👤 ${esc(it.teacher)}</span>` : ''}
               </div>
-              <div class="sch-agenda-meta">
-                ${isNow ? '<span class="home-sch-live"><i></i> جارية الآن</span>' : ''}
-                ${it.room ? `<span>${SCH_PIN_SVG} ${esc(it.room)}</span>` : ''}
-                ${it.teacher ? `<span>${SCH_USER_SVG} ${esc(it.teacher)}</span>` : ''}
-              </div>
-              ${it.note ? `<div class="sch-agenda-note">${esc(it.note)}</div>` : ''}
-              <div class="sch-agenda-acts">
-                ${meta.subject ? `<a class="btn btn-sm btn-yellow" href="#/subject/${encodeURIComponent(meta.subject.id)}">${ic('book-open')} محاضرات المادة</a>` : ''}
-                <button type="button" class="btn btn-sm" data-sch="edit" data-id="${esc(it.id)}">${ic('pencil')} تعديل</button>
-                <button type="button" class="btn btn-sm btn-icon btn-coral" data-sch="del" data-id="${esc(it.id)}" aria-label="حذف الحصة" title="حذف">${ic('trash-2')}</button>
-              </div>
+              ${it.note ? `<div class="sch-ticket-note" style="--c:${meta.color}">${esc(it.note)}</div>` : ''}
+            </div>
+            <div class="sch-ticket-foot">
+              ${meta.subject
+                ? `<a class="sch-link-btn" href="#/subject/${encodeURIComponent(meta.subject.id)}" data-stop="1">${ic('book-open')} المحاضرات</a>`
+                : `<span style="font-size:.72rem;font-weight:800;color:var(--muted)">${isNow ? '🟢 جارية الآن' : 'حصة مجدولة'}</span>`}
+              <button type="button" class="sch-edit-mini" data-sch="edit" data-id="${esc(it.id)}" aria-label="تعديل الحصة" title="تعديل أو حذف">${ic('pencil')}</button>
             </div>
           </article>`;
       });
-      listHtml = `<div class="sch-agenda">${agendaCards}</div>`;
     } else {
-      listHtml = `<div class="empty">
-        <div style="width:72px;height:72px">${SCH_EMPTY_CUP_SVG}</div>
-        <h3>يوم ${esc(SCH_DAY_NAMES[selDay].full)} خالٍ من المحاضرات</h3>
-        <p>وقت مثالي للراحة أو لمراجعة محاضراتك، أو اضغط الزر أدناه لإضافة حصة لهذا اليوم.</p>
-        <div class="acts"><button class="btn btn-lg btn-yellow" data-sch="add" data-day="${selDay}">${ic('plus')} إضافة حصة ليوم ${esc(SCH_DAY_NAMES[selDay].full)}</button></div>
-      </div>`;
+      inner = `
+        <div class="sch-col-empty">
+          ${SCH_EMPTY_CUP_SVG}
+          <span>لا توجد محاضرات</span>
+          <button type="button" class="btn btn-sm" data-sch="add" data-day="${d}">${ic('plus')} إضافة حصة</button>
+        </div>`;
     }
-    bodyHtml = `<div class="sch-day-tabs" style="--sch-cols:${sch.days.length}" role="tablist" aria-label="أيام الأسبوع">${dayTabs}</div>${listHtml}`;
-  }
-
+    return `
+      <section class="sch-col ${isT ? 'is-today' : ''} ${dayItems.length ? '' : 'is-empty'}" data-sch-col="${d}">
+        <header class="sch-col-head" style="--day-c:${SCH_DAY_NAMES[d].accent}">
+          <div class="sch-col-title">
+            <span>${esc(SCH_DAY_NAMES[d].full)}</span>
+            ${isT ? '<span class="sch-today-pill">اليوم</span>' : ''}
+          </div>
+          <div class="sch-col-sub">
+            ${dayItems.length ? `<span class="badge mono">${dayItems.length}</span>` : ''}
+            <button type="button" class="sch-col-add-ic" data-sch="add" data-day="${d}" title="إضافة حصة ليوم ${esc(SCH_DAY_NAMES[d].full)}" aria-label="إضافة حصة ليوم ${esc(SCH_DAY_NAMES[d].full)}">${ic('plus')}</button>
+          </div>
+        </header>
+        <div class="sch-col-body">${inner}</div>
+      </section>`;
+  }).join('');
+  const boardHtml = `<div class="sch-board" style="--sch-cols:${sch.days.length}">${colsHtml}</div>`;
   const mobFab = `<button type="button" class="btn btn-coral sch-mob-fab" data-sch="add" aria-label="إضافة حصة جديدة">${ic('plus')}<span>حصة جديدة</span></button>`;
-  return `<div class="sch-page">${head}${rhythmHtml}${nowHtml}${bar}${bodyHtml}${mobFab}</div>`;
+  return `<div class="sch-page">${head}${rhythmHtml}${nowHtml}${boardHtml}${mobFab}</div>`;
 }
 
 /* ----- نافذة إضافة / تعديل حصة في الجدول ----- */
@@ -3328,7 +2967,8 @@ function openScheduleClassForm(existing, prefill = {}) {
       kind: form.elements.kind.value,
       color: linked ? safeColor(linked.color) : chosenColor,
       icon: linked ? (linked.icon || '📘') : chosenIcon,
-      note: form.elements.note.value.trim()
+      note: form.elements.note.value.trim(),
+      updatedAt: Date.now()
     };
     const nextDays = state.schedule.days.includes(day)
       ? state.schedule.days
@@ -3354,6 +2994,7 @@ async function deleteScheduleClass(classId) {
   });
   if (!ok) return;
   saveSchedule({ ...state.schedule, items: state.schedule.items.filter(x => x.id !== classId) });
+  window.DriveSync && window.DriveSync.notifyDelete('scheduleItems', [classId]);
   toast('تم حذف الحصة من الجدول.', 'info', 2200);
 }
 
@@ -3409,7 +3050,9 @@ function openScheduleSettingsModal() {
         confirmText: 'نعم، فرّغ الجدول'
       });
       if (!ok) return;
+      const oldIds = state.schedule.items.map(x => x.id);
       saveSchedule({ ...state.schedule, items: [] });
+      if (oldIds.length) window.DriveSync && window.DriveSync.notifyDelete('scheduleItems', oldIds);
       toast('تم تفريغ الجدول الدراسي.', 'info', 2500);
     });
   }
@@ -3422,7 +3065,8 @@ function openScheduleSettingsModal() {
       title: form.elements.title.value.trim() || 'الجدول الدراسي الأسبوعي',
       subtitle: form.elements.subtitle.value.trim(),
       days,
-      timeFormat: form.elements.timeFormat.value === '24' ? '24' : '12'
+      timeFormat: form.elements.timeFormat.value === '24' ? '24' : '12',
+      settingsUpdatedAt: Date.now()
     });
     closeModal();
     toast('تم حفظ إعدادات الجدول ✔', 'success', 2200);
@@ -3517,7 +3161,11 @@ async function applyImportedSchedule(incoming, sourceLabel) {
       </div>`
   });
   m.querySelector('#btnSchImpReplace').addEventListener('click', () => {
-    saveSchedule(clean);
+    const nowT = Date.now();
+    const oldIds = state.schedule.items.map(x => x.id);
+    const stampedClean = { ...clean, settingsUpdatedAt: nowT, items: clean.items.map(x => ({ ...x, updatedAt: nowT })) };
+    saveSchedule(stampedClean);
+    if (oldIds.length) window.DriveSync && window.DriveSync.notifyDelete('scheduleItems', oldIds);
     closeModal();
     if (location.hash.includes('?share=')) history.replaceState(null, '', '#/schedule');
     toast(`تم استيراد الجدول (${clean.items.length} حصة) بنجاح ✔`, 'success', 3400);
@@ -3526,7 +3174,8 @@ async function applyImportedSchedule(incoming, sourceLabel) {
   if (mergeBtn) {
     mergeBtn.addEventListener('click', () => {
       const mergedDays = SCH_DAYS_ORDER.filter(d => state.schedule.days.includes(d) || clean.days.includes(d));
-      const mergedItems = state.schedule.items.concat(clean.items.map(x => ({ ...x, id: uid() })));
+      const nowT = Date.now();
+      const mergedItems = state.schedule.items.concat(clean.items.map(x => ({ ...x, id: uid(), updatedAt: nowT })));
       saveSchedule({ ...state.schedule, days: mergedDays, items: mergedItems });
       closeModal();
       if (location.hash.includes('?share=')) history.replaceState(null, '', '#/schedule');
@@ -7261,21 +6910,12 @@ function bindEvents() {
         case 'del':
           deleteScheduleClass(schBtn.dataset.id);
           break;
-        case 'mode':
-          state.schViewMode = ['board', 'timeline', 'day'].includes(schBtn.dataset.val) ? schBtn.dataset.val : 'board';
-          renderMain();
-          break;
-        case 'day':
-          state.schDay = parseInt(schBtn.dataset.val, 10);
-          renderMain();
-          break;
         case 'jump-day':
           state.schDay = parseInt(schBtn.dataset.val, 10);
-          state.schViewMode = 'day';
-          renderMain();
+          scrollToScheduleDayCol(state.schDay);
           break;
         case 'toggle-fmt':
-          saveSchedule({ ...state.schedule, timeFormat: state.schedule.timeFormat === '24' ? '12' : '24' });
+          saveSchedule({ ...state.schedule, timeFormat: state.schedule.timeFormat === '24' ? '12' : '24', settingsUpdatedAt: Date.now() });
           break;
         case 'settings':
           openScheduleSettingsModal();
@@ -7322,7 +6962,7 @@ function bindEvents() {
   });
   document.addEventListener('keydown', e => {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'dropzone') { e.preventDefault(); fileInput.click(); }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && (e.target.classList.contains('sch-ticket') || e.target.classList.contains('sch-tl-ev'))) { e.preventDefault(); e.target.click(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sch-ticket')) { e.preventDefault(); e.target.click(); }
     if (e.key === 'Escape') {
       if (current && current.handleEscape && current.handleEscape()) return;
       if (current && !current.locked) closeModal();

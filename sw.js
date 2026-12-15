@@ -1,7 +1,7 @@
 /* =====================================================================
    Service Worker — مكتبة المحاضرات (PWA / Offline-First + Google Drive)
    ===================================================================== */
-const CACHE_VERSION = 'v35';
+const CACHE_VERSION = 'v37';
 const CACHE_NAME = 'pdf-library-' + CACHE_VERSION;
 const FONT_CACHE = 'pdf-library-std-fonts-v1';
 
@@ -82,6 +82,26 @@ self.addEventListener('fetch', event => {
 
   // استثناء تام لبقية الطلبات الخارجية (Google Auth / Google Drive API / Worker)
   if (url.origin !== self.location.origin) return;
+
+  // Network-First لملفات المزامنة (drive-sync.js / drive-config.js) حتى لا يبقى الموبايل على نسخة قديمة
+  if (url.pathname.endsWith('/js/drive-sync.js') || url.pathname.endsWith('/js/drive-config.js')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE_NAME);
+      try {
+        const net = await fetch(req, { cache: 'no-cache' });
+        if (isCacheable(net)) cache.put(url.origin + url.pathname, net.clone()).catch(() => {});
+        return net;
+      } catch (err) {
+        const fallback = await cache.match(req, { ignoreSearch: true });
+        if (fallback) return fallback;
+        return new Response('أنت غير متصل بالإنترنت والمورد المطلوب غير محفوظ.', {
+          status: 503, statusText: 'Offline',
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
+      }
+    })());
+    return;
+  }
 
   // Network-First لصفحة HTML الرئيسية حتى تصل التحديثات فوراً على الموبايل مع حفظ نسخة أوفلاين
   if (req.mode === 'navigate') {

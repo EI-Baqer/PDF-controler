@@ -28,14 +28,17 @@
   let refreshPromise = null;
 
   let user = loadJSON(LS_USER, null);
-  let syncState = loadJSON(LS_META, { lastSyncAt: 0, folderId: null, folderEmail: null, pending: false });
-  let tombstones = loadJSON(LS_TOMBS, { subjects: {}, lectures: {}, driveDeletes: [] });
+  let syncState = loadJSON(LS_META, { lastSyncAt: 0, folderId: null, folderEmail: null, metaFileId: null, remoteMetaModifiedTime: null, pending: false });
+  let tombstones = loadJSON(LS_TOMBS, { subjects: {}, lectures: {}, scheduleItems: {}, driveDeletes: [] });
+  if (!tombstones.scheduleItems) tombstones.scheduleItems = {};
 
   let status = 'idle'; // idle | syncing | synced | pending | needs_auth | error
   let statusText = '';
   let syncing = false;
   let resyncNeeded = false;
   let debounceTimer = null;
+  let pollTimer = null;
+  let lastQuickCheckAt = 0;
 
   function loadRaw(key) {
     try { return localStorage.getItem(key) || null; } catch (e) { return null; }
@@ -216,6 +219,8 @@
       if (prevEmail && prevEmail !== user.email) {
         syncState.folderId = null;
         syncState.folderEmail = null;
+        syncState.metaFileId = null;
+        syncState.remoteMetaModifiedTime = null;
         saveJSON(LS_META, syncState);
       }
     }
@@ -450,6 +455,8 @@
     if (prevEmail && prevEmail !== user.email) {
       syncState.folderId = null;
       syncState.folderEmail = null;
+      syncState.metaFileId = null;
+      syncState.remoteMetaModifiedTime = null;
       saveJSON(LS_META, syncState);
     }
     return user;
@@ -469,7 +476,7 @@
       }
     }
     const headers = Object.assign({ Authorization: 'Bearer ' + accessToken }, opts.headers || {});
-    const res = await fetch(url, Object.assign({}, opts, { headers }));
+    const res = await fetch(url, Object.assign({ cache: 'no-store' }, opts, { headers }));
     if (res.status === 401) {
       clearSessionToken();
       if (!retried && canSilentRefresh() && navigator.onLine) {
@@ -526,17 +533,18 @@
     const list = await listRes.json();
     const file = list.files && list.files[0];
     if (!file) {
-      return { metaFileId: null, data: { version: 1, subjects: [], lectures: [], deleted: { subjects: {}, lectures: {} } } };
+      return { metaFileId: null, modifiedTime: null, data: { version: 1, subjects: [], lectures: [], deleted: { subjects: {}, lectures: {}, scheduleItems: {} } } };
     }
     const dlRes = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
     if (!dlRes.ok) throw new Error('تعذّر تحميل بيانات الفهرس من Google Drive.');
     let data = null;
     try { data = await dlRes.json(); } catch (e) { data = null; }
     if (!data || !Array.isArray(data.subjects) || !Array.isArray(data.lectures)) {
-      data = { version: 1, subjects: [], lectures: [], deleted: { subjects: {}, lectures: {} } };
+      data = { version: 1, subjects: [], lectures: [], deleted: { subjects: {}, lectures: {}, scheduleItems: {} } };
     }
-    if (!data.deleted) data.deleted = { subjects: {}, lectures: {} };
-    return { metaFileId: file.id, data };
+    if (!data.deleted) data.deleted = { subjects: {}, lectures: {}, scheduleItems: {} };
+    if (!data.deleted.scheduleItems) data.deleted.scheduleItems = {};
+    return { metaFileId: file.id, modifiedTime: file.modifiedTime || null, data };
   }
 
   async function saveRemoteMeta(folderId, metaFileId, metaObj) {
@@ -557,13 +565,14 @@
       const created = await createRes.json();
       id = created.id;
     }
-    const patchRes = await driveFetch(`${DRIVE_UPLOAD}/files/${encodeURIComponent(id)}?uploadType=media&fields=id`, {
+    const patchRes = await driveFetch(`${DRIVE_UPLOAD}/files/${encodeURIComponent(id)}?uploadType=media&fields=id,modifiedTime`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify(metaObj)
     });
     if (!patchRes.ok) throw new Error('تعذّر حفظ بيانات الفهرس في Drive.');
-    return id;
+    const savedInfo = await patchRes.json().catch(() => ({}));
+    return { id: savedInfo.id || id, modifiedTime: savedInfo.modifiedTime || null };
   }
 
   async function uploadPdfToDrive(folderId, lecture, blob) {
@@ -802,23 +811,55 @@
         }
       }
 
-      // 7) دمج الجدول الدراسي الأسبوعي بين الجهاز والسحابة (الأحدث يفوز تلقائياً)
+      // 7) دمج الجدول الدراسي الأسبوعي على مستوى كل حصة (مع سجلات الحذف) + إعدادات الجدول
+      const delSchItems = Object.assign({}, remote.deleted && remote.deleted.scheduleItems);
+      for (const [id, ts] of Object.entries(tombstones.scheduleItems || {})) {
+        delSchItems[id] = Math.max(Number(delSchItems[id]) || 0, Number(ts) || 0);
+      }
       let mergedSchedule = null;
       if (app.state.schedule || (remote && remote.schedule)) {
         const cleanSch = s => (app.sanitizeSchedule ? app.sanitizeSchedule(s) : s);
         const localSch = app.state.schedule ? cleanSch(app.state.schedule) : null;
         const remoteSch = (remote && remote.schedule && typeof remote.schedule === 'object')
           ? cleanSch(remote.schedule) : null;
-        const lTs = schTs(localSch);
-        const rTs = schTs(remoteSch);
-        if (rTs > lTs && remoteSch) {
-          mergedSchedule = remoteSch;
-          if (app.saveSchedule) app.saveSchedule(mergedSchedule, true, true);
-        } else if (lTs > 0 && localSch) {
-          mergedSchedule = localSch;
-        } else {
-          mergedSchedule = remoteSch || localSch;
+
+        const lItemMap = new Map(((localSch && localSch.items) || []).map(x => [x.id, x]));
+        const rItemMap = new Map(((remoteSch && remoteSch.items) || []).map(x => [x.id, x]));
+        const allSchIds = new Set([...lItemMap.keys(), ...rItemMap.keys()]);
+        const mergedSchItems = [];
+        for (const sid of allSchIds) {
+          const li = lItemMap.get(sid);
+          const ri = rItemMap.get(sid);
+          const lItTs = Number(li && li.updatedAt) || schTs(localSch) || 0;
+          const rItTs = Number(ri && ri.updatedAt) || schTs(remoteSch) || 0;
+          const chosen = (li && ri) ? (lItTs >= rItTs ? li : ri) : (li || ri);
+          const chosenTs = (li && ri) ? Math.max(lItTs, rItTs) : (li ? lItTs : rItTs);
+          const dTs = Number(delSchItems[sid]) || 0;
+          if (dTs > chosenTs) continue;
+          mergedSchItems.push(Object.assign({}, chosen, { updatedAt: chosenTs || Date.now() }));
         }
+
+        const lSetTs = Number(localSch && localSch.settingsUpdatedAt) || 0;
+        const rSetTs = Number(remoteSch && remoteSch.settingsUpdatedAt) || 0;
+        const setSrc = (rSetTs > lSetTs && remoteSch)
+          ? remoteSch
+          : (lSetTs > 0 && localSch)
+          ? localSch
+          : ((schTs(remoteSch) > schTs(localSch) && remoteSch) ? remoteSch : (localSch || remoteSch));
+
+        const maxItemTs = mergedSchItems.reduce((mx, x) => Math.max(mx, Number(x.updatedAt) || 0), 0);
+        const nextUpdatedAt = Math.max(schTs(localSch), schTs(remoteSch), maxItemTs, lSetTs, rSetTs);
+        mergedSchedule = cleanSch({
+          version: 1,
+          title: setSrc ? setSrc.title : 'الجدول الدراسي الأسبوعي',
+          subtitle: setSrc ? setSrc.subtitle : '',
+          days: setSrc ? setSrc.days : [0, 1, 2, 3, 4],
+          timeFormat: setSrc ? setSrc.timeFormat : '12',
+          items: mergedSchItems,
+          updatedAt: nextUpdatedAt,
+          settingsUpdatedAt: Math.max(lSetTs, rSetTs)
+        });
+        if (app.saveSchedule) app.saveSchedule(mergedSchedule, true, true);
       }
 
       // 8) حفظ البيانات المدمجة محلياً في IndexedDB
@@ -833,7 +874,8 @@
 
       const cleanedDeleted = {
         subjects: pruneOldTombstones(delSubjects),
-        lectures: pruneOldTombstones(delLectures)
+        lectures: pruneOldTombstones(delLectures),
+        scheduleItems: pruneOldTombstones(delSchItems)
       };
       const metaPayload = {
         version: 1,
@@ -842,14 +884,21 @@
         lectures: mergedLectures,
         deleted: cleanedDeleted
       };
-      if (mergedSchedule && schTs(mergedSchedule) > 0) {
+      if (mergedSchedule && (mergedSchedule.items.length > 0 || schTs(mergedSchedule) > 0 || Object.keys(cleanedDeleted.scheduleItems).length > 0)) {
         metaPayload.schedule = mergedSchedule;
       }
-      await saveRemoteMeta(folderId, metaFileId, metaPayload);
+      const savedMeta = await saveRemoteMeta(folderId, metaFileId, metaPayload);
 
-      tombstones = { subjects: cleanedDeleted.subjects, lectures: cleanedDeleted.lectures, driveDeletes: [] };
+      tombstones = {
+        subjects: cleanedDeleted.subjects,
+        lectures: cleanedDeleted.lectures,
+        scheduleItems: cleanedDeleted.scheduleItems,
+        driveDeletes: []
+      };
       saveJSON(LS_TOMBS, tombstones);
 
+      syncState.metaFileId = savedMeta.id || metaFileId;
+      if (savedMeta.modifiedTime) syncState.remoteMetaModifiedTime = savedMeta.modifiedTime;
       syncState.lastSyncAt = Date.now();
       syncState.pending = false;
       saveJSON(LS_META, syncState);
@@ -945,6 +994,10 @@
     } else if (kind === 'lecture') {
       tombstones.lectures[id] = now;
       if (extra) tombstones.driveDeletes.push(extra);
+    } else if (kind === 'scheduleItems') {
+      if (!tombstones.scheduleItems) tombstones.scheduleItems = {};
+      const ids = Array.isArray(id) ? id : [id];
+      ids.forEach(sid => { if (sid) tombstones.scheduleItems[sid] = now; });
     }
     saveJSON(LS_TOMBS, tombstones);
     notifyChange();
@@ -992,8 +1045,8 @@
     clearSessionToken();
     clearSealedToken();
     user = null;
-    syncState = { lastSyncAt: 0, folderId: null, folderEmail: null, pending: false };
-    tombstones = { subjects: {}, lectures: {}, driveDeletes: [] };
+    syncState = { lastSyncAt: 0, folderId: null, folderEmail: null, metaFileId: null, remoteMetaModifiedTime: null, pending: false };
+    tombstones = { subjects: {}, lectures: {}, scheduleItems: {}, driveDeletes: [] };
     saveJSON(LS_USER, null);
     saveJSON(LS_META, null);
     saveJSON(LS_TOMBS, null);
@@ -1186,13 +1239,70 @@
     });
     window.addEventListener('offline', updateCloudButton);
 
+    async function quickCheckRemoteUpdates() {
+      if (!user || !navigator.onLine || document.hidden || syncing) return;
+      if (!hasValidToken() && !canSilentRefresh()) return;
+      const now = Date.now();
+      if (now - lastQuickCheckAt < 8000) return;
+      lastQuickCheckAt = now;
+
+      if (syncState.pending) {
+        syncNow({ interactive: false, silent: true });
+        return;
+      }
+      try {
+        let remoteMod = null;
+        if (syncState.metaFileId && syncState.folderEmail === user.email) {
+          const r = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(syncState.metaFileId)}?fields=id,modifiedTime,trashed`);
+          if (r.ok) {
+            const d = await r.json();
+            if (d && d.id && !d.trashed) remoteMod = d.modifiedTime || null;
+            else { syncState.metaFileId = null; saveJSON(LS_META, syncState); }
+          } else if (r.status === 404) {
+            syncState.metaFileId = null;
+            saveJSON(LS_META, syncState);
+          }
+        }
+        if (!remoteMod) {
+          const folderId = await ensureAppFolder();
+          const fname = (window.DRIVE_CONFIG && window.DRIVE_CONFIG.META_FILENAME) || 'library-meta.json';
+          const q = `'${folderId}' in parents and name='${fname}' and trashed=false`;
+          const lr = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,modifiedTime)&spaces=drive&pageSize=5`);
+          if (lr.ok) {
+            const lj = await lr.json();
+            const f0 = lj.files && lj.files[0];
+            if (f0) {
+              syncState.metaFileId = f0.id;
+              remoteMod = f0.modifiedTime || null;
+              saveJSON(LS_META, syncState);
+            }
+          }
+        }
+        if (remoteMod && remoteMod !== syncState.remoteMetaModifiedTime) {
+          syncNow({ interactive: false, silent: true });
+        }
+      } catch (e) {
+        // فحص خلفي صامت — لا نزعج المستخدم
+      }
+    }
+
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState !== 'visible' || !user || !navigator.onLine) return;
-      const stale = (Date.now() - (syncState.lastSyncAt || 0)) > 45000;
-      if (syncState.pending || (canSilentRefresh() && !hasValidToken()) || (stale && (hasValidToken() || canSilentRefresh()))) {
+      if (syncState.pending || (canSilentRefresh() && !hasValidToken())) {
         syncNow({ interactive: false, silent: true });
+      } else {
+        quickCheckRemoteUpdates();
       }
     });
+
+    window.addEventListener('focus', () => {
+      if (user && navigator.onLine) quickCheckRemoteUpdates();
+    });
+
+    clearInterval(pollTimer);
+    pollTimer = setInterval(() => {
+      if (!document.hidden && user && navigator.onLine) quickCheckRemoteUpdates();
+    }, 20000);
 
     if (user && navigator.onLine && (hasValidToken() || canSilentRefresh())) {
       setTimeout(() => syncNow({ interactive: false, silent: true }), 800);
