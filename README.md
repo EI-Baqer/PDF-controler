@@ -56,15 +56,19 @@
 
 ```text
 .
-├── index.html              # واجهة التطبيق الرئيسية ومنطق IndexedDB وعارض PDF.js
+├── index.html              # هيكل الصفحة فقط (HTML) ويحمّل ملفات CSS وJS أدناه
+├── css/
+│   └── app.css             # كل تنسيقات التطبيق (Neo-Brutalism RTL + الوضع الليلي)
 ├── privacy.html            # صفحة سياسة الخصوصية (عربي + ملخص إنجليزي)
 ├── manifest.json           # إعدادات الـ PWA (الاسم، الألوان، الأيقونات، RTL)
 ├── sw.js                   # Service Worker (Cache-First للعمل أوفلاين + استثناء Google APIs)
 ├── .nojekyll               # يمنع Jekyll من معالجة الملفات على GitHub Pages
 ├── README.md               # توثيق المشروع
 ├── js/
+│   ├── app.js              # منطق التطبيق: IndexedDB، الواجهات، عارض PDF.js، الجدول، النسخ الاحتياطي
 │   ├── drive-config.js     # إعدادات Google OAuth Client ID ومجلد المزامنة
-│   └── drive-sync.js       # محرك تسجيل الدخول والمزامنة ثنائية الاتجاه (Resumable Upload)
+│   ├── drive-sync.js       # محرك تسجيل الدخول والمزامنة ثنائية الاتجاه (دمج على مستوى الحقول)
+│   └── holiday-xmas.js     # ثيم الأعياد (يعمل تلقائياً 10 ديسمبر – 3 يناير 2027 ثم رسالة وداع وينتهي نهائياً)
 ├── assets/
 │   ├── banner.png          # بانر المشروع للـ README
 │   ├── icon.svg            # الأيقونة الأصلية (Neo-Brutalism)
@@ -73,7 +77,7 @@
 │   ├── apple-touch-icon.png# أيقونة iOS 180×180
 │   └── fonts/              # خطوط Cairo و JetBrains Mono محلياً للعمل أوفلاين
 └── lib/
-    ├── pdf.min.js          # PDF.js v3.11.174 (Apache-2.0)
+    ├── pdf.min.js          # PDF.js v3.11.174 (Apache-2.0) — يُحمَّل عند فتح أول محاضرة فقط
     ├── pdf.worker.min.js
     └── lucide.min.js       # أيقونات Lucide v0.469.0 (ISC)
 ```
@@ -132,7 +136,7 @@ python -m http.server 8000
 
 ### 🔄 إصدار تحديث جديد
 عند تعديل أي ملف في المشروع:
-1. ارفع رقم `CACHE_VERSION` داخل ملف `sw.js` (مثلاً من `'v5'` إلى `'v6'`).
+1. ارفع رقم `CACHE_VERSION` داخل ملف `sw.js` (مثلاً من `'v44'` إلى `'v45'`) ورقم `?v=` لملفات `css/app.css` و`js/*.js` في `index.html`.
 2. ارفع التغييرات إلى GitHub عبر `git push`.
 3. سيصل التحديث تلقائياً لجميع المستخدمين في زيارتهم التالية دون فقدان أي محاضرة.
 

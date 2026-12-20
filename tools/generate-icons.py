@@ -1,10 +1,10 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 يولّد أيقونات التطبيق PNG (192 و 512 و 180) بنفس تصميم assets/icon.svg
 بدون أي مكتبات خارجية (مكتبة بايثون القياسية فقط).
 
 التشغيل من جذر المشروع:
-    python generate-icons.py
+    python tools/generate-icons.py
 """
 import os
 import struct
@@ -27,7 +27,7 @@ SHAPES = [
     (304, 96, 352, 144, "#A855F7"),   # الملصق
 ]
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
+OUT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets")
 SIZES = {"icon-192.png": 192, "icon-512.png": 512, "apple-touch-icon.png": 180}
 
 
@@ -75,3 +75,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

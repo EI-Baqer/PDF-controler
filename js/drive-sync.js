@@ -1,9 +1,9 @@
 /* =====================================================================
    محرك تسجيل الدخول والمزامنة السحابية عبر Google Drive
    - يعمل بأسلوب Offline-First فوق IndexedDB
-   - يدعم التجديد الصامت التلقائي للجلسة عبر Cloudflare Worker (بدون تجديد كل ساعة)
-   - مزامنة ذكية بالاتجاهين مع حفظ سجلات الحذف (Tombstones)
-   - رفع ملفات الـ PDF بأسلوب Resumable Upload لدعم الأحجام الكبيرة
+   - يدعم التجديد الصامت التلقائي للجلسة عبر Cloudflare Worker
+   - مزامنة ذكية بالاتجاهين مع دمج على مستوى الحقول (حماية الملاحظات والتظليلات)
+   - حماية ضد Login CSRF، سباقات تسجيل الخروج، وحلقة المزامنة اللانهائية
    ===================================================================== */
 (() => {
   'use strict';
@@ -12,6 +12,7 @@
   const LS_META = 'pdf-drive-sync-state-v1';
   const LS_TOMBS = 'pdf-drive-tombstones-v1';
   const SS_TOK = 'pdf-drive-token-v1';
+  const SS_AUTH_PENDING = 'pdf-drive-auth-pending-v1';
   const LS_SEALED = 'pdf-drive-sealed-v1';
 
   const DRIVE_API = 'https://www.googleapis.com/drive/v3';
@@ -31,6 +32,7 @@
   let syncState = loadJSON(LS_META, { lastSyncAt: 0, folderId: null, folderEmail: null, metaFileId: null, remoteMetaModifiedTime: null, pending: false });
   let tombstones = loadJSON(LS_TOMBS, { subjects: {}, lectures: {}, scheduleItems: {}, driveDeletes: [] });
   if (!tombstones.scheduleItems) tombstones.scheduleItems = {};
+  if (!Array.isArray(tombstones.driveDeletes)) tombstones.driveDeletes = [];
 
   let status = 'idle'; // idle | syncing | synced | pending | needs_auth | error
   let statusText = '';
@@ -39,6 +41,9 @@
   let debounceTimer = null;
   let pollTimer = null;
   let lastQuickCheckAt = 0;
+  let syncEpoch = 0;
+  let activeSyncAbort = null;
+  let folderVerifiedFor = null; // folderId verified during this session
 
   function loadRaw(key) {
     try { return localStorage.getItem(key) || null; } catch (e) { return null; }
@@ -63,7 +68,18 @@
   }
   function loadSessionToken() {
     try {
-      const raw = localStorage.getItem(SS_TOK);
+      // نقل/تنظيف أي توكن قديم من localStorage لتقليل سطح التعرض عبر النطاق المشترك
+      let raw = sessionStorage.getItem(SS_TOK);
+      if (!raw) {
+        const legacy = localStorage.getItem(SS_TOK);
+        if (legacy) {
+          raw = legacy;
+          try { sessionStorage.setItem(SS_TOK, legacy); } catch (e) {}
+          try { localStorage.removeItem(SS_TOK); } catch (e) {}
+        }
+      } else {
+        try { localStorage.removeItem(SS_TOK); } catch (e) {}
+      }
       if (!raw) return;
       const d = JSON.parse(raw);
       if (d && d.token && d.expiresAt && d.expiresAt > Date.now() + 60000) {
@@ -76,12 +92,14 @@
     accessToken = token;
     tokenExpiresAt = Date.now() + Math.max(60, (Number(expiresInSec) || 3500) - 120) * 1000;
     try {
-      localStorage.setItem(SS_TOK, JSON.stringify({ token: accessToken, expiresAt: tokenExpiresAt }));
+      sessionStorage.setItem(SS_TOK, JSON.stringify({ token: accessToken, expiresAt: tokenExpiresAt }));
+      localStorage.removeItem(SS_TOK);
     } catch (e) {}
   }
   function clearSessionToken() {
     accessToken = null;
     tokenExpiresAt = 0;
+    try { sessionStorage.removeItem(SS_TOK); } catch (e) {}
     try { localStorage.removeItem(SS_TOK); } catch (e) {}
   }
   function saveSealedToken(val) {
@@ -110,6 +128,37 @@
   function isConfigured() {
     const c = window.DRIVE_CONFIG;
     return !!(c && c.CLIENT_ID && !c.CLIENT_ID.includes('PASTE_YOUR_GOOGLE_CLIENT_ID'));
+  }
+  function safeAvatarUrl(u) {
+    if (!u || typeof u !== 'string') return '';
+    const trimmed = u.trim();
+    return /^https:\/\//i.test(trimmed) ? trimmed : '';
+  }
+  function escapeDriveQ(str) {
+    return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  }
+  function makeNonce() {
+    try {
+      const a = new Uint8Array(16);
+      crypto.getRandomValues(a);
+      return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) {
+      return Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+  }
+  function markAuthPending() {
+    try {
+      sessionStorage.setItem(SS_AUTH_PENDING, JSON.stringify({ ts: Date.now(), nonce: makeNonce() }));
+    } catch (e) {}
+  }
+  function consumeAuthPending() {
+    try {
+      const raw = sessionStorage.getItem(SS_AUTH_PENDING);
+      sessionStorage.removeItem(SS_AUTH_PENDING);
+      if (!raw) return false;
+      const d = JSON.parse(raw);
+      return !!(d && typeof d.ts === 'number' && (Date.now() - d.ts) <= 10 * 60 * 1000);
+    } catch (e) { return false; }
   }
 
   /* ===================================================================
@@ -158,6 +207,7 @@
     if (!user) {
       btn.classList.add('btn-mint');
       btn.title = 'تسجيل الدخول بـ Google لمزامنة محاضراتك';
+      btn.setAttribute('aria-label', btn.title);
       btn.innerHTML = `${app.ic('cloud')}<span class="cloud-lbl"> دخول ومزامنة</span>`;
     } else {
       const colorCls = (status === 'needs_auth' || status === 'error') ? 'btn-coral'
@@ -167,16 +217,22 @@
       const lbl = status === 'syncing' ? 'جاري المزامنة…'
         : status === 'needs_auth' ? 'إعادة ربط'
         : firstName;
-      const av = user.picture
-        ? `<img class="av" src="${app.esc(user.picture)}" alt="" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
+      const pic = safeAvatarUrl(user.picture);
+      const av = pic
+        ? `<img class="av" src="${app.esc(pic)}" alt="" referrerpolicy="no-referrer">`
         : app.ic('cloud');
-      btn.title = `متصل بحساب ${user.email || ''} — اضغط لإدارة المزامنة`;
+      btn.title = `متصل بحساب ${user.email || ''} — ${defaultStatusLabel()}`;
+      btn.setAttribute('aria-label', btn.title);
       btn.innerHTML = `<span class="dot" aria-hidden="true"></span>${av}<span class="cloud-lbl"> ${app.esc(lbl)}</span>`;
+      const img = btn.querySelector('img.av');
+      if (img) img.addEventListener('error', () => { img.style.display = 'none'; }, { once: true });
     }
-    app.refreshIcons();
+    app.refreshIcons(btn);
 
     const liveBox = document.getElementById('cloudLiveStatus');
     if (liveBox) liveBox.textContent = statusText || defaultStatusLabel();
+    const syncBtn = document.getElementById('btnSyncNow');
+    if (syncBtn) syncBtn.disabled = syncing;
   }
 
   function defaultStatusLabel() {
@@ -211,9 +267,9 @@
     if (payload.user && payload.user.email) {
       const prevEmail = user && user.email;
       user = {
-        name: payload.user.name || payload.user.email || 'مستخدم Google',
-        email: payload.user.email || '',
-        picture: payload.user.picture || ''
+        name: String(payload.user.name || payload.user.email || 'مستخدم Google').slice(0, 120),
+        email: String(payload.user.email || '').slice(0, 180),
+        picture: safeAvatarUrl(payload.user.picture)
       };
       saveJSON(LS_USER, user);
       if (prevEmail && prevEmail !== user.email) {
@@ -221,6 +277,7 @@
         syncState.folderEmail = null;
         syncState.metaFileId = null;
         syncState.remoteMetaModifiedTime = null;
+        folderVerifiedFor = null;
         saveJSON(LS_META, syncState);
       }
     }
@@ -232,6 +289,13 @@
     if (!h.startsWith('#pdf_auth=')) return null;
     const raw = decodeURIComponent(h.slice('#pdf_auth='.length));
     try { history.replaceState(null, '', '#/'); } catch (e) { location.hash = '#/'; }
+
+    // حماية ضد Login CSRF: رفض أي رابط #pdf_auth= لم يبدأ من عملية تسجيل دخول فعلية بهذه الجلسة
+    if (!consumeAuthPending()) {
+      console.warn('Rejected unsolicited #pdf_auth= hash (missing pending OAuth state).');
+      return { ok: false, error: 'رابط تسجيل الدخول غير صالح أو منتهي الصلاحية. يرجى تسجيل الدخول من داخل التطبيق.' };
+    }
+
     try {
       const payload = JSON.parse(fromBase64UrlText(raw));
       if (payload && payload.type === 'pdf-auth-ok' && payload.access_token) {
@@ -247,17 +311,40 @@
     return null;
   }
 
+  async function fetchWithTimeout(url, opts = {}, timeoutMs = 25000, parentSignal = null) {
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
+    const onParentAbort = () => ctrl.abort();
+    if (parentSignal) {
+      if (parentSignal.aborted) { clearTimeout(timer); throw new Error('SYNC_ABORTED'); }
+      parentSignal.addEventListener('abort', onParentAbort, { once: true });
+    }
+    try {
+      return await fetch(url, Object.assign({}, opts, { signal: ctrl.signal }));
+    } catch (err) {
+      if (parentSignal && parentSignal.aborted) throw new Error('SYNC_ABORTED');
+      if (timedOut) throw new Error('انتهت مهلة الاتصال بالخادم. تحقّق من سرعة الإنترنت وحاول مجدداً.');
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      if (parentSignal) parentSignal.removeEventListener('abort', onParentAbort);
+    }
+  }
+
   async function refreshAccessToken() {
     if (!canSilentRefresh()) throw new Error('AUTH_REQUIRED');
     if (!navigator.onLine) throw new Error('أنت غير متصل بالإنترنت.');
     if (refreshPromise) return refreshPromise;
 
+    const myEpoch = syncEpoch;
     refreshPromise = (async () => {
-      const res = await fetch(workerUrl() + '/auth/refresh', {
+      const res = await fetchWithTimeout(workerUrl() + '/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sealed_token: sealedToken })
-      });
+      }, 20000);
+      if (myEpoch !== syncEpoch) throw new Error('SYNC_ABORTED');
       const data = await res.json().catch(() => ({}));
       if (res.status === 401 || data.error === 'invalid_grant') {
         clearSessionToken();
@@ -297,10 +384,10 @@
       return u.toString();
     };
 
-    // في وضع تطبيق iOS المثبّت: إعادة التوجيه المباشر أضمن من النوافذ المنبثقة
     if (isIOSStandalone) {
+      markAuthPending();
       window.location.href = buildUrl('redirect');
-      return new Promise(() => {});
+      return new Promise((_, reject) => setTimeout(() => reject(new Error('تعذّر الانتقال لصفحة تسجيل الدخول.')), 15000));
     }
 
     const w = 500, h = 640;
@@ -312,18 +399,20 @@
       `width=${w},height=${h},left=${left},top=${top},scrollbars=yes,resizable=yes`
     );
 
-    // إذا منع المتصفح النافذة المنبثقة: تحول تلقائياً لنفس التبويب
     if (!popup) {
+      markAuthPending();
       window.location.href = buildUrl('redirect');
-      return new Promise(() => {});
+      return new Promise((_, reject) => setTimeout(() => reject(new Error('تعذّر الانتقال لصفحة تسجيل الدخول.')), 15000));
     }
 
     return new Promise((resolve, reject) => {
       let settled = false;
       let poll = null;
+      let timeout = null;
       const cleanup = () => {
         window.removeEventListener('message', onMsg);
         if (poll) clearInterval(poll);
+        if (timeout) clearTimeout(timeout);
       };
       const done = (ok, val) => {
         if (settled) return;
@@ -333,6 +422,7 @@
       };
       const onMsg = ev => {
         if (ev.origin !== wOrigin) return;
+        if (ev.source && popup && ev.source !== popup) return;
         const d = ev.data;
         if (!d || typeof d !== 'object') return;
         if (d.type === 'pdf-auth-ok') {
@@ -351,10 +441,13 @@
       };
       window.addEventListener('message', onMsg);
       poll = setInterval(() => {
-        if (popup.closed) {
-          done(false, new Error('تم إغلاق نافذة تسجيل الدخول قبل إكمالها.'));
-        }
+        try {
+          if (popup.closed) done(false, new Error('تم إغلاق نافذة تسجيل الدخول قبل إكمالها.'));
+        } catch (e) {}
       }, 450);
+      timeout = setTimeout(() => {
+        done(false, new Error('انتهت مهلة نافذة تسجيل الدخول. يرجى المحاولة مرة أخرى.'));
+      }, 5 * 60 * 1000);
     });
   }
 
@@ -382,7 +475,6 @@
   async function requestToken({ interactive = true, forceSelect = false } = {}) {
     if (hasValidToken() && !forceSelect) return accessToken;
 
-    // 1) جرّب التجديد التلقائي الصامت عبر Cloudflare Worker أولاً
     if (!forceSelect && canSilentRefresh()) {
       try {
         return await refreshAccessToken();
@@ -391,19 +483,24 @@
       }
     }
 
-    // 2) إذا كان Cloudflare Worker مضبوطاً ومطلوب تفاعل مستخدم: افتح مسار الـ Worker
     if (hasWorker()) {
       if (!interactive) throw new Error('AUTH_REQUIRED');
       return openWorkerAuth({ forceSelect });
     }
 
-    // 3) خطة بديلة (بدون Worker): Google Identity Services المباشر
     if (!isConfigured()) throw new Error('لم يتم ضبط GOOGLE CLIENT ID في ملف js/drive-config.js بعد.');
     await loadGIS();
 
     return new Promise((resolve, reject) => {
       let settled = false;
-      const done = (ok, val) => { if (!settled) { settled = true; ok ? resolve(val) : reject(val); } };
+      const timer = setTimeout(() => done(false, new Error('انتهت مهلة تسجيل الدخول عبر Google.')), interactive ? 180000 : 15000);
+      const done = (ok, val) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          ok ? resolve(val) : reject(val);
+        }
+      };
       tokenClient = window.google.accounts.oauth2.initTokenClient({
         client_id: window.DRIVE_CONFIG.CLIENT_ID,
         scope: window.DRIVE_CONFIG.SCOPES,
@@ -440,16 +537,16 @@
   }
 
   async function fetchUserInfo() {
-    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    const res = await fetchWithTimeout('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: 'Bearer ' + accessToken }
-    });
+    }, 15000);
     if (!res.ok) throw new Error('تعذّر قراءة بيانات حساب Google.');
     const info = await res.json();
     const prevEmail = user && user.email;
     user = {
-      name: info.name || info.email || 'مستخدم Google',
-      email: info.email || '',
-      picture: info.picture || ''
+      name: String(info.name || info.email || 'مستخدم Google').slice(0, 120),
+      email: String(info.email || '').slice(0, 180),
+      picture: safeAvatarUrl(info.picture)
     };
     saveJSON(LS_USER, user);
     if (prevEmail && prevEmail !== user.email) {
@@ -457,15 +554,29 @@
       syncState.folderEmail = null;
       syncState.metaFileId = null;
       syncState.remoteMetaModifiedTime = null;
+      folderVerifiedFor = null;
       saveJSON(LS_META, syncState);
     }
     return user;
   }
 
   /* ===================================================================
-     عمليات Google Drive API (مع إعادة محاولة تلقائية عند انتهاء الساعة)
+     عمليات Google Drive API (مع مهلة زمنية وإعادة محاولة ذكية)
      =================================================================== */
-  async function driveFetch(url, opts = {}, retried = false) {
+  async function parseDriveError(res, fallbackMsg) {
+    try {
+      const j = await res.json();
+      const reason = j && j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+      if (reason === 'storageQuotaExceeded') return 'امتلأت مساحة Google Drive في حسابك (15 GB). أفرغ مساحة وحاول مجدداً.';
+      if (reason === 'userRateLimitExceeded' || reason === 'rateLimitExceeded' || res.status === 429) {
+        return 'طلبات كثيرة مؤقتاً على Google Drive — ستُعاد المحاولة تلقائياً بعد قليل.';
+      }
+    } catch (e) {}
+    return `${fallbackMsg} (${res.status}).`;
+  }
+
+  async function driveFetch(url, opts = {}, { retriedAuth = false, attempt = 0, timeoutMs = 30000, signal = null } = {}) {
+    if (signal && signal.aborted) throw new Error('SYNC_ABORTED');
     if (!hasValidToken()) {
       if (canSilentRefresh() && navigator.onLine) {
         await refreshAccessToken();
@@ -476,31 +587,44 @@
       }
     }
     const headers = Object.assign({ Authorization: 'Bearer ' + accessToken }, opts.headers || {});
-    const res = await fetch(url, Object.assign({ cache: 'no-store' }, opts, { headers }));
+    const res = await fetchWithTimeout(url, Object.assign({ cache: 'no-store' }, opts, { headers }), timeoutMs, signal);
+
     if (res.status === 401) {
       clearSessionToken();
-      if (!retried && canSilentRefresh() && navigator.onLine) {
+      if (!retriedAuth && canSilentRefresh() && navigator.onLine) {
         await refreshAccessToken();
-        return driveFetch(url, opts, true);
+        return driveFetch(url, opts, { retriedAuth: true, attempt, timeoutMs, signal });
       }
       status = 'needs_auth';
       updateCloudButton();
       throw new Error('AUTH_REQUIRED');
     }
+
+    if ((res.status === 429 || (res.status >= 500 && res.status <= 504)) && attempt < 2) {
+      const waitMs = (1000 * Math.pow(2, attempt)) + Math.round(Math.random() * 400);
+      await new Promise(r => setTimeout(r, waitMs));
+      return driveFetch(url, opts, { retriedAuth, attempt: attempt + 1, timeoutMs, signal });
+    }
     return res;
   }
 
-  async function ensureAppFolder() {
+  async function ensureAppFolder(signal, forceVerify = false) {
+    if (!forceVerify && syncState.folderId && syncState.folderEmail === (user && user.email) && folderVerifiedFor === syncState.folderId) {
+      return syncState.folderId;
+    }
     if (syncState.folderId && syncState.folderEmail === (user && user.email)) {
-      const check = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(syncState.folderId)}?fields=id,trashed`);
+      const check = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(syncState.folderId)}?fields=id,trashed`, {}, { signal });
       if (check.ok) {
         const d = await check.json();
-        if (d && d.id && !d.trashed) return d.id;
+        if (d && d.id && !d.trashed) {
+          folderVerifiedFor = d.id;
+          return d.id;
+        }
       }
     }
     const q = `mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='app' and value='pdf-controller' } and appProperties has { key='kind' and value='root' }`;
-    const searchRes = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,name)&spaces=drive&pageSize=5`);
-    if (!searchRes.ok) throw new Error('فشل البحث عن مجلد المزامنة في Google Drive.');
+    const searchRes = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&orderBy=createdTime%20asc&fields=files(id,name)&spaces=drive&pageSize=5`, {}, { signal });
+    if (!searchRes.ok) throw new Error(await parseDriveError(searchRes, 'فشل البحث عن مجلد المزامنة في Google Drive'));
     const found = await searchRes.json();
     let folderId = found.files && found.files[0] && found.files[0].id;
 
@@ -513,30 +637,31 @@
           mimeType: 'application/vnd.google-apps.folder',
           appProperties: { app: 'pdf-controller', kind: 'root' }
         })
-      });
-      if (!createRes.ok) throw new Error('تعذّر إنشاء مجلد المزامنة في Google Drive.');
+      }, { signal });
+      if (!createRes.ok) throw new Error(await parseDriveError(createRes, 'تعذّر إنشاء مجلد المزامنة في Google Drive'));
       const created = await createRes.json();
       folderId = created.id;
     }
 
     syncState.folderId = folderId;
     syncState.folderEmail = user ? user.email : null;
+    folderVerifiedFor = folderId;
     saveJSON(LS_META, syncState);
     return folderId;
   }
 
-  async function getRemoteMeta(folderId) {
+  async function getRemoteMeta(folderId, signal) {
     const fname = (window.DRIVE_CONFIG && window.DRIVE_CONFIG.META_FILENAME) || 'library-meta.json';
-    const q = `'${folderId}' in parents and name='${fname}' and trashed=false`;
-    const listRes = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,modifiedTime)&spaces=drive&pageSize=5`);
-    if (!listRes.ok) throw new Error('تعذّر فحص ملف الفهرس في Google Drive.');
+    const q = `'${escapeDriveQ(folderId)}' in parents and name='${escapeDriveQ(fname)}' and trashed=false`;
+    const listRes = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&orderBy=createdTime%20asc&fields=files(id,modifiedTime)&spaces=drive&pageSize=5`, {}, { signal });
+    if (!listRes.ok) throw new Error(await parseDriveError(listRes, 'تعذّر فحص ملف الفهرس في Google Drive'));
     const list = await listRes.json();
     const file = list.files && list.files[0];
     if (!file) {
       return { metaFileId: null, modifiedTime: null, data: { version: 1, subjects: [], lectures: [], deleted: { subjects: {}, lectures: {}, scheduleItems: {} } } };
     }
-    const dlRes = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`);
-    if (!dlRes.ok) throw new Error('تعذّر تحميل بيانات الفهرس من Google Drive.');
+    const dlRes = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(file.id)}?alt=media`, {}, { signal, timeoutMs: 45000 });
+    if (!dlRes.ok) throw new Error(await parseDriveError(dlRes, 'تعذّر تحميل بيانات الفهرس من Google Drive'));
     let data = null;
     try { data = await dlRes.json(); } catch (e) { data = null; }
     if (!data || !Array.isArray(data.subjects) || !Array.isArray(data.lectures)) {
@@ -547,7 +672,7 @@
     return { metaFileId: file.id, modifiedTime: file.modifiedTime || null, data };
   }
 
-  async function saveRemoteMeta(folderId, metaFileId, metaObj) {
+  async function saveRemoteMeta(folderId, metaFileId, metaObj, signal) {
     const fname = (window.DRIVE_CONFIG && window.DRIVE_CONFIG.META_FILENAME) || 'library-meta.json';
     let id = metaFileId;
     if (!id) {
@@ -560,8 +685,8 @@
           mimeType: 'application/json',
           appProperties: { app: 'pdf-controller', kind: 'meta' }
         })
-      });
-      if (!createRes.ok) throw new Error('تعذّر إنشاء ملف الفهرس في Drive.');
+      }, { signal });
+      if (!createRes.ok) throw new Error(await parseDriveError(createRes, 'تعذّر إنشاء ملف الفهرس في Drive'));
       const created = await createRes.json();
       id = created.id;
     }
@@ -569,13 +694,13 @@
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json; charset=UTF-8' },
       body: JSON.stringify(metaObj)
-    });
-    if (!patchRes.ok) throw new Error('تعذّر حفظ بيانات الفهرس في Drive.');
+    }, { signal, timeoutMs: 45000 });
+    if (!patchRes.ok) throw new Error(await parseDriveError(patchRes, 'تعذّر حفظ بيانات الفهرس في Drive'));
     const savedInfo = await patchRes.json().catch(() => ({}));
     return { id: savedInfo.id || id, modifiedTime: savedInfo.modifiedTime || null };
   }
 
-  async function uploadPdfToDrive(folderId, lecture, blob) {
+  async function uploadPdfToDrive(folderId, lecture, blob, signal) {
     const metadata = {
       name: `${lecture.id}.pdf`,
       parents: [folderId],
@@ -591,18 +716,18 @@
         'X-Upload-Content-Length': String(blob.size)
       },
       body: JSON.stringify(metadata)
-    });
+    }, { signal });
 
-    if (!initRes.ok) throw new Error(`فشل بدء رفع «${lecture.name}» (${initRes.status}).`);
+    if (!initRes.ok) throw new Error(await parseDriveError(initRes, `فشل بدء رفع «${lecture.name}»`));
     const uploadUrl = initRes.headers.get('Location');
 
     if (uploadUrl) {
-      const putRes = await fetch(uploadUrl, {
+      const putRes = await fetchWithTimeout(uploadUrl, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/pdf' },
         body: blob
-      });
-      if (!putRes.ok) throw new Error(`فشل رفع «${lecture.name}» (${putRes.status}).`);
+      }, 180000, signal);
+      if (!putRes.ok) throw new Error(await parseDriveError(putRes, `فشل رفع «${lecture.name}»`));
       const out = await putRes.json();
       return out.id;
     }
@@ -612,37 +737,44 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json; charset=UTF-8' },
         body: JSON.stringify(metadata)
-      });
-      if (!cRes.ok) throw new Error('تعذّر إنشاء ملف المحاضرة في Drive.');
+      }, { signal });
+      if (!cRes.ok) throw new Error(await parseDriveError(cRes, 'تعذّر إنشاء ملف المحاضرة في Drive'));
       const { id } = await cRes.json();
       const pRes = await driveFetch(`${DRIVE_UPLOAD}/files/${encodeURIComponent(id)}?uploadType=media`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/pdf' },
         body: blob
-      });
-      if (!pRes.ok) throw new Error('تعذّر رفع محتوى المحاضرة إلى Drive.');
+      }, { signal, timeoutMs: 120000 });
+      if (!pRes.ok) {
+        // تنظيف الملف الفارغ اليتيم عند فشل رفع المحتوى
+        deleteDriveFile(id, null).catch(() => {});
+        throw new Error(await parseDriveError(pRes, 'تعذّر رفع محتوى المحاضرة إلى Drive'));
+      }
       return id;
     }
     throw new Error('تعذّر الحصول على رابط الرفع من Google Drive.');
   }
 
-  async function downloadPdfFromDrive(driveFileId) {
-    const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(driveFileId)}?alt=media`);
+  async function downloadPdfFromDrive(driveFileId, signal) {
+    const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(driveFileId)}?alt=media`, {}, { signal, timeoutMs: 180000 });
     if (res.status === 404) return null;
-    if (!res.ok) throw new Error(`تعذّر تنزيل الملف من Drive (${res.status}).`);
-    const buf = await res.arrayBuffer();
-    return new Blob([buf], { type: 'application/pdf' });
+    if (!res.ok) throw new Error(await parseDriveError(res, 'تعذّر تنزيل الملف من Drive'));
+    const rawBlob = await res.blob();
+    return rawBlob.type === 'application/pdf' ? rawBlob : new Blob([rawBlob], { type: 'application/pdf' });
   }
 
-  async function deleteDriveFile(driveFileId) {
-    if (!driveFileId) return;
+  async function deleteDriveFile(driveFileId, signal) {
+    if (!driveFileId) return true;
     try {
-      await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(driveFileId)}`, { method: 'DELETE' });
-    } catch (e) {}
+      const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(driveFileId)}`, { method: 'DELETE' }, { signal });
+      return res.ok || res.status === 404;
+    } catch (e) {
+      return false;
+    }
   }
 
   /* ===================================================================
-     محرك المزامنة ثنائية الاتجاه (Bidirectional Sync)
+     تعقيم ودمج البيانات (دمج ذكي على مستوى الحقول لحماية الملاحظات)
      =================================================================== */
   function tsOf(item) {
     return Number(item && (item.updatedAt || item.createdAt)) || 0;
@@ -664,6 +796,266 @@
     return out;
   }
 
+  function sanitizeSubjectRecord(s) {
+    if (!s || typeof s !== 'object' || !s.id) return null;
+    const id = String(s.id).slice(0, 80);
+    const name = String(s.name || 'مادة').trim().slice(0, 120) || 'مادة';
+    const color = app && app.safeColor ? app.safeColor(s.color) : '#FFDE00';
+    const icon = Array.from(String(s.icon || '📚')).slice(0, 3).join('') || '📚';
+    const createdAt = Number(s.createdAt) || Date.now();
+    const updatedAt = Math.max(createdAt, Number(s.updatedAt) || createdAt);
+    const rec = { id, name, color, icon, createdAt, updatedAt };
+    if (typeof s.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.examDate.trim())) {
+      rec.examDate = s.examDate.trim();
+    }
+    return rec;
+  }
+
+  function sanitizeLectureRecord(l) {
+    if (!l || typeof l !== 'object' || !l.id || !l.subjectId) return null;
+    const id = String(l.id).slice(0, 80);
+    const subjectId = String(l.subjectId).slice(0, 80);
+    const createdAt = Number(l.createdAt) || Date.now();
+    const updatedAt = Math.max(createdAt, Number(l.updatedAt) || createdAt);
+    const pages = l.pages ? Math.max(1, Math.min(20000, parseInt(l.pages, 10) || 0)) || null : null;
+    const lastPage = Math.max(1, Math.min(pages || 20000, parseInt(l.lastPage, 10) || 1));
+    const rec = {
+      id,
+      subjectId,
+      name: String(l.name || 'محاضرة').trim().slice(0, 160) || 'محاضرة',
+      originalName: String(l.originalName || '').slice(0, 200),
+      tag: String(l.tag || '').trim().slice(0, 40),
+      size: Math.max(0, Number(l.size) || 0),
+      read: !!l.read,
+      lastPage,
+      pages,
+      createdAt,
+      updatedAt
+    };
+    if (l.metaUpdatedAt) rec.metaUpdatedAt = Number(l.metaUpdatedAt) || 0;
+    if (l.progressUpdatedAt) rec.progressUpdatedAt = Number(l.progressUpdatedAt) || 0;
+    if (l.annotationsUpdatedAt) rec.annotationsUpdatedAt = Number(l.annotationsUpdatedAt) || 0;
+    if (l.bookmarksUpdatedAt) rec.bookmarksUpdatedAt = Number(l.bookmarksUpdatedAt) || 0;
+    const rot = ((Math.round((Number(l.rotation) || 0) / 90) * 90) % 360 + 360) % 360;
+    if (rot) rec.rotation = rot;
+    if (l.driveFileId && typeof l.driveFileId === 'string') rec.driveFileId = l.driveFileId.slice(0, 160);
+    if (l.annotations && typeof l.annotations === 'object') {
+      const cleanAnn = app && app.sanitizeAnnotations ? app.sanitizeAnnotations(l.annotations) : l.annotations;
+      if (cleanAnn && Object.keys(cleanAnn).length) rec.annotations = cleanAnn;
+    }
+    if (Array.isArray(l.bookmarks)) {
+      const cleanBm = app && app.sanitizeBookmarks ? app.sanitizeBookmarks(l.bookmarks, pages || 20000) : l.bookmarks;
+      if (cleanBm && cleanBm.length) rec.bookmarks = cleanBm;
+    }
+    return rec;
+  }
+
+  function mergeLecturePair(l, r) {
+    if (!l) return r;
+    if (!r) return l;
+
+    const lMetaTs = Number(l.metaUpdatedAt) || tsOf(l);
+    const rMetaTs = Number(r.metaUpdatedAt) || tsOf(r);
+    const metaSrc = lMetaTs >= rMetaTs ? l : r;
+
+    const lProgTs = Number(l.progressUpdatedAt) || tsOf(l);
+    const rProgTs = Number(r.progressUpdatedAt) || tsOf(r);
+    const progSrc = lProgTs >= rProgTs ? l : r;
+
+    // حماية الملاحظات والتظليلات: لا يمسحها مجرد قلب صفحة على جهاز آخر
+    const lHasAnn = !!(l.annotations && Object.keys(l.annotations).length);
+    const rHasAnn = !!(r.annotations && Object.keys(r.annotations).length);
+    const lAnnTs = Number(l.annotationsUpdatedAt) || 0;
+    const rAnnTs = Number(r.annotationsUpdatedAt) || 0;
+    let annSrc = null;
+    let nextAnnTs = Math.max(lAnnTs, rAnnTs);
+    if (lAnnTs || rAnnTs) {
+      annSrc = lAnnTs >= rAnnTs ? l : r;
+    } else if (lHasAnn !== rHasAnn) {
+      // سجلات قديمة بلا annotationsUpdatedAt: حافظ على النسخة التي تحتوي ملاحظات
+      annSrc = lHasAnn ? l : r;
+    } else {
+      annSrc = tsOf(l) >= tsOf(r) ? l : r;
+    }
+
+    const lHasBm = !!(Array.isArray(l.bookmarks) && l.bookmarks.length);
+    const rHasBm = !!(Array.isArray(r.bookmarks) && r.bookmarks.length);
+    const lBmTs = Number(l.bookmarksUpdatedAt) || 0;
+    const rBmTs = Number(r.bookmarksUpdatedAt) || 0;
+    let bmSrc = null;
+    let nextBmTs = Math.max(lBmTs, rBmTs);
+    if (lBmTs || rBmTs) {
+      bmSrc = lBmTs >= rBmTs ? l : r;
+    } else if (lHasBm !== rHasBm) {
+      bmSrc = lHasBm ? l : r;
+    } else {
+      bmSrc = tsOf(l) >= tsOf(r) ? l : r;
+    }
+
+    const driveFileId = (r && r.driveFileId) || (l && l.driveFileId) || undefined;
+    const merged = {
+      id: metaSrc.id,
+      subjectId: metaSrc.subjectId,
+      name: metaSrc.name,
+      originalName: metaSrc.originalName || l.originalName || r.originalName || '',
+      tag: metaSrc.tag,
+      size: metaSrc.size || l.size || r.size || 0,
+      read: metaSrc.read,
+      lastPage: progSrc.lastPage,
+      pages: progSrc.pages || l.pages || r.pages || null,
+      createdAt: Math.min(l.createdAt || Date.now(), r.createdAt || Date.now()),
+      updatedAt: Math.max(tsOf(l), tsOf(r), lMetaTs, rMetaTs, lProgTs, rProgTs, nextAnnTs, nextBmTs) || Date.now()
+    };
+    if (Math.max(lMetaTs, rMetaTs)) merged.metaUpdatedAt = Math.max(lMetaTs, rMetaTs);
+    if (Math.max(lProgTs, rProgTs)) merged.progressUpdatedAt = Math.max(lProgTs, rProgTs);
+    if (progSrc.rotation) merged.rotation = progSrc.rotation;
+    if (nextAnnTs) merged.annotationsUpdatedAt = nextAnnTs;
+    if (nextBmTs) merged.bookmarksUpdatedAt = nextBmTs;
+    if (driveFileId) merged.driveFileId = driveFileId;
+    if (annSrc && annSrc.annotations && Object.keys(annSrc.annotations).length) merged.annotations = annSrc.annotations;
+    if (bmSrc && Array.isArray(bmSrc.bookmarks) && bmSrc.bookmarks.length) merged.bookmarks = bmSrc.bookmarks;
+    return merged;
+  }
+
+  function canonicalComparable(obj) {
+    // مقارنة مستقرة لمنع الرفع غير الضروري وحلقة الـ Ping-Pong
+    const norm = v => {
+      if (Array.isArray(v)) return v.map(norm);
+      if (v && typeof v === 'object') {
+        const out = {};
+        for (const k of Object.keys(v).sort()) {
+          if (v[k] !== undefined) out[k] = norm(v[k]);
+        }
+        return out;
+      }
+      return v;
+    };
+    const sortById = arr => (arr || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    return JSON.stringify(norm({
+      subjects: sortById(obj.subjects),
+      lectures: sortById(obj.lectures),
+      deleted: obj.deleted || { subjects: {}, lectures: {}, scheduleItems: {} },
+      schedule: obj.schedule ? Object.assign({}, obj.schedule, { items: sortById(obj.schedule.items) }) : null
+    }));
+  }
+
+  function computeMergedState(localSubjectsRaw, localLecturesRaw, localScheduleRaw, localTombs, remoteData) {
+    const delSubjects = Object.assign({}, remoteData.deleted && remoteData.deleted.subjects);
+    for (const [id, ts] of Object.entries(localTombs.subjects || {})) {
+      delSubjects[id] = Math.max(Number(delSubjects[id]) || 0, Number(ts) || 0);
+    }
+    const delLectures = Object.assign({}, remoteData.deleted && remoteData.deleted.lectures);
+    for (const [id, ts] of Object.entries(localTombs.lectures || {})) {
+      delLectures[id] = Math.max(Number(delLectures[id]) || 0, Number(ts) || 0);
+    }
+    const delSchItems = Object.assign({}, remoteData.deleted && remoteData.deleted.scheduleItems);
+    for (const [id, ts] of Object.entries(localTombs.scheduleItems || {})) {
+      delSchItems[id] = Math.max(Number(delSchItems[id]) || 0, Number(ts) || 0);
+    }
+
+    const localSubMap = new Map();
+    for (const s of (localSubjectsRaw || [])) { const c = sanitizeSubjectRecord(s); if (c) localSubMap.set(c.id, c); }
+    const remoteSubMap = new Map();
+    for (const s of (remoteData.subjects || [])) { const c = sanitizeSubjectRecord(s); if (c) remoteSubMap.set(c.id, c); }
+
+    const allSubIds = new Set([...localSubMap.keys(), ...remoteSubMap.keys()]);
+    const mergedSubjects = [];
+    const subjectsToDeleteLocal = [];
+
+    for (const id of allSubIds) {
+      const l = localSubMap.get(id);
+      const r = remoteSubMap.get(id);
+      const chosen = (l && r) ? (tsOf(l) >= tsOf(r) ? l : r) : (l || r);
+      const delTs = delSubjects[id] || 0;
+      if (delTs > tsOf(chosen)) {
+        if (l) subjectsToDeleteLocal.push(id);
+      } else {
+        mergedSubjects.push(Object.assign({}, chosen, { updatedAt: tsOf(chosen) || Date.now() }));
+      }
+    }
+    const validSubIds = new Set(mergedSubjects.map(s => s.id));
+
+    const localLecMap = new Map();
+    for (const l of (localLecturesRaw || [])) { const c = sanitizeLectureRecord(l); if (c) localLecMap.set(c.id, c); }
+    const remoteLecMap = new Map();
+    for (const l of (remoteData.lectures || [])) { const c = sanitizeLectureRecord(l); if (c) remoteLecMap.set(c.id, c); }
+
+    const allLecIds = new Set([...localLecMap.keys(), ...remoteLecMap.keys()]);
+    const mergedLectures = [];
+    const lecturesToDeleteLocal = [];
+    const driveFilesToDelete = new Set(localTombs.driveDeletes || []);
+
+    for (const id of allLecIds) {
+      const l = localLecMap.get(id);
+      const r = remoteLecMap.get(id);
+      const chosen = mergeLecturePair(l, r);
+      const driveFileId = chosen.driveFileId || null;
+      const delTs = Math.max(delLectures[id] || 0, delSubjects[chosen.subjectId] || 0);
+
+      if (delTs > tsOf(chosen) || !validSubIds.has(chosen.subjectId)) {
+        if (l) lecturesToDeleteLocal.push(id);
+        if (driveFileId) driveFilesToDelete.add(driveFileId);
+      } else {
+        mergedLectures.push(chosen);
+      }
+    }
+
+    let mergedSchedule = null;
+    if (localScheduleRaw || (remoteData && remoteData.schedule)) {
+      const cleanSch = s => (app.sanitizeSchedule ? app.sanitizeSchedule(s) : s);
+      const localSch = localScheduleRaw ? cleanSch(localScheduleRaw) : null;
+      const remoteSch = (remoteData && remoteData.schedule && typeof remoteData.schedule === 'object')
+        ? cleanSch(remoteData.schedule) : null;
+
+      const lItemMap = new Map(((localSch && localSch.items) || []).map(x => [x.id, x]));
+      const rItemMap = new Map(((remoteSch && remoteSch.items) || []).map(x => [x.id, x]));
+      const allSchIds = new Set([...lItemMap.keys(), ...rItemMap.keys()]);
+      const mergedSchItems = [];
+      for (const sid of allSchIds) {
+        const li = lItemMap.get(sid);
+        const ri = rItemMap.get(sid);
+        const lItTs = Number(li && li.updatedAt) || 0;
+        const rItTs = Number(ri && ri.updatedAt) || 0;
+        const chosen = (li && ri) ? (lItTs >= rItTs ? li : ri) : (li || ri);
+        const chosenTs = (li && ri) ? Math.max(lItTs, rItTs) : (li ? lItTs : rItTs);
+        const dTs = Number(delSchItems[sid]) || 0;
+        if (dTs > chosenTs) continue;
+        mergedSchItems.push(Object.assign({}, chosen, { updatedAt: chosenTs || 1 }));
+      }
+
+      const lSetTs = Number(localSch && localSch.settingsUpdatedAt) || 0;
+      const rSetTs = Number(remoteSch && remoteSch.settingsUpdatedAt) || 0;
+      const setSrc = (rSetTs > lSetTs && remoteSch)
+        ? remoteSch
+        : (lSetTs > 0 && localSch)
+        ? localSch
+        : ((schTs(remoteSch) > schTs(localSch) && remoteSch) ? remoteSch : (localSch || remoteSch));
+
+      const maxItemTs = mergedSchItems.reduce((mx, x) => Math.max(mx, Number(x.updatedAt) || 0), 0);
+      const nextUpdatedAt = Math.max(schTs(localSch), schTs(remoteSch), maxItemTs, lSetTs, rSetTs);
+      mergedSchedule = cleanSch({
+        version: 1,
+        title: setSrc ? setSrc.title : 'الجدول الدراسي الأسبوعي',
+        subtitle: setSrc ? setSrc.subtitle : '',
+        days: setSrc ? setSrc.days : [0, 1, 2, 3, 4],
+        timeFormat: setSrc ? setSrc.timeFormat : '12',
+        items: mergedSchItems,
+        updatedAt: nextUpdatedAt,
+        settingsUpdatedAt: Math.max(lSetTs, rSetTs)
+      });
+    }
+
+    return {
+      delSubjects, delLectures, delSchItems,
+      mergedSubjects, subjectsToDeleteLocal,
+      mergedLectures, lecturesToDeleteLocal,
+      driveFilesToDelete, mergedSchedule
+    };
+  }
+
+  /* ===================================================================
+     محرك المزامنة ثنائية الاتجاه (Bidirectional Sync)
+     =================================================================== */
   async function syncNow({ interactive = false, silent = false } = {}) {
     if (!app || !app.state.db) return false;
     if (!user && !interactive) return false;
@@ -677,10 +1069,17 @@
       return false;
     }
 
+    const myEpoch = syncEpoch;
+    const ctrl = new AbortController();
+    activeSyncAbort = ctrl;
     syncing = true;
     status = 'syncing';
     statusText = 'جاري الاتصال بـ Google Drive…';
     updateCloudButton();
+
+    const checkAlive = () => {
+      if (myEpoch !== syncEpoch || ctrl.signal.aborted || !user) throw new Error('SYNC_ABORTED');
+    };
 
     try {
       if (!hasValidToken()) {
@@ -704,203 +1103,196 @@
           if (!user) await fetchUserInfo();
         }
       }
+      checkAlive();
 
       statusText = 'جاري فحص ملفات السحابة…';
       updateCloudButton();
 
-      const folderId = await ensureAppFolder();
-      const { metaFileId, data: remote } = await getRemoteMeta(folderId);
+      const folderId = await ensureAppFolder(ctrl.signal);
+      checkAlive();
+      let { metaFileId, modifiedTime: remoteModTime, data: remote } = await getRemoteMeta(folderId, ctrl.signal);
+      checkAlive();
 
-      // 1) دمج سجلات الحذف (Tombstones)
-      const delSubjects = Object.assign({}, remote.deleted && remote.deleted.subjects);
-      for (const [id, ts] of Object.entries(tombstones.subjects || {})) {
-        delSubjects[id] = Math.max(Number(delSubjects[id]) || 0, Number(ts) || 0);
-      }
-      const delLectures = Object.assign({}, remote.deleted && remote.deleted.lectures);
-      for (const [id, ts] of Object.entries(tombstones.lectures || {})) {
-        delLectures[id] = Math.max(Number(delLectures[id]) || 0, Number(ts) || 0);
-      }
+      // 1) دمج مبدئي لتحديد الملفات المطلوب حذفها أو رفعها أو تنزيلها
+      const initial = computeMergedState(app.state.subjects, app.state.lectures, app.state.schedule, tombstones, remote);
 
-      // 2) دمج المواد
-      const localSubMap = new Map(app.state.subjects.map(s => [s.id, s]));
-      const remoteSubMap = new Map(remote.subjects.map(s => [s.id, s]));
-      const allSubIds = new Set([...localSubMap.keys(), ...remoteSubMap.keys()]);
-      const mergedSubjects = [];
-      const subjectsToDeleteLocal = [];
-
-      for (const id of allSubIds) {
-        const l = localSubMap.get(id);
-        const r = remoteSubMap.get(id);
-        const chosen = (l && r) ? (tsOf(l) >= tsOf(r) ? l : r) : (l || r);
-        const delTs = delSubjects[id] || 0;
-        if (delTs > tsOf(chosen)) {
-          if (l) subjectsToDeleteLocal.push(id);
-        } else {
-          mergedSubjects.push(Object.assign({}, chosen, { updatedAt: tsOf(chosen) || Date.now() }));
-        }
-      }
-      const validSubIds = new Set(mergedSubjects.map(s => s.id));
-
-      // 3) دمج المحاضرات
-      const localLecMap = new Map(app.state.lectures.map(l => [l.id, l]));
-      const remoteLecMap = new Map(remote.lectures.map(l => [l.id, l]));
-      const allLecIds = new Set([...localLecMap.keys(), ...remoteLecMap.keys()]);
-      const mergedLectures = [];
-      const lecturesToDeleteLocal = [];
-      const driveFilesToDelete = new Set(tombstones.driveDeletes || []);
-
-      for (const id of allLecIds) {
-        const l = localLecMap.get(id);
-        const r = remoteLecMap.get(id);
-        const chosen = (l && r) ? (tsOf(l) >= tsOf(r) ? l : r) : (l || r);
-        const driveFileId = (r && r.driveFileId) || (l && l.driveFileId) || null;
-        const delTs = Math.max(delLectures[id] || 0, delSubjects[chosen.subjectId] || 0);
-
-        if (delTs > tsOf(chosen) || !validSubIds.has(chosen.subjectId)) {
-          if (l) lecturesToDeleteLocal.push(id);
-          if (driveFileId) driveFilesToDelete.add(driveFileId);
-        } else {
-          mergedLectures.push(Object.assign({}, chosen, {
-            updatedAt: tsOf(chosen) || Date.now(),
-            driveFileId: driveFileId || undefined
-          }));
-        }
+      // 2) حذف الملفات المحذوفة من Drive (مع الإبقاء على الفاشلة لإعادة المحاولة لاحقاً)
+      const deletedDriveIds = new Set();
+      for (const dfId of initial.driveFilesToDelete) {
+        checkAlive();
+        const ok = await deleteDriveFile(dfId, ctrl.signal);
+        if (ok) deletedDriveIds.add(dfId);
       }
 
-      // 4) حذف الملفات المحذوفة من Drive ومن الجهاز
-      for (const dfId of driveFilesToDelete) {
-        await deleteDriveFile(dfId);
-      }
-      for (const id of lecturesToDeleteLocal) {
-        await app.dbDeleteLecture(id);
-      }
-      for (const id of subjectsToDeleteLocal) {
-        await app.dbDeleteSubject(id);
-      }
-
-      // 5) رفع المحاضرات المحلية التي لم تُرفع إلى Drive بعد
+      // 3) رفع المحاضرات المحلية التي لم تُرفع إلى Drive بعد (مع حفظ فوري لـ driveFileId لمنع التكرار)
       let uploaded = 0, downloaded = 0;
-      const toUpload = mergedLectures.filter(l => !l.driveFileId);
+      const uploadedIds = new Map();
+      const missingDriveIds = new Set();
+      const toUpload = initial.mergedLectures.filter(l => !l.driveFileId);
       for (let i = 0; i < toUpload.length; i++) {
+        checkAlive();
         const lec = toUpload[i];
         const blob = await app.dbGetFile(lec.id);
         if (!blob) continue;
         statusText = `جاري رفع (${i + 1}/${toUpload.length}): ${lec.name}`;
         updateCloudButton();
-        lec.driveFileId = await uploadPdfToDrive(folderId, lec, blob);
+        const newDriveId = await uploadPdfToDrive(folderId, lec, blob, ctrl.signal);
+        checkAlive();
+        lec.driveFileId = newDriveId;
+        uploadedIds.set(lec.id, newDriveId);
+        // حفظ فوري لـ driveFileId محلياً حتى لا يتكرر الرفع لو انقطع الاتصال بالملف التالي
+        const liveLec = app.state.lectures.find(x => x.id === lec.id);
+        if (liveLec) {
+          liveLec.driveFileId = newDriveId;
+          await app.dbPutLecture(liveLec, null);
+        }
         uploaded++;
       }
 
-      // 6) تنزيل المحاضرات الموجودة في Drive وغير الموجودة محلياً
+      // 4) تنزيل المحاضرات الموجودة في Drive وغير الموجودة محلياً (عبر getAllKeys بدون قراءة الـ Blobs للذاكرة!)
+      const localFileKeys = app.dbGetAllFileKeys
+        ? new Set(await app.dbGetAllFileKeys())
+        : null;
       const toDownload = [];
-      for (const lec of mergedLectures) {
+      for (const lec of initial.mergedLectures) {
         if (!lec.driveFileId) continue;
-        const exists = await app.dbGetFile(lec.id);
+        const exists = localFileKeys ? localFileKeys.has(lec.id) : !!(await app.dbGetFile(lec.id));
         if (!exists) toDownload.push(lec);
       }
       for (let i = 0; i < toDownload.length; i++) {
+        checkAlive();
         const lec = toDownload[i];
         statusText = `جاري تنزيل (${i + 1}/${toDownload.length}): ${lec.name}`;
         updateCloudButton();
-        const blob = await downloadPdfFromDrive(lec.driveFileId);
+        const blob = await downloadPdfFromDrive(lec.driveFileId, ctrl.signal);
+        checkAlive();
         if (blob) {
-          await app.dbPutLecture(lec, blob);
+          try {
+            await app.dbPutLecture(lec, blob);
+          } catch (dbErr) {
+            if (dbErr && dbErr.name === 'QuotaExceededError') {
+              throw new Error('مساحة التخزين في المتصفح ممتلئة. احذف بعض الملفات القديمة أو وسّع المساحة.');
+            }
+            throw dbErr;
+          }
           downloaded++;
         } else {
+          missingDriveIds.add(lec.id);
           delete lec.driveFileId;
         }
       }
 
-      // 7) دمج الجدول الدراسي الأسبوعي على مستوى كل حصة (مع سجلات الحذف) + إعدادات الجدول
-      const delSchItems = Object.assign({}, remote.deleted && remote.deleted.scheduleItems);
-      for (const [id, ts] of Object.entries(tombstones.scheduleItems || {})) {
-        delSchItems[id] = Math.max(Number(delSchItems[id]) || 0, Number(ts) || 0);
+      checkAlive();
+
+      // 5) فحص القفل التفاؤلي وإعادة الدمج الطازج (حماية ضد أي تعديل محلي أو سحابي حصل أثناء الرفع/التنزيل)
+      if ((uploaded > 0 || downloaded > 0) && metaFileId) {
+        try {
+          const checkMeta = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(metaFileId)}?fields=id,modifiedTime,trashed`, {}, { signal: ctrl.signal });
+          if (checkMeta.ok) {
+            const cm = await checkMeta.json();
+            if (cm && cm.modifiedTime && cm.modifiedTime !== remoteModTime) {
+              const fresh = await getRemoteMeta(folderId, ctrl.signal);
+              metaFileId = fresh.metaFileId;
+              remoteModTime = fresh.modifiedTime;
+              remote = fresh.data;
+            }
+          }
+        } catch (e) {}
       }
-      let mergedSchedule = null;
-      if (app.state.schedule || (remote && remote.schedule)) {
-        const cleanSch = s => (app.sanitizeSchedule ? app.sanitizeSchedule(s) : s);
-        const localSch = app.state.schedule ? cleanSch(app.state.schedule) : null;
-        const remoteSch = (remote && remote.schedule && typeof remote.schedule === 'object')
-          ? cleanSch(remote.schedule) : null;
+      checkAlive();
 
-        const lItemMap = new Map(((localSch && localSch.items) || []).map(x => [x.id, x]));
-        const rItemMap = new Map(((remoteSch && remoteSch.items) || []).map(x => [x.id, x]));
-        const allSchIds = new Set([...lItemMap.keys(), ...rItemMap.keys()]);
-        const mergedSchItems = [];
-        for (const sid of allSchIds) {
-          const li = lItemMap.get(sid);
-          const ri = rItemMap.get(sid);
-          const lItTs = Number(li && li.updatedAt) || schTs(localSch) || 0;
-          const rItTs = Number(ri && ri.updatedAt) || schTs(remoteSch) || 0;
-          const chosen = (li && ri) ? (lItTs >= rItTs ? li : ri) : (li || ri);
-          const chosenTs = (li && ri) ? Math.max(lItTs, rItTs) : (li ? lItTs : rItTs);
-          const dTs = Number(delSchItems[sid]) || 0;
-          if (dTs > chosenTs) continue;
-          mergedSchItems.push(Object.assign({}, chosen, { updatedAt: chosenTs || Date.now() }));
-        }
-
-        const lSetTs = Number(localSch && localSch.settingsUpdatedAt) || 0;
-        const rSetTs = Number(remoteSch && remoteSch.settingsUpdatedAt) || 0;
-        const setSrc = (rSetTs > lSetTs && remoteSch)
-          ? remoteSch
-          : (lSetTs > 0 && localSch)
-          ? localSch
-          : ((schTs(remoteSch) > schTs(localSch) && remoteSch) ? remoteSch : (localSch || remoteSch));
-
-        const maxItemTs = mergedSchItems.reduce((mx, x) => Math.max(mx, Number(x.updatedAt) || 0), 0);
-        const nextUpdatedAt = Math.max(schTs(localSch), schTs(remoteSch), maxItemTs, lSetTs, rSetTs);
-        mergedSchedule = cleanSch({
-          version: 1,
-          title: setSrc ? setSrc.title : 'الجدول الدراسي الأسبوعي',
-          subtitle: setSrc ? setSrc.subtitle : '',
-          days: setSrc ? setSrc.days : [0, 1, 2, 3, 4],
-          timeFormat: setSrc ? setSrc.timeFormat : '12',
-          items: mergedSchItems,
-          updatedAt: nextUpdatedAt,
-          settingsUpdatedAt: Math.max(lSetTs, rSetTs)
-        });
-        if (app.saveSchedule) app.saveSchedule(mergedSchedule, true, true);
+      // تطبيق أي driveFileId جديدة أو محذوفة على الحالة المحلية الحالية قبل الدمج النهائي
+      const freshLocalLectures = app.state.lectures.map(l => {
+        const copy = Object.assign({}, l);
+        if (uploadedIds.has(copy.id)) copy.driveFileId = uploadedIds.get(copy.id);
+        if (missingDriveIds.has(copy.id)) delete copy.driveFileId;
+        return copy;
+      });
+      const finalMerge = computeMergedState(app.state.subjects, freshLocalLectures, app.state.schedule, tombstones, remote);
+      for (const lec of finalMerge.mergedLectures) {
+        if (uploadedIds.has(lec.id)) lec.driveFileId = uploadedIds.get(lec.id);
+        if (missingDriveIds.has(lec.id)) delete lec.driveFileId;
       }
 
-      // 8) حفظ البيانات المدمجة محلياً في IndexedDB
-      if (mergedSubjects.length) await app.dbPutSubjects(mergedSubjects);
-      for (const lec of mergedLectures) {
+      // 6) تطبيق الحذف والدمج النهائي على IndexedDB والجدول المحلي
+      for (const id of finalMerge.lecturesToDeleteLocal) {
+        checkAlive();
+        await app.dbDeleteLecture(id);
+      }
+      for (const id of finalMerge.subjectsToDeleteLocal) {
+        checkAlive();
+        await app.dbDeleteSubject(id);
+      }
+      if (finalMerge.mergedSchedule && app.saveSchedule) {
+        app.saveSchedule(finalMerge.mergedSchedule, true, true);
+      }
+      if (finalMerge.mergedSubjects.length) {
+        checkAlive();
+        await app.dbPutSubjects(finalMerge.mergedSubjects);
+      }
+      for (const lec of finalMerge.mergedLectures) {
+        checkAlive();
         await app.dbPutLecture(lec, null);
       }
 
-      // 9) رفع الفهرس المحدّث (المواد + المحاضرات + الجدول الدراسي) إلى Google Drive
-      statusText = 'جاري حفظ الفهرس السحابي…';
-      updateCloudButton();
-
+      // 7) رفع الفهرس فقط إذا تغيّر شيء فعلياً مقارنة بالسحابة (يمنع حلقة الـ Ping-Pong تماماً)
       const cleanedDeleted = {
-        subjects: pruneOldTombstones(delSubjects),
-        lectures: pruneOldTombstones(delLectures),
-        scheduleItems: pruneOldTombstones(delSchItems)
+        subjects: pruneOldTombstones(finalMerge.delSubjects),
+        lectures: pruneOldTombstones(finalMerge.delLectures),
+        scheduleItems: pruneOldTombstones(finalMerge.delSchItems)
       };
-      const metaPayload = {
+      const includeSchedule = !!(finalMerge.mergedSchedule && (
+        finalMerge.mergedSchedule.items.length > 0 ||
+        schTs(finalMerge.mergedSchedule) > 0 ||
+        Object.keys(cleanedDeleted.scheduleItems).length > 0
+      ));
+      const nextPayload = {
         version: 1,
         updatedAt: Date.now(),
-        subjects: mergedSubjects,
-        lectures: mergedLectures,
+        subjects: finalMerge.mergedSubjects,
+        lectures: finalMerge.mergedLectures,
         deleted: cleanedDeleted
       };
-      if (mergedSchedule && (mergedSchedule.items.length > 0 || schTs(mergedSchedule) > 0 || Object.keys(cleanedDeleted.scheduleItems).length > 0)) {
-        metaPayload.schedule = mergedSchedule;
-      }
-      const savedMeta = await saveRemoteMeta(folderId, metaFileId, metaPayload);
+      if (includeSchedule) nextPayload.schedule = finalMerge.mergedSchedule;
 
-      tombstones = {
-        subjects: cleanedDeleted.subjects,
-        lectures: cleanedDeleted.lectures,
-        scheduleItems: cleanedDeleted.scheduleItems,
-        driveDeletes: []
+      const remoteNorm = {
+        subjects: (remote.subjects || []).map(sanitizeSubjectRecord).filter(Boolean),
+        lectures: (remote.lectures || []).map(sanitizeLectureRecord).filter(Boolean),
+        deleted: {
+          subjects: pruneOldTombstones(remote.deleted && remote.deleted.subjects),
+          lectures: pruneOldTombstones(remote.deleted && remote.deleted.lectures),
+          scheduleItems: pruneOldTombstones(remote.deleted && remote.deleted.scheduleItems)
+        },
+        schedule: (remote.schedule && app.sanitizeSchedule) ? app.sanitizeSchedule(remote.schedule) : (remote.schedule || null)
       };
+      const needsRemoteWrite = !metaFileId || uploaded > 0 || missingDriveIds.size > 0 ||
+        canonicalComparable(nextPayload) !== canonicalComparable(remoteNorm);
+
+      let savedMeta = { id: metaFileId, modifiedTime: remoteModTime };
+      if (needsRemoteWrite) {
+        statusText = 'جاري حفظ الفهرس السحابي…';
+        updateCloudButton();
+        savedMeta = await saveRemoteMeta(folderId, metaFileId, nextPayload, ctrl.signal);
+        checkAlive();
+      }
+
+      // الحفاظ على أي driveDeletes فشلت أو أضيفت أثناء المزامنة
+      const remainingDriveDeletes = (tombstones.driveDeletes || []).filter(dfId => !deletedDriveIds.has(dfId));
+      tombstones = {
+        subjects: Object.assign({}, cleanedDeleted.subjects, tombstones.subjects),
+        lectures: Object.assign({}, cleanedDeleted.lectures, tombstones.lectures),
+        scheduleItems: Object.assign({}, cleanedDeleted.scheduleItems, tombstones.scheduleItems),
+        driveDeletes: Array.from(new Set(remainingDriveDeletes))
+      };
+      tombstones.subjects = pruneOldTombstones(tombstones.subjects);
+      tombstones.lectures = pruneOldTombstones(tombstones.lectures);
+      tombstones.scheduleItems = pruneOldTombstones(tombstones.scheduleItems);
       saveJSON(LS_TOMBS, tombstones);
 
       syncState.metaFileId = savedMeta.id || metaFileId;
       if (savedMeta.modifiedTime) syncState.remoteMetaModifiedTime = savedMeta.modifiedTime;
       syncState.lastSyncAt = Date.now();
-      syncState.pending = false;
+      syncState.pending = resyncNeeded;
       saveJSON(LS_META, syncState);
 
       await app.loadAll();
@@ -910,7 +1302,7 @@
       app.renderAll();
       app.refreshEstimate();
 
-      status = 'synced';
+      status = resyncNeeded ? 'pending' : 'synced';
       statusText = 'تمت المزامنة بنجاح ✔';
       updateCloudButton();
 
@@ -923,6 +1315,7 @@
       }
       return true;
     } catch (err) {
+      if (err && err.message === 'SYNC_ABORTED') return false;
       console.error('DriveSync error:', err);
       if (err && err.message === 'AUTH_REQUIRED') {
         status = 'needs_auth';
@@ -935,10 +1328,14 @@
       updateCloudButton();
       return false;
     } finally {
+      if (activeSyncAbort === ctrl) activeSyncAbort = null;
       syncing = false;
-      if (resyncNeeded) {
+      updateCloudButton();
+      if (resyncNeeded && user && myEpoch === syncEpoch) {
         resyncNeeded = false;
         scheduleSync(1200);
+      } else {
+        resyncNeeded = false;
       }
     }
   }
@@ -957,7 +1354,7 @@
     try {
       if (!hasValidToken()) await requestToken({ interactive: true });
       app.toast('جاري تحميل المحاضرة من Google Drive…', 'info', 2500);
-      const blob = await downloadPdfFromDrive(lec.driveFileId);
+      const blob = await downloadPdfFromDrive(lec.driveFileId, null);
       if (blob) await app.dbPutLecture(lec, blob);
       return blob;
     } catch (e) {
@@ -969,15 +1366,17 @@
   /* ===================================================================
      إشعارات التغيير التلقائية من index.html
      =================================================================== */
-  function notifyChange() {
+  function notifyChange(delayMs = 2500) {
     if (!user) return;
     syncState.pending = true;
     saveJSON(LS_META, syncState);
-    if (status !== 'syncing') {
-      status = 'pending';
-      updateCloudButton();
+    if (syncing) {
+      resyncNeeded = true;
+      return;
     }
-    scheduleSync(2500);
+    status = 'pending';
+    updateCloudButton();
+    scheduleSync(delayMs);
   }
 
   function notifyDelete(kind, id, extra) {
@@ -1007,6 +1406,7 @@
     if (!user || !navigator.onLine) return;
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => {
+      if (!user || !navigator.onLine) return;
       if (hasValidToken() || canSilentRefresh()) {
         syncNow({ interactive: false, silent: true });
       } else {
@@ -1040,6 +1440,17 @@
   }
 
   async function signOut(wipeLocal) {
+    // إبطال وإلغاء أي مزامنة جارية فوراً لمنع إعادة كتابة البيانات بعد المسح
+    syncEpoch++;
+    resyncNeeded = false;
+    clearTimeout(debounceTimer);
+    if (activeSyncAbort) {
+      try { activeSyncAbort.abort(); } catch (e) {}
+      activeSyncAbort = null;
+    }
+    syncing = false;
+    folderVerifiedFor = null;
+
     const tok = accessToken;
     const oldSealed = sealedToken;
     clearSessionToken();
@@ -1094,13 +1505,13 @@
         html: `
           <div class="modal-head" style="background:var(--coral)">
             ${app.ic('settings')}<h2>إعداد Google Drive مطلوب</h2>
-            <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
+            <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
           </div>
           <div class="modal-body">
             <div class="cloud-note">
               لتفعيل تسجيل الدخول والمزامنة بين الأجهزة، افتح الملف <span class="mono">js/drive-config.js</span> وضع قيمة <span class="mono">CLIENT_ID</span> الخاصة بمشروعك في Google Cloud Console.
             </div>
-            <div class="modal-foot"><button class="btn btn-lg btn-yellow grow" data-close>فهمت</button></div>
+            <div class="modal-foot"><button type="button" class="btn btn-lg btn-yellow grow" data-close>فهمت</button></div>
           </div>`
       });
       return;
@@ -1112,7 +1523,7 @@
         html: `
           <div class="modal-head" style="background:var(--mint)">
             ${app.ic('cloud')}<h2>المزامنة عبر Google Drive</h2>
-            <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
+            <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
           </div>
           <div class="modal-body">
             <p style="font-weight:800">اربط حسابك الجامعي أو الشخصي في Google لتبقى محاضراتك وملاحظاتك وجدولك الدراسي متزامنة تلقائياً بين الموبايل واللابتوب.</p>
@@ -1122,7 +1533,7 @@
               • تبقى كل المحاضرات محفوظة محلياً للعمل بدون إنترنت.${hasWorker() ? '<br>• <b>جلسة دائمة:</b> تتجدد تلقائياً بالخلفية دون الحاجة لإعادة الدخول.' : ''}
             </div>
             <div class="modal-foot">
-              <button class="btn btn-lg btn-yellow grow" id="btnGoogleSignIn">${app.ic('log-in')} تسجيل الدخول بحساب Google</button>
+              <button type="button" class="btn btn-lg btn-yellow grow" id="btnGoogleSignIn">${app.ic('log-in')} تسجيل الدخول بحساب Google</button>
               <a class="btn btn-sm btn-block" href="./privacy.html" target="_blank" rel="noopener">${app.ic('shield-check')} الاطلاع على سياسة الخصوصية</a>
             </div>
           </div>`
@@ -1136,6 +1547,7 @@
       : 'لم تتم بعد';
     const syncedCount = app.state.lectures.filter(l => l.driveFileId).length;
     const initial = (user.name || user.email || 'U').trim().charAt(0).toUpperCase();
+    const pic = safeAvatarUrl(user.picture);
     const sessionType = canSilentRefresh()
       ? 'دائمة (تجديد تلقائي ✔)'
       : hasWorker()
@@ -1147,11 +1559,11 @@
       html: `
         <div class="modal-head" style="background:var(--yellow)">
           ${app.ic('cloud')}<h2>حسابك والمزامنة السحابية</h2>
-          <button class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
+          <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
         </div>
         <div class="modal-body">
           <div class="cloud-profile">
-            <div class="av-lg">${user.picture ? `<img src="${app.esc(user.picture)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : app.esc(initial)}</div>
+            <div class="av-lg" id="cloudProfileAv">${pic ? `<img src="${app.esc(pic)}" alt="" referrerpolicy="no-referrer">` : app.esc(initial)}</div>
             <div class="meta">
               <div class="nm">${app.esc(user.name)}</div>
               <div class="em">${app.esc(user.email)}</div>
@@ -1164,19 +1576,26 @@
             <div class="line"><span>المحاضرات بالسحابة</span><span class="mono badge">${syncedCount}/${app.state.lectures.length}</span></div>
             <div class="line"><span>الجدول الدراسي</span><span class="badge">${(() => { const n = (app.state.schedule && Array.isArray(app.state.schedule.items)) ? app.state.schedule.items.length : 0; return n ? `<span class="mono">${n}</span> حصة متزامنة` : 'متزامن (فارغ)'; })()}</span></div>
           </div>
-          <button class="btn btn-lg btn-mint btn-block" id="btnSyncNow" ${syncing ? 'disabled' : ''}>
+          <button type="button" class="btn btn-lg btn-mint btn-block" id="btnSyncNow" ${syncing ? 'disabled' : ''}>
             ${app.ic('refresh-cw')} ${status === 'needs_auth' ? 'تجديد الجلسة ومزامنة الآن' : 'مزامنة الآن'}
           </button>
-          ${hasWorker() && !sealedToken ? `<button class="btn btn-sm btn-yellow btn-block" id="btnUpgradePermanent">${app.ic('shield-check')} تفعيل الدخول الدائم (مرة واحدة فقط)</button>` : ''}
+          ${hasWorker() && !sealedToken ? `<button type="button" class="btn btn-sm btn-yellow btn-block" id="btnUpgradePermanent">${app.ic('shield-check')} تفعيل الدخول الدائم (مرة واحدة فقط)</button>` : ''}
           <div class="modal-foot">
-            <button class="btn btn-sm grow" id="btnSignOutKeep">${app.ic('log-out')} خروج (إبقاء ملفاتي هنا)</button>
-            <button class="btn btn-sm btn-coral grow" id="btnSignOutWipe">${app.ic('trash-2')} خروج ومسح الجهاز</button>
+            <button type="button" class="btn btn-sm grow" id="btnSignOutKeep">${app.ic('log-out')} خروج (إبقاء ملفاتي هنا)</button>
+            <button type="button" class="btn btn-sm btn-coral grow" id="btnSignOutWipe">${app.ic('trash-2')} خروج ومسح الجهاز</button>
           </div>
         </div>`
     });
 
+    const profImg = m.querySelector('#cloudProfileAv img');
+    if (profImg) {
+      profImg.addEventListener('error', () => {
+        const box = m.querySelector('#cloudProfileAv');
+        if (box) box.textContent = initial;
+      }, { once: true });
+    }
+
     m.querySelector('#btnSyncNow').addEventListener('click', async () => {
-      app.closeModal();
       await syncNow({ interactive: true, silent: false });
     });
     const upgBtn = m.querySelector('#btnUpgradePermanent');
@@ -1214,19 +1633,17 @@
     injectStyles();
     loadSessionToken();
 
-    // التقاط عودة المصادقة في وضع Redirect (للموبايل / iOS PWA)
+    let loggedInViaHash = false;
     const hashRes = consumeAuthHash();
     if (hashRes && hashRes.ok && user) {
+      loggedInViaHash = true;
       app.toast(`أهلاً ${user.name}! تم تفعيل المزامنة الدائمة ✔`, 'success', 4000);
       status = 'synced';
-      updateCloudButton();
-      setTimeout(() => syncNow({ interactive: false, silent: false }), 400);
-      return;
     } else if (hashRes && !hashRes.ok) {
       app.toast('تعذّر إكمال تسجيل الدخول: ' + (hashRes.error || ''), 'error', 6000);
     }
 
-    if (user) {
+    if (user && !loggedInViaHash) {
       status = (hasValidToken() || canSilentRefresh())
         ? (syncState.pending ? 'pending' : 'synced')
         : 'needs_auth';
@@ -1239,11 +1656,34 @@
     });
     window.addEventListener('offline', updateCloudButton);
 
+    // مزامنة حالة الحساب والتوكنات بين التبويبات المفتوحة
+    window.addEventListener('storage', e => {
+      if (e.key === LS_USER) {
+        user = loadJSON(LS_USER, null);
+        if (!user) {
+          syncEpoch++;
+          clearSessionToken();
+          sealedToken = null;
+          folderVerifiedFor = null;
+          status = 'idle';
+          statusText = '';
+        }
+        updateCloudButton();
+      } else if (e.key === LS_SEALED) {
+        sealedToken = loadRaw(LS_SEALED);
+      } else if (e.key === LS_META) {
+        syncState = loadJSON(LS_META, syncState);
+        updateCloudButton();
+      } else if (e.key === LS_TOMBS) {
+        tombstones = loadJSON(LS_TOMBS, tombstones);
+      }
+    });
+
     async function quickCheckRemoteUpdates() {
       if (!user || !navigator.onLine || document.hidden || syncing) return;
       if (!hasValidToken() && !canSilentRefresh()) return;
       const now = Date.now();
-      if (now - lastQuickCheckAt < 8000) return;
+      if (now - lastQuickCheckAt < 10000) return;
       lastQuickCheckAt = now;
 
       if (syncState.pending) {
@@ -1264,10 +1704,10 @@
           }
         }
         if (!remoteMod) {
-          const folderId = await ensureAppFolder();
+          const folderId = await ensureAppFolder(null);
           const fname = (window.DRIVE_CONFIG && window.DRIVE_CONFIG.META_FILENAME) || 'library-meta.json';
-          const q = `'${folderId}' in parents and name='${fname}' and trashed=false`;
-          const lr = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&fields=files(id,modifiedTime)&spaces=drive&pageSize=5`);
+          const q = `'${escapeDriveQ(folderId)}' in parents and name='${escapeDriveQ(fname)}' and trashed=false`;
+          const lr = await driveFetch(`${DRIVE_API}/files?q=${encodeURIComponent(q)}&orderBy=createdTime%20asc&fields=files(id,modifiedTime)&spaces=drive&pageSize=5`);
           if (lr.ok) {
             const lj = await lr.json();
             const f0 = lj.files && lj.files[0];
@@ -1302,9 +1742,11 @@
     clearInterval(pollTimer);
     pollTimer = setInterval(() => {
       if (!document.hidden && user && navigator.onLine) quickCheckRemoteUpdates();
-    }, 20000);
+    }, 60000);
 
-    if (user && navigator.onLine && (hasValidToken() || canSilentRefresh())) {
+    if (loggedInViaHash) {
+      setTimeout(() => syncNow({ interactive: false, silent: false }), 400);
+    } else if (user && navigator.onLine && (hasValidToken() || canSilentRefresh())) {
       setTimeout(() => syncNow({ interactive: false, silent: true }), 800);
     }
   }
@@ -1315,6 +1757,7 @@
     syncNow,
     notifyChange,
     notifyDelete,
-    ensureFile
+    ensureFile,
+    isSyncing: () => syncing
   };
 })();

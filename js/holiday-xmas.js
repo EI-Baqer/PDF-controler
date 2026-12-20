@@ -13,8 +13,70 @@
   const HOLIDAY_ENABLED = true;
   if (!HOLIDAY_ENABLED) return;
 
+  /* ---- دورة حياة الثيم ----
+     • يعمل للجميع (بدون زر إيقاف) من 10 ديسمبر حتى نهاية 1 يناير 2027 + مهلة يومين (2 و3 يناير).
+     • بعد انتهاء المهلة (منتصف ليل 4 يناير 2027): كل من يفتح التطبيق تظهر له رسالة وداع
+       جميلة مرة واحدة، ثم يُغلق الثيم نهائياً عنده ولا يعود أبداً. */
+  const LS_XMAS_ENDED = 'pdf-xmas-ended-v1';
+  const THEME_END = new Date(2027, 0, 4, 0, 0, 0).getTime();
+  function lsGet(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function isHolidaySeason() {
+    const now = new Date();
+    const m = now.getMonth(); // 0=Jan, 11=Dec
+    const d = now.getDate();
+    return (m === 11 && d >= 10) || (m === 0 && d <= 3);
+  }
+
+  if (lsGet(LS_XMAS_ENDED) === '1') return; // انتهى الثيم نهائياً عند هذا المستخدم
+
+  if (Date.now() >= THEME_END) {
+    // مرحلة الوداع: لا زينة، فقط رسالة واحدة ثم إنهاء دائم
+    showFarewellWhenReady();
+    return;
+  }
+
+  if (!isHolidaySeason()) return;
+
+  function showFarewellWhenReady() {
+    let tries = 0;
+    const attempt = () => {
+      const app = window.__PDF_APP__;
+      const busy = !app || document.body.classList.contains('viewer-open') ||
+        document.querySelector('#modalRoot .overlay') || document.querySelector('#view .loading');
+      if (busy) {
+        if (++tries > 400) return; // ~10 دقائق ثم نتوقف (ستظهر في الزيارة القادمة)
+        setTimeout(attempt, 1500);
+        return;
+      }
+      lsSet(LS_XMAS_ENDED, '1'); // مرة واحدة فقط لكل شخص
+      const m = app.openModal({
+        cls: 'modal-sm',
+        html: `
+          <div class="modal-head" style="background:var(--yellow)">
+            <span aria-hidden="true" style="font-size:1.4rem">🎄</span><h2>شكراً لأنك كنت معنا ✨</h2>
+            <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${app.ic('x')}</button>
+          </div>
+          <div class="modal-body">
+            <p style="font-weight:800;line-height:1.9;text-align:center">
+              انتهى موسم الأعياد وانتهت معه زينة الكرسمس ورأس السنة ❄️<br>
+              نتمنى أن تكون قد استمتعت بأجوائها، وأن يكون عامك الجديد مليئاً بالتوفيق والتفوّق الدراسي 🌟<br>
+              <b>سنة سعيدة، ونراك في كل موسم دراسي قادم 📚💛</b>
+            </p>
+            <div class="modal-foot">
+              <button type="button" class="btn btn-lg btn-mint grow" data-close autofocus>🚀 تابع دراستك</button>
+            </div>
+          </div>`
+      });
+      return m;
+    };
+    if (document.readyState === 'complete') setTimeout(attempt, 800);
+    else window.addEventListener('load', () => setTimeout(attempt, 800), { once: true });
+  }
+
   const root = document.documentElement;
-  const prefersReduced = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reducedMotionMQ = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const prefersReduced = () => !!(reducedMotionMQ && reducedMotionMQ.matches);
   const isSnowOn = () => !prefersReduced();
 
   /* -------------------------------------------------------------------
@@ -70,7 +132,7 @@ html.xmas-on[data-theme="dark"] #xmas-aurora{
 /* طبقة الثلج ثلاثية العمق */
 #xmas-snow-canvas{
   position:fixed;inset:0;width:100vw;height:100vh;
-  pointer-events:none;z-index:45;opacity:1;transition:opacity .35s ease;
+  pointer-events:none;z-index:25;opacity:1;transition:opacity .35s ease;
 }
 html:not(.xmas-on) #xmas-snow-canvas,
 body.viewer-open #xmas-snow-canvas{
@@ -80,7 +142,7 @@ body.viewer-open #xmas-snow-canvas{
 /* =====================================================================
    أ) الشريط العلوي (Topbar): حبل أضواء العيد الزجاجي + بريق البحث
    ===================================================================== */
-.topbar{position:sticky;top:0;overflow:visible}
+html.xmas-on .topbar{position:sticky;top:0;overflow:visible}
 .xmas-garland{
   position:absolute;left:0;right:0;bottom:-21px;height:22px;
   pointer-events:none;z-index:31;overflow:hidden;display:none;
@@ -136,9 +198,9 @@ html.xmas-on .side-head{
 html.xmas-on[data-theme="dark"] .side-head{
   background-color:#13262F;border-bottom-color:#2D5263;
 }
-/* شريط Candy Cane لمؤشر التخزين وأشرطة التقدم */
+/* شريط Candy Cane لمؤشر التخزين وأشرطة التقدم (مع استثناء تحذير امتلاء المساحة الأحمر) */
 html.xmas-on .progress>i,
-html.xmas-on .meter>i{
+html.xmas-on .meter:not(.high)>i{
   background-image:repeating-linear-gradient(
     -45deg,
     var(--xm-red) 0 9px,
@@ -148,7 +210,7 @@ html.xmas-on .meter>i{
   animation:xmCandy 2.8s linear infinite;
 }
 html.xmas-on[data-theme="dark"] .progress>i,
-html.xmas-on[data-theme="dark"] .meter>i{
+html.xmas-on[data-theme="dark"] .meter:not(.high)>i{
   background-image:repeating-linear-gradient(
     -45deg,
     #9F1239 0 9px,
@@ -514,8 +576,6 @@ html.xmas-on .empty .art{display:none}
    و) عارض PDF وورقة الملاحظات والنوافذ المنبثقة (فخامة هادئة بدون تشتيت)
    ===================================================================== */
 html.xmas-on .viewer-head{
-  border-top:4px solid transparent;
-  background-clip:padding-box;
   box-shadow:inset 0 3px 0 var(--xm-frost);
 }
 .xmas-viewer-stripe{
@@ -526,7 +586,7 @@ html.xmas-on .modal-head{
   position:relative;overflow:hidden;
   box-shadow:inset 0 3px 0 var(--xm-frost);
 }
-html.xmas-on .modal-head::after{
+html.xmas-on .modal-head:not(.viewer-head)::after{
   content:"✦ ❄";
   position:absolute;bottom:2px;inset-inline-start:10px;
   font-size:.78rem;opacity:.22;pointer-events:none;z-index:0;letter-spacing:3px;
@@ -542,7 +602,7 @@ html.xmas-on .ann-paper-body::after{
 
 /* شرارات احتفالية عند إتمام المحاضرة أو النقر على الشجرة */
 .xmas-spark{
-  position:fixed;pointer-events:none;z-index:220;
+  position:fixed;pointer-events:none;z-index:270;
   font-size:15px;line-height:1;font-weight:900;
   will-change:transform,opacity;
   animation:xmSparkFly .72s cubic-bezier(.16,.84,.44,1) forwards;
@@ -554,9 +614,9 @@ html.xmas-on .ann-paper-body::after{
 
 /* تحسينات أداء 60fps على الموبايل (إلغاء فلاتر blur و drop-shadow الثقيلة فقط مع إبقاء الزينة كاملة) */
 @media (max-width:768px),(pointer:coarse){
-  #xmas-aurora{filter:none!important;animation:none!important;opacity:.75}
+  html.xmas-on[data-theme="dark"] #xmas-aurora{filter:none!important;animation:none!important;opacity:.75}
   .xmas-bulb{animation:xmBulbLite var(--dur,4s) ease-in-out var(--del,0s) infinite}
-  html.xmas-on .progress>i,html.xmas-on .meter>i{animation:none!important}
+  html.xmas-on .progress>i,html.xmas-on .meter:not(.high)>i{animation:none!important}
   .xmas-hat{filter:none}
 }
 @keyframes xmBulbLite{
@@ -581,10 +641,10 @@ html.xmas-on .ann-paper-body::after{
 .ny27-overlay.leaving{opacity:0;transition:opacity .22s ease}
 @keyframes nyFadeIn{from{opacity:0}to{opacity:1}}
 #ny27-fw-canvas{
-  position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:261;
+  position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1;
 }
 .ny27-card{
-  position:relative;z-index:262;width:100%;max-width:480px;direction:rtl;
+  position:relative;z-index:2;width:100%;max-width:480px;direction:rtl;
   background:var(--surface);color:var(--ink);
   border:var(--bw) solid var(--border);box-shadow:10px 10px 0 var(--shadow);
   border-radius:2px;overflow:hidden;animation:nyPop .28s cubic-bezier(.22,1.25,.36,1);
@@ -957,18 +1017,24 @@ html.xmas-on .ann-paper-body::after{
   function getHolidayTarget() {
     const now = new Date();
     const y = now.getFullYear();
+    if (now.getMonth() === 0 && now.getDate() <= 2) {
+      return { kind: 'today_ny', target: null, label: `سنة سعيدة ${y}! ✨` };
+    }
     const xmas = new Date(y, 11, 25, 0, 0, 0);
     const xmasEnd = new Date(y, 11, 26, 0, 0, 0);
     const newYear = new Date(y + 1, 0, 1, 0, 0, 0);
     if (now < xmas) return { kind: 'xmas', target: xmas, label: 'باقي للكرسمس' };
     if (now < xmasEnd) return { kind: 'today_xmas', target: null, label: 'عيد ميلاد مجيد! 🎄' };
-    if (now < newYear) return { kind: 'ny', target: newYear, label: `باقي لعام ${y + 1}` };
-    return { kind: 'today_ny', target: null, label: `سنة سعيدة ${y}! ✨` };
+    return { kind: 'ny', target: newYear, label: `باقي لعام ${y + 1}` };
   }
 
   function updateCountdownDom() {
     const box = document.getElementById('xmasCountdown');
-    if (!box) return;
+    if (!box) {
+      if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+      return;
+    }
+    if (document.hidden) return;
     const info = getHolidayTarget();
     const lblEl = box.querySelector('.xmas-cd-lbl');
     const unitsEl = box.querySelector('.xmas-cd-units');
@@ -1281,7 +1347,7 @@ html.xmas-on .ann-paper-body::after{
 
   function snowLoop(ts) {
     rafId = 0;
-    if (!isSnowOn() || document.hidden || document.body.classList.contains('viewer-open')) return;
+    if (!isSnowOn() || document.hidden || nyActiveModal || document.body.classList.contains('viewer-open')) return;
     if (scrollPause) { rafId = requestAnimationFrame(snowLoop); lastT = ts; return; }
     const isMobSnow = window.innerWidth < 768;
     if (isMobSnow && lastDraw && (ts - lastDraw) < 32) {
@@ -1335,7 +1401,7 @@ html.xmas-on .ann-paper-body::after{
       snowCtx = snowCanvas.getContext('2d');
       resizeSnow();
     }
-    if (!rafId && !document.hidden && !document.body.classList.contains('viewer-open')) {
+    if (!rafId && !document.hidden && !nyActiveModal && !document.body.classList.contains('viewer-open')) {
       lastT = 0;
       rafId = requestAnimationFrame(snowLoop);
     }
@@ -1453,7 +1519,7 @@ html.xmas-on .ann-paper-body::after{
         </div>
       </div>`;
 
-    document.body.appendChild(fwCanvas);
+    overlay.insertBefore(fwCanvas, overlay.firstChild);
     document.body.appendChild(overlay);
     nyActiveModal = overlay;
 
@@ -1622,8 +1688,24 @@ html.xmas-on .ann-paper-body::after{
   }
 
   function startHiddenNYWatcherAfterLoad() {
-    // وضع معاينة فوري اختياري للمطوّر عبر ?preview2027=1 أو window.previewNewYear2027()
-    window.previewNewYear2027 = () => openNewYear2027Modal(true);
+    if (Date.now() >= NY_END || hasSeenNY2027()) return;
+
+    const onVis = () => {
+      if (Date.now() >= NY_END || hasSeenNY2027()) {
+        document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('focus', onFocus);
+        return;
+      }
+      if (!document.hidden) scheduleHiddenNewYearTimer();
+    };
+    const onFocus = () => {
+      if (Date.now() >= NY_END || hasSeenNY2027()) {
+        document.removeEventListener('visibilitychange', onVis);
+        window.removeEventListener('focus', onFocus);
+        return;
+      }
+      scheduleHiddenNewYearTimer();
+    };
 
     const runWhenReady = () => {
       let tries = 0;
@@ -1634,14 +1716,7 @@ html.xmas-on .ann-paper-body::after{
           setTimeout(waitAppShell, 150);
           return;
         }
-        // اكتمال التحميل: فحص وضع المعاينة أو بدء العداد الداخلي المخفي
-        let wantPreview = false;
-        try { wantPreview = new URLSearchParams(location.search).get('preview2027') === '1'; } catch (e) {}
-        if (wantPreview) {
-          setTimeout(() => openNewYear2027Modal(true), 300);
-        } else {
-          setTimeout(scheduleHiddenNewYearTimer, 350);
-        }
+        setTimeout(scheduleHiddenNewYearTimer, 350);
       };
       waitAppShell();
     };
@@ -1649,11 +1724,8 @@ html.xmas-on .ann-paper-body::after{
     if (document.readyState === 'complete') runWhenReady();
     else window.addEventListener('load', runWhenReady, { once: true });
 
-    // إعادة فحص صامتة عند العودة للتطبيق (في حال كان الجهاز في وضع السكون وقت منتصف الليل)
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) scheduleHiddenNewYearTimer();
-    });
-    window.addEventListener('focus', () => scheduleHiddenNewYearTimer());
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', onFocus);
   }
 
   /* -------------------------------------------------------------------
@@ -1715,6 +1787,7 @@ html.xmas-on .ann-paper-body::after{
     });
 
     document.addEventListener('click', e => {
+      if (!(e.target instanceof Element)) return;
       const btn = e.target.closest('[data-action="toggle-read"]');
       if (btn && btn.getAttribute('aria-pressed') === 'false') {
         const r = btn.getBoundingClientRect();
