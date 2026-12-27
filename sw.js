@@ -1,7 +1,7 @@
 /* =====================================================================
    Service Worker — مكتبة المحاضرات (PWA / Offline-First + Google Drive)
    ===================================================================== */
-const CACHE_VERSION = 'v51';
+const CACHE_VERSION = 'v52';
 const CACHE_NAME = 'pdf-library-' + CACHE_VERSION;
 const FONT_CACHE = 'pdf-library-std-fonts-v1';
 

@@ -261,23 +261,29 @@ html.xmas-on .v5-pdf-prog>i{
 html.xmas-on .subj-head-v3{
   position:relative;overflow:hidden;
 }
-html.xmas-on .subj-head-v3 .xmas-holly{top:-2px;inset-inline-end:6px}
+html.xmas-on .subj-head-v3 .xmas-holly{top:2px;inset-inline-end:8px;width:48px;height:30px;opacity:.92;z-index:1}
 html.xmas-on .v5-c02,
 html.xmas-on .rev-hero,
 html.xmas-on .me-mini-stat{
   position:relative;overflow:hidden;
 }
-html.xmas-on .v5-c02 .xmas-gift-bow{top:auto;bottom:6px;inset-inline-end:8px;width:34px;height:24px;opacity:.92}
+html.xmas-on .v5-c02 .xmas-gift-bow{top:auto;bottom:5px;inset-inline-end:10px;width:28px;height:20px;opacity:.88;z-index:1}
 html.xmas-on .rev-hero .xmas-gift-bow{top:6px;inset-inline-end:8px;width:38px;height:26px}
 html.xmas-on .me-mini-stat .xmas-gift-bow{top:4px;inset-inline-end:4px;width:28px;height:20px;opacity:.85}
 .xmas-ledger-seal{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;flex:none;vertical-align:middle}
 .xmas-ledger-seal svg{width:19px;height:19px;display:block}
 
 @media (max-width:780px){
-  .v5-xmas-stage{padding:.85rem .95rem;gap:.75rem;min-height:0}
-  .v5-xmas-tree-slot{width:84px;height:94px;margin-bottom:-.85rem}
-  .v5-xmas-snowman-box{width:76px;height:76px}
-  .v5-xmas-snowman-box .xmas-deco-snowman{width:66px;height:66px}
+  .v5-xmas-stage{padding:.65rem .8rem;gap:.5rem;min-height:0}
+  .v5-xmas-copy{flex:1 1 100%;gap:.4rem;align-items:stretch}
+  .v5-xmas-stage .xmas-greet-pill{justify-content:center;font-size:.78rem;padding:.18rem .55rem}
+  .v5-xmas-stage .xmas-countdown{width:100%;justify-content:space-between;padding:.3rem .5rem;gap:.35rem}
+  .v5-xmas-stage .xmas-cd-box{min-width:2.15rem;padding:.12rem .26rem}
+  .v5-xmas-stage .xmas-cd-box b{font-size:.88rem}
+  .v5-xmas-art{width:100%;justify-content:center;gap:.75rem;margin-top:.1rem}
+  .v5-xmas-tree-slot{width:64px;height:70px;margin-bottom:-.65rem}
+  .v5-xmas-snowman-box{width:56px;height:56px;border-radius:6px}
+  .v5-xmas-snowman-box .xmas-deco-snowman{width:48px;height:48px}
 }
 html.xmas-on .side-head{
   position:relative;
@@ -500,7 +506,7 @@ html.xmas-on[data-theme="dark"] .xmas-countdown{
   background:var(--surface-2);border-color:var(--border);color:var(--ink);
 }
 .xmas-cd-lbl{font-size:.82rem;font-weight:900;display:inline-flex;align-items:center;gap:.35rem;padding-inline-end:.25rem}
-.xmas-cd-units{display:inline-flex;align-items:center;gap:.3rem;direction:ltr}
+.xmas-cd-units{display:inline-flex;align-items:center;gap:.3rem;direction:rtl}
 .xmas-cd-box{
   display:inline-flex;flex-direction:column;align-items:center;justify-content:center;
   min-width:2.5rem;padding:.15rem .35rem;

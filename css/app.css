@@ -1507,7 +1507,7 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
    - هيرو مضغوط بسطرين + أيقونات سريعة + زر 12/24 مدمج + زر إضافة عائم
    ===================================================================== */
 @media (max-width:700px){
-  .sch-page{padding-bottom:4.8rem}
+  .sch-page{padding-bottom:1.5rem}
 
   /* 1) هيرو مضغوط وأنيق بدون زحمة */
   .sch-hero{padding:.85rem .9rem;box-shadow:5px 5px 0 var(--shadow)}
@@ -1527,13 +1527,12 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   .sch-hero .sub.has-custom{font-size:.8rem;margin-top:-.1rem}
   .sch-hero-acts{display:none}
 
-  /* شريط إحصائيات نحيف بسطر واحد + زر 12/24 مدمج */
+  /* شريط إحصائيات مرن بدون قصّ + زر 12/24 مدمج */
   .sch-hero-stats{
-    gap:.32rem;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-top:.12rem;padding-bottom:1px;
+    gap:.36rem;flex-wrap:wrap;overflow-x:visible;margin-top:.15rem;padding-bottom:0;
   }
-  .sch-hero-stats::-webkit-scrollbar{display:none}
   .sch-hero-stats .badge{
-    font-size:.74rem;padding:.1rem .44rem;gap:.24rem;white-space:nowrap;flex:none;
+    font-size:.72rem;padding:.12rem .42rem;gap:.22rem;white-space:nowrap;flex:none;
     box-shadow:2px 2px 0 var(--accent-shadow);
   }
   .sch-hero-stats .stat-full{display:none}
@@ -1617,15 +1616,13 @@ body.has-banner .content{padding-bottom:calc(12rem + env(safe-area-inset-bottom,
   .sch-col-empty span{font-size:.9rem}
   .sch-col-empty .btn{margin-top:.2rem;min-height:40px;padding:.35rem .9rem;font-size:.88rem}
 
-  /* 5) زر الإضافة العائم بمتناول الإبهام */
+  /* 5) زر إضافة حصة بعرض كامل أسفل بطاقة اليوم بدون تغطية المحتوى */
   .sch-mob-fab{
-    display:inline-flex;align-items:center;gap:.4rem;
-    position:fixed;inset-inline-end:max(14px,env(safe-area-inset-left,0px));
-    bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:28;
-    padding:.62rem 1.05rem;min-height:48px;font-size:.94rem;font-weight:900;
-    box-shadow:5px 5px 0 var(--shadow);border-radius:3px;
+    display:flex;align-items:center;justify-content:center;gap:.45rem;
+    position:static;width:100%;margin-top:.85rem;
+    padding:.65rem 1rem;min-height:46px;font-size:.94rem;font-weight:900;
+    box-shadow:4px 4px 0 var(--shadow);border-radius:6px;
   }
-  body.has-banner .sch-mob-fab{bottom:calc(11.8rem + env(safe-area-inset-bottom,0px))}
   .sch-form-row{grid-template-columns:minmax(0,1fr)}
 }
 
