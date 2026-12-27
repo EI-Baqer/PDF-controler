@@ -5,15 +5,29 @@
    ثوابت وأدوات مساعدة
    ===================================================================== */
 const DB_NAME = 'pdf-controller-db';
-const DB_VERSION = 1;
+const DB_VERSION = 3;
+const ACCENT_THEMES = [
+  { id: 'pink', name: 'فلامنجو (افتراضي)', hex: '#FF90E8' },
+  { id: 'lime', name: 'ليموني حيوي', hex: '#D4FF33' },
+  { id: 'cobalt', name: 'كوبالت أزرق', hex: '#3870FF' },
+  { id: 'peach', name: 'خوخي دافئ', hex: '#FF8A3D' },
+  { id: 'lavender', name: 'بنفسجي ناعم', hex: '#C084FC' }
+];
+const haptic = (ms = 10) => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+function withViewTransition(fn) {
+  if (document.startViewTransition && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    try { document.startViewTransition(fn); return; } catch (e) {}
+  }
+  fn();
+}
 const COLORS = [
-  { hex: '#FFDE00', name: 'أصفر مشرق', pat: 'dots' },
-  { hex: '#FF5E5B', name: 'مرجاني دافئ', pat: 'diag' },
-  { hex: '#00F5D4', name: 'نعناعي هادئ', pat: 'grid' },
-  { hex: '#A855F7', name: 'بنفسجي نيون', pat: 'cross' },
-  { hex: '#3B82F6', name: 'كوبالت أزرق', pat: 'hatch' },
-  { hex: '#FB923C', name: 'برتقالي عنبر', pat: 'wave' },
-  { hex: '#A3E635', name: 'ليموني حيوي', pat: 'checker' }
+  { hex: '#FF90E8', name: 'فلامنجو بوب', pat: 'dots' },
+  { hex: '#D4FF33', name: 'ليموني مشرق', pat: 'checker' },
+  { hex: '#3870FF', name: 'كوبالت أزرق', pat: 'hatch' },
+  { hex: '#34E8C0', name: 'نعناعي حيوي', pat: 'grid' },
+  { hex: '#FF6B6B', name: 'مرجاني دافئ', pat: 'diag' },
+  { hex: '#C084FC', name: 'بنفسجي عصري', pat: 'cross' },
+  { hex: '#FF8A3D', name: 'برتقالي خوخي', pat: 'wave' }
 ];
 const EMOJIS = ['📘','📚','🧮','🔬','💻','⚖️','🧬','🏛️','📐','🩺','🌍','🎨','⚡','🧠','⚙️','💊'];
 
@@ -67,7 +81,13 @@ const state = {
   route: { name: 'home' },
   query: '', scope: 'current', filter: 'all', sort: 'newest',
   busy: false, estimate: null,
-  selectMode: false, selected: new Set()
+  selectMode: false, selected: new Set(),
+  viewMode: (function () { try { return localStorage.getItem('pdf-view-mode-v1') === 'list' ? 'list' : 'grid'; } catch (e) { return 'grid'; } })(),
+  semester: (function () { try { return localStorage.getItem('pdf-semester-v1') || 'all'; } catch (e) { return 'all'; } })(),
+  collapsedChaps: new Set(),
+  cardsCache: [],
+  reviewDeck: 'all',
+  fcSession: null
 };
 
 /* =====================================================================
@@ -104,6 +124,18 @@ function openDB() {
         st.createIndex('subjectId', 'subjectId', { unique: false });
       }
       if (!db.objectStoreNames.contains('files')) db.createObjectStore('files');
+      if (!db.objectStoreNames.contains('thumbnails')) db.createObjectStore('thumbnails');
+      if (!db.objectStoreNames.contains('search_index')) db.createObjectStore('search_index', { keyPath: 'lectureId' });
+      if (!db.objectStoreNames.contains('flashcards')) {
+        const fc = db.createObjectStore('flashcards', { keyPath: 'id' });
+        fc.createIndex('subjectId', 'subjectId', { unique: false });
+        fc.createIndex('lectureId', 'lectureId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('voice_notes')) {
+        const vn = db.createObjectStore('voice_notes', { keyPath: 'id' });
+        vn.createIndex('lectureId', 'lectureId', { unique: false });
+      }
+      if (!db.objectStoreNames.contains('notebooks')) db.createObjectStore('notebooks', { keyPath: 'lectureId' });
     };
     req.onsuccess = () => {
       const db = req.result;
@@ -137,11 +169,108 @@ async function dbPutLecture(meta, blob) {
   if (blob) tx.objectStore('files').put(blob, meta.id);
   await txDone(tx);
 }
+const thumbUrlCache = new Map();
+function revokeThumbUrl(id) {
+  const u = thumbUrlCache.get(id);
+  if (u) { try { URL.revokeObjectURL(u); } catch (e) {} thumbUrlCache.delete(id); }
+}
+async function dbPutThumb(id, blob) {
+  if (!state.db || !blob || !state.db.objectStoreNames.contains('thumbnails')) return;
+  try {
+    const tx = state.db.transaction('thumbnails', 'readwrite');
+    tx.objectStore('thumbnails').put(blob, id);
+    await txDone(tx);
+    revokeThumbUrl(id);
+    thumbUrlCache.set(id, URL.createObjectURL(blob));
+  } catch (e) {}
+}
+async function dbGetThumb(id) {
+  if (!state.db || !state.db.objectStoreNames.contains('thumbnails')) return null;
+  try { return await reqP(state.db.transaction('thumbnails', 'readonly').objectStore('thumbnails').get(id)); } catch (e) { return null; }
+}
+function captureThumbFromCanvas(lectureId, srcCanvas) {
+  if (!lectureId || !srcCanvas || !srcCanvas.width || !srcCanvas.height) return;
+  try {
+    const maxW = 340;
+    const scale = Math.min(1, maxW / srcCanvas.width);
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(srcCanvas.width * scale));
+    c.height = Math.max(1, Math.round(srcCanvas.height * scale));
+    const ctx = c.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(srcCanvas, 0, 0, c.width, c.height);
+    c.toBlob(b => {
+      c.width = 0; c.height = 0;
+      if (b) dbPutThumb(lectureId, b);
+    }, 'image/jpeg', 0.72);
+  } catch (e) {}
+}
+async function generateThumbnailForLecture(lectureId, blob, rotation = 0) {
+  if (!lectureId || !blob || !state.db) return;
+  try {
+    await loadPdfJs();
+    if (!window.pdfjsLib) return;
+    const data = new Uint8Array(await blob.arrayBuffer());
+    const task = pdfjsLib.getDocument({ data, isEvalSupported: false });
+    const doc = await task.promise;
+    const pg = await doc.getPage(1);
+    const unit = pg.getViewport({ scale: 1, rotation: ((pg.rotate || 0) + rotation) % 360 });
+    const sc = Math.min(1.5, 340 / Math.max(1, unit.width));
+    const vp = pg.getViewport({ scale: sc, rotation: ((pg.rotate || 0) + rotation) % 360 });
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(vp.width));
+    c.height = Math.max(1, Math.round(vp.height));
+    const ctx = c.getContext('2d', { alpha: false });
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: ctx, viewport: vp, background: '#ffffff' }).promise;
+    const jpg = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.74));
+    c.width = 0; c.height = 0;
+    try { pg.cleanup(); doc.destroy(); } catch (e) {}
+    if (jpg) {
+      await dbPutThumb(lectureId, jpg);
+      hydrateThumbnails($('#view'));
+    }
+  } catch (e) {}
+}
+function hydrateThumbnails(root) {
+  if (!root || !state.db) return;
+  const imgs = Array.from(root.querySelectorAll('img[data-thumb-id]'));
+  imgs.forEach(img => {
+    const lid = img.dataset.thumbId;
+    if (!lid || img.dataset.thumbLoaded === '1') return;
+    const cached = thumbUrlCache.get(lid);
+    if (cached) {
+      img.src = cached;
+      img.hidden = false;
+      img.dataset.thumbLoaded = '1';
+      const ph = img.parentElement && img.parentElement.querySelector('.lec-thumb-ph, .th-fallback');
+      if (ph) ph.hidden = true;
+      return;
+    }
+    dbGetThumb(lid).then(b => {
+      if (!b || !img.isConnected) return;
+      const u = thumbUrlCache.get(lid) || URL.createObjectURL(b);
+      thumbUrlCache.set(lid, u);
+      img.src = u;
+      img.hidden = false;
+      img.dataset.thumbLoaded = '1';
+      const ph = img.parentElement && img.parentElement.querySelector('.lec-thumb-ph, .th-fallback');
+      if (ph) ph.hidden = true;
+    }).catch(() => {});
+  });
+}
+
 async function dbDeleteLecture(id) {
-  const tx = state.db.transaction(['lectures', 'files'], 'readwrite');
+  const stores = state.db.objectStoreNames.contains('thumbnails') ? ['lectures', 'files', 'thumbnails'] : ['lectures', 'files'];
+  const tx = state.db.transaction(stores, 'readwrite');
   tx.objectStore('lectures').delete(id);
   tx.objectStore('files').delete(id);
+  if (stores.includes('thumbnails')) tx.objectStore('thumbnails').delete(id);
   await txDone(tx);
+  revokeThumbUrl(id);
+  if (window.StudyEngine) await window.StudyEngine.cleanupForLecture(id);
 }
 async function dbDeleteSubject(id) {
   let ids = [];
@@ -152,16 +281,27 @@ async function dbDeleteSubject(id) {
   } catch (e) {
     ids = state.lectures.filter(l => l.subjectId === id).map(l => l.id);
   }
-  const tx = state.db.transaction(['subjects', 'lectures', 'files'], 'readwrite');
+  const hasTh = state.db.objectStoreNames.contains('thumbnails');
+  const stores = hasTh ? ['subjects', 'lectures', 'files', 'thumbnails'] : ['subjects', 'lectures', 'files'];
+  const tx = state.db.transaction(stores, 'readwrite');
   tx.objectStore('subjects').delete(id);
-  ids.forEach(lid => { tx.objectStore('lectures').delete(lid); tx.objectStore('files').delete(lid); });
+  ids.forEach(lid => {
+    tx.objectStore('lectures').delete(lid);
+    tx.objectStore('files').delete(lid);
+    if (hasTh) tx.objectStore('thumbnails').delete(lid);
+    revokeThumbUrl(lid);
+  });
   await txDone(tx);
+  if (window.StudyEngine) await window.StudyEngine.cleanupForSubject(id, ids);
 }
 const dbGetFile = id => reqP(state.db.transaction('files', 'readonly').objectStore('files').get(id));
 const dbGetAllFileKeys = () => reqP(state.db.transaction('files', 'readonly').objectStore('files').getAllKeys());
 async function loadAll() {
   state.subjects = await dbGetAll('subjects');
   state.lectures = await dbGetAll('lectures');
+  if (window.StudyEngine) {
+    try { state.cardsCache = await window.StudyEngine.getAllCards(); } catch (e) { state.cardsCache = []; }
+  }
 }
 function requireDB() {
   if (state.db) return true;
@@ -177,7 +317,7 @@ async function refreshEstimate() {
       state.persisted = await navigator.storage.persisted();
     }
     renderStorage();
-    if (state.route.name === 'home' && !state.query) renderMain();
+    if (state.route.name === 'me' && !state.query) renderMain();
   } catch (e) { /* غير مهم */ }
 }
 function renderStorage() {
@@ -223,9 +363,14 @@ function matchesQuery(l, q, withSubject) {
 }
 const AR_COLLATOR = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
 const STUDY_LOG_KEY = 'pdf-study-mins-v1';
+const STUDY_DAYS_KEY = 'pdf-study-days-v1';
 const TAPE_SRS_KEY = 'pdf-tape-srs-v1';
 const SRS_INTERVAL_DAYS = [0, 1, 3, 7, 14, 30];
 
+function todayKey(d = new Date()) {
+  const p2 = v => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+}
 function loadJsonLS(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -236,13 +381,85 @@ function saveJsonLS(key, val) {
   try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
 }
 
-/* ----- سجل دقائق المذاكرة (Pomodoro) لكل مادة ----- */
+/* ----- سجل دقائق المذاكرة اليومية وسلسلة الأيام (متزامنة مع Google Drive) ----- */
 function addStudyMinutes(subjectId, mins) {
-  if (!subjectId || !(mins > 0)) return;
-  const log = loadJsonLS(STUDY_LOG_KEY, {});
-  const cur = (log && typeof log === 'object' && !Array.isArray(log)) ? log : {};
-  cur[subjectId] = Math.round(((Number(cur[subjectId]) || 0) + mins) * 10) / 10;
-  saveJsonLS(STUDY_LOG_KEY, cur);
+  if (!(mins > 0)) return;
+  if (subjectId) {
+    const log = loadJsonLS(STUDY_LOG_KEY, {});
+    const cur = (log && typeof log === 'object' && !Array.isArray(log)) ? log : {};
+    cur[subjectId] = Math.round(((Number(cur[subjectId]) || 0) + mins) * 10) / 10;
+    saveJsonLS(STUDY_LOG_KEY, cur);
+  }
+  const days = loadJsonLS(STUDY_DAYS_KEY, {});
+  const dMap = (days && typeof days === 'object' && !Array.isArray(days)) ? days : {};
+  const tk = todayKey();
+  dMap[tk] = Math.round(((Number(dMap[tk]) || 0) + mins) * 10) / 10;
+  saveJsonLS(STUDY_DAYS_KEY, dMap);
+  window.DriveSync && window.DriveSync.notifyChange(6000);
+}
+function touchTodayActivity() {
+  const days = loadJsonLS(STUDY_DAYS_KEY, {});
+  const dMap = (days && typeof days === 'object' && !Array.isArray(days)) ? days : {};
+  const tk = todayKey();
+  if (!dMap[tk]) { dMap[tk] = 1; saveJsonLS(STUDY_DAYS_KEY, dMap); }
+}
+function getStudyBundle() {
+  const bySubject = loadJsonLS(STUDY_LOG_KEY, {});
+  const byDay = loadJsonLS(STUDY_DAYS_KEY, {});
+  return {
+    bySubject: (bySubject && typeof bySubject === 'object' && !Array.isArray(bySubject)) ? bySubject : {},
+    byDay: (byDay && typeof byDay === 'object' && !Array.isArray(byDay)) ? byDay : {}
+  };
+}
+function applySyncedStudyBundle(bundle) {
+  if (!bundle || typeof bundle !== 'object') return;
+  saveJsonLS(STUDY_LOG_KEY, bundle.bySubject || {});
+  saveJsonLS(STUDY_DAYS_KEY, bundle.byDay || {});
+}
+function getSrsBundle() { return loadAllTapeSrs(); }
+function applySyncedSrsBundle(bundle) {
+  saveJsonLS(TAPE_SRS_KEY, (bundle && typeof bundle === 'object' && !Array.isArray(bundle)) ? bundle : {});
+}
+function getStudyStreak() {
+  const days = loadJsonLS(STUDY_DAYS_KEY, {});
+  if (!days || typeof days !== 'object') return 0;
+  let streak = 0;
+  const d = new Date();
+  if (!(Number(days[todayKey(d)]) > 0)) d.setDate(d.getDate() - 1);
+  while (Number(days[todayKey(d)]) > 0) {
+    streak++;
+    d.setDate(d.getDate() - 1);
+    if (streak > 3650) break;
+  }
+  return streak;
+}
+function getLast7DaysActivity() {
+  const days = loadJsonLS(STUDY_DAYS_KEY, {});
+  const names = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+  const out = [];
+  const today = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+    const k = todayKey(d);
+    const mins = Math.max(0, Math.round(Number(days && days[k]) || 0));
+    out.push({ key: k, label: names[d.getDay()], mins, isToday: i === 0 });
+  }
+  return out;
+}
+function getAllDueReviewLectures() {
+  const out = [];
+  for (const l of state.lectures) {
+    const st = getLectureTapeStats(l);
+    if (st.total > 0) out.push({ lecture: l, subject: subjectById(l.subjectId), stats: st });
+  }
+  out.sort((a, b) => (b.stats.due - a.stats.due) || (b.stats.total - a.stats.total));
+  return out;
+}
+function getAllDueReviewCount() {
+  const tapeDue = state.lectures.reduce((sum, l) => sum + getLectureTapeStats(l).due, 0);
+  const now = Date.now();
+  const qaDue = (state.cardsCache || []).filter(c => c && c.kind !== 'occlusion' && (!c.nextReviewAt || c.nextReviewAt <= now)).length;
+  return tapeDue + qaDue;
 }
 function getStudyMinutes(subjectId) {
   const log = loadJsonLS(STUDY_LOG_KEY, {});
@@ -281,11 +498,15 @@ function recordTapeReview(lectureId, tapeId, mastered) {
     map[tapeId] = { box: nextBox, reps: (Number(prev.reps) || 0) + 1, nextReviewAt: now + days * 86400000, lastAt: now };
     all[lectureId] = map;
     saveJsonLS(TAPE_SRS_KEY, all);
+    touchTodayActivity();
+    window.DriveSync && window.DriveSync.notifyChange(6000);
     return { box: nextBox, days };
   }
   map[tapeId] = { box: 0, reps: Number(prev.reps) || 0, nextReviewAt: 0, lastAt: now };
   all[lectureId] = map;
   saveJsonLS(TAPE_SRS_KEY, all);
+  touchTodayActivity();
+  window.DriveSync && window.DriveSync.notifyChange(6000);
   return { box: 0, days: 0 };
 }
 function deleteLectureTapeSrs(lectureId) {
@@ -478,6 +699,9 @@ function parseHash() {
     try { share = new URLSearchParams(qs).get('share') || ''; } catch (e) {}
     return { name: 'schedule', share };
   }
+  if (a === 'library') return { name: 'library' };
+  if (a === 'review') return { name: 'review' };
+  if (a === 'me') return { name: 'me' };
   if (a === 'subject' && b) {
     let id = b; try { id = decodeURIComponent(b); } catch (e) {}
     if (subjectById(id)) return { name: 'subject', id };
@@ -494,6 +718,7 @@ function closeSidebar() {
   sb.classList.remove('open');
   $('#backdrop').classList.remove('show');
   $('.app').classList.remove('sidebar-open');
+  if (!isMobileLayout()) prefSet('pdf-sidebar-desk', '0');
   syncSidebarA11y();
   if (hadFocusInside) { const mb = $('.menu-btn'); if (mb) { try { mb.focus(); } catch (e) {} } }
 }
@@ -506,12 +731,21 @@ function openSidebar() {
     $('.app').classList.add('sidebar-open');
     $('#sidebar').classList.remove('open');
     $('#backdrop').classList.remove('show');
+    prefSet('pdf-sidebar-desk', '1');
   }
   syncSidebarA11y();
   if (isMobileLayout()) {
     const first = $('#sidebar a[href], #sidebar button');
     if (first) setTimeout(() => { try { first.focus(); } catch (e) {} }, 60);
   }
+}
+function initDesktopSidebar() {
+  if (isMobileLayout()) return;
+  const saved = prefGet('pdf-sidebar-desk');
+  if (saved !== '0' && window.innerWidth >= 1024) {
+    $('.app').classList.add('sidebar-open');
+  }
+  syncSidebarA11y();
 }
 function toggleSidebar() {
   if (isSidebarOpen()) closeSidebar();
@@ -551,19 +785,37 @@ function renderSidebar() {
       <span class="subj-count mono" title="عدد المحاضرات">${c[s.id] || 0}</span>
     </a>`;
   }).join('') : `<div class="side-empty">لا توجد مواد بعد.<br>أضف أول مادة للبدء 👆</div>`;
-  if (state.route.name === 'home') $('#navHome').setAttribute('aria-current', 'page');
-  else $('#navHome').removeAttribute('aria-current');
-  const navSch = $('#navSchedule');
-  if (navSch) {
-    if (state.route.name === 'schedule') navSch.setAttribute('aria-current', 'page');
-    else navSch.removeAttribute('aria-current');
-  }
+
+  const routeMap = { home: '#navHome', library: '#navLibrary', schedule: '#navSchedule', review: '#navReview', me: '#navMe' };
+  Object.entries(routeMap).forEach(([rName, sel]) => {
+    const el = $(sel);
+    if (!el) return;
+    const isAct = state.route.name === rName;
+    el.classList.toggle('active', isAct);
+    if (isAct) el.setAttribute('aria-current', 'page');
+    else el.removeAttribute('aria-current');
+  });
+
+  const tCnt = getTodayScheduleItems().length;
+  const dueCnt = getAllDueReviewCount();
   const stb = $('#sideTodayBadge');
-  if (stb) {
-    const tCnt = getTodayScheduleItems().length;
-    stb.textContent = String(tCnt);
-    stb.hidden = tCnt === 0;
-  }
+  if (stb) { stb.textContent = String(tCnt); stb.hidden = tCnt === 0; }
+  const srb = $('#sideRevBadge');
+  if (srb) { srb.textContent = String(dueCnt); srb.hidden = dueCnt === 0; }
+
+  // تحديث شريط التبويبات السفلي للموبايل وشاراته
+  const activeTab = state.route.name === 'subject' ? 'library' : state.route.name;
+  $$('#bottomNav .bnav-item').forEach(a => {
+    const on = a.dataset.tab === activeTab;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  const bSch = $('#bnavSchBadge');
+  if (bSch) { bSch.textContent = String(tCnt); bSch.hidden = tCnt === 0; }
+  const bRev = $('#bnavRevBadge');
+  if (bRev) { bRev.textContent = dueCnt > 99 ? '99+' : String(dueCnt); bRev.hidden = dueCnt === 0; }
+
   renderStorage();
   refreshIcons();
 }
@@ -577,6 +829,8 @@ function updateTopbar() {
     b.setAttribute('aria-pressed', onScope ? 'true' : 'false');
   });
   $('#clearSearch').hidden = !state.query;
+  const sb = $('#searchBox');
+  if (sb) sb.classList.toggle('has-q', !!state.query);
 }
 
 function renderMain() {
@@ -584,13 +838,20 @@ function renderMain() {
   const q = state.query;
   let html;
   if (state.dbError) html = dbErrorView();
-  else if (q && (state.route.name === 'home' || state.route.name === 'schedule' || state.scope === 'all')) html = searchView();
+  else if (q && (state.route.name !== 'subject' || state.scope === 'all')) html = searchView();
+  else if (state.route.name === 'library') html = libraryView();
   else if (state.route.name === 'schedule') html = scheduleView();
+  else if (state.route.name === 'review') html = reviewView();
+  else if (state.route.name === 'me') html = meView();
   else if (state.route.name === 'subject') html = subjectView();
-  else html = homeView();
+  else html = todayView();
   el.innerHTML = html;
   updateTopbar();
   refreshIcons();
+  hydrateThumbnails(el);
+  if (q && (state.route.name !== 'subject' || state.scope === 'all')) hydrateFullTextSearch(q, null);
+  else if (q && state.route.name === 'subject') hydrateFullTextSearch(q, state.route.id);
+  if (state.route.name === 'review') hydrateFlashcardImages(el);
   syncScheduleLiveTicker();
 }
 
@@ -605,54 +866,626 @@ function dbErrorView() {
     <div class="acts"><button class="btn btn-lg btn-yellow" data-action="retry-db">${ic('refresh-cw')} إعادة المحاولة</button></div></div>`;
 }
 
-function homeView() {
+function renderHeatmapHtml() {
+  const days = getLast7DaysActivity();
+  const maxM = Math.max(15, ...days.map(d => d.mins));
+  const weekTotal = days.reduce((a, d) => a + d.mins, 0);
+  const cols = days.map(d => {
+    const pct = d.mins > 0 ? Math.max(12, Math.round((d.mins / maxM) * 100)) : 6;
+    return `<div class="hm-col ${d.isToday ? 'is-today' : ''} ${d.mins ? '' : 'is-empty'}" title="${esc(d.label)}: ${d.mins} دقيقة">
+      <div class="hm-val mono">${d.mins ? d.mins : ''}</div>
+      <div class="hm-bar-wrap"><div class="hm-bar" style="height:${pct}%"></div></div>
+      <div class="hm-day">${d.label}</div>
+    </div>`;
+  }).join('');
+  return { html: `<div class="hm-row">${cols}</div>`, weekTotal };
+}
+
+function subjectCardHtml(s, c) {
+  const total = c[s.id] || 0;
+  const lecs = state.lectures.filter(l => l.subjectId === s.id);
+  const read = lecs.filter(l => l.read).length;
+  const dueTapes = lecs.reduce((sum, l) => sum + getLectureTapeStats(l).due, 0);
+  const pct = total ? Math.round(read / total * 100) : 0;
+  const ready = window.StudyEngine ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache) : { score: pct, level: pct >= 75 ? 'hi' : (pct >= 40 ? 'mid' : 'lo') };
+  const exam = getExamCountdown(s.examDate, total - read);
+  const examHtml = exam ? `<span class="badge exam-badge ${exam.cls}" title="موعد الامتحان: ${esc(s.examDate)}">${ic('alarm-clock')} ${esc(exam.label)}${exam.pace ? ` • ${esc(exam.pace)}` : ''}</span>` : '';
+  const dueHtml = dueTapes > 0 ? `<span class="badge" style="background:var(--accent-soft)" title="شرائط حفظ مستحقة للمراجعة">${TAPE_ICON_SVG} <span class="mono">${dueTapes}</span></span>` : '';
+  const semHtml = s.semester ? `<span class="badge" style="background:var(--surface-2)">${esc(s.semester)}</span>` : '';
+  return `<a class="card hover subj-card" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)};text-decoration:none">
+    <div class="top" data-pat="${patternForColor(s.color)}"><div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div><div style="min-width:0;flex:1"><h3>${esc(s.name)}</h3>${semHtml ? `<div style="margin-top:.2rem">${semHtml}</div>` : ''}</div></div>
+    <div class="bot">
+      <div class="row"><span class="badge">${ic('file-text')} <span class="mono">${total}</span> محاضرة</span><span class="ready-pill ${ready.level}" title="مؤشر الجاهزية للامتحان (القراءة + إتقان المراجعة)">جاهزية <span class="mono">${ready.score}%</span></span></div>
+      <div class="progress" role="progressbar" aria-label="تقدم مادة ${esc(s.name)}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+      <div class="row" style="gap:.35rem;flex-wrap:wrap"><span style="font-size:.8rem;font-weight:700;color:var(--muted)">مقروءة <span class="mono">${read}/${total}</span></span>${dueHtml}${examHtml}</div>
+    </div></a>`;
+}
+
+function todayGreeting() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'صباح الخير ☀️';
+  if (h >= 12 && h < 17) return 'طاب يومك 🌤️';
+  return 'مساء الخير 🌙';
+}
+
+function todayView() {
   const subjects = state.subjects.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const streak = getStudyStreak();
+  const dateLabel = (() => {
+    try { return new Date().toLocaleDateString('ar-IQ', { weekday: 'long', day: 'numeric', month: 'long' }); }
+    catch (e) { return formatDate(Date.now()); }
+  })();
+
+  const head = `
+    <div class="today-head">
+      <div>
+        <h1>${todayGreeting()}</h1>
+        <div class="today-sub">${esc(dateLabel)}</div>
+      </div>
+      <div class="today-pills">
+        <span class="streak-pill ${streak > 0 ? 'is-hot' : ''}" title="أيام المذاكرة المتتالية">
+          <span aria-hidden="true">🔥</span><span class="today-streak-num mono">${streak}</span><span>${streak === 1 ? 'يوم' : 'أيام'}</span>
+        </span>
+        <button type="button" class="btn btn-sm btn-yellow" data-action="open-focus">${ic('headphones')} غرفة التركيز</button>
+        <button type="button" class="btn btn-sm btn-accent" data-action="add-subject">${ic('plus')} مادة جديدة</button>
+      </div>
+    </div>`;
+
+  // شاشة الترحيب للمستخدم الجديد (Onboarding)
+  if (!subjects.length) {
+    return head + `
+      <section class="card elev-l2 hero">
+        <div class="deco" aria-hidden="true">📄</div>
+        <span class="sticker" style="align-self:flex-start">مكتبة المحاضرات V4 • Study Studio</span>
+        <h1>استوديو المذاكرة الجامعية المتكامل 👋</h1>
+        <p>نظّم محاضرات الـ PDF، ابحث داخل محتوى كل الملفات أوفلاين، راجع بالبطاقات المرئية، وخطّط لامتحاناتك بذكاء.</p>
+        <div class="acts">
+          <button type="button" class="btn btn-lg btn-yellow" data-action="add-subject">${ic('plus')} أنشئ أول مادة</button>
+          <button type="button" class="btn btn-lg btn-mint" data-action="demo-subject">${ic('sparkles')} جرّب بمادة تجريبية</button>
+          <button type="button" class="btn btn-lg" data-action="import">${ic('upload')} استيراد نسخة احتياطية</button>
+        </div>
+      </section>
+      <section class="card onboard-card" style="margin-top:1.15rem">
+        <div class="onboard-top">
+          <div><h2 style="font-size:1.1rem;font-weight:900">ابدأ في 3 خطوات سريعة</h2><p class="today-sub">ملفاتك محفوظة محلياً ويمكنك مزامنتها بـ Google Drive بأي وقت.</p></div>
+        </div>
+        <div class="onboard-steps">
+          <div class="onboard-step"><span class="os-num">1</span><h3>أضف موادك الدراسية</h3><p>حدّد لوناً وأيقونة وموعد الامتحان لكل مادة ليحسب التطبيق وتيرة المذاكرة.</p></div>
+          <div class="onboard-step"><span class="os-num">2</span><h3>ارفع محاضراتك دفعة واحدة</h3><p>اسحب ملفات PDF أو شاركها من تلگرام/واتساب مباشرة إلى التطبيق.</p></div>
+          <div class="onboard-step"><span class="os-num">3</span><h3>ذاكر وتابع تقدمك</h3><p>ظلّل، أضف ملاحظات وشرائط حفظ، وراجعها يومياً من تبويب «المراجعة».</p></div>
+        </div>
+      </section>` + homeScheduleStripHtml();
+  }
+
+  // بطاقة «تابع من حيث توقفت» (L2 Hero)
+  const recentLec = state.lectures.slice().sort((a, b) =>
+    ((Number(b.lastOpenedAt) || 0) - (Number(a.lastOpenedAt) || 0)) ||
+    ((a.read ? 1 : 0) - (b.read ? 1 : 0)) ||
+    ((Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
+  )[0] || null;
+
+  let resumeHtml = '';
+  if (recentLec) {
+    const rs = subjectById(recentLec.subjectId) || { name: 'مادة', color: '#FFDE00', icon: '📘' };
+    const lp = Math.max(1, parseInt(recentLec.lastPage, 10) || 1);
+    const pg = Math.max(0, parseInt(recentLec.pages, 10) || 0);
+    const rPct = pg > 0 ? Math.min(100, Math.round((lp / pg) * 100)) : (recentLec.read ? 100 : 0);
+    resumeHtml = `
+      <section class="today-hero" data-pat="${patternForColor(rs.color)}" style="--c:${safeColor(rs.color)}">
+        <div class="today-hero-thumb" data-action="view" data-id="${esc(recentLec.id)}" role="button" tabindex="0" aria-label="فتح ${esc(recentLec.name)}">
+          <img data-thumb-id="${esc(recentLec.id)}" alt="" hidden>
+          <div class="th-fallback"><span class="th-ic" aria-hidden="true">${esc(rs.icon || '📘')}</span><span>${esc(recentLec.tag || 'PDF')}</span></div>
+        </div>
+        <div class="today-hero-body">
+          <div class="today-eyebrow">${ic('book-open')}<span>تابع من حيث توقفت</span> · <a href="#/subject/${encodeURIComponent(rs.id)}" style="text-decoration:underline">${esc(rs.name)}</a></div>
+          <h2>${esc(recentLec.name)}${recentLec.tag ? ` <span class="badge mono">${esc(recentLec.tag)}</span>` : ''}</h2>
+          <div class="today-hero-prog">
+            <div class="progress" role="progressbar" aria-label="تقدم القراءة" aria-valuenow="${rPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${rPct}%"></i></div>
+            <span class="badge mono">${pg ? `${lp}/${pg}` : (recentLec.read ? 'مقروءة ✔' : 'جديدة')}</span>
+          </div>
+          <div class="today-hero-acts">
+            <button type="button" class="btn btn-lg btn-accent" data-action="view" data-id="${esc(recentLec.id)}">${ic('play')} ${lp > 1 ? 'متابعة القراءة' : 'ابدأ القراءة'}</button>
+            <a class="btn btn-lg" href="#/subject/${encodeURIComponent(rs.id)}">${ic('folder-open')} فتح المادة</a>
+          </div>
+        </div>
+      </section>`;
+  } else {
+    resumeHtml = `
+      <section class="card elev-l2" style="padding:1.15rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
+        <div><h2 style="font-size:1.15rem;font-weight:900">موادك جاهزة — ارفع أول محاضرة PDF</h2><p class="today-sub">افتح إحدى موادك واسحب الملفات أو اخترها من جهازك.</p></div>
+        <a class="btn btn-lg btn-accent" href="#/subject/${encodeURIComponent(subjects[0].id)}">${ic('upload')} رفع لأول مادة</a>
+      </section>`;
+  }
+
+  // بطاقة «خطة اليوم للامتحان» التلقائية (Auto Exam Study Planner)
+  const planTasks = window.StudyEngine ? window.StudyEngine.ensureAndGetTodayPlanTasks() : [];
+  const planCardHtml = planTasks.length ? `
+    <section class="card plan-card">
+      <div class="bento-head">
+        <h3>${ic('list-checks')} خطة اليوم للامتحان <span class="badge mono">${planTasks.filter(t => t.done).length}/${planTasks.length}</span></h3>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-sm" data-action="rebalance-plan" title="إعادة توزيع المحاضرات المتبقية على الأيام">${ic('refresh-cw')} إعادة توزيع</button>
+          <button type="button" class="btn btn-sm btn-accent" data-action="open-exam-plan">${ic('calendar')} الخطة الكاملة</button>
+        </div>
+      </div>
+      <div class="plan-list">
+        ${planTasks.slice(0, 5).map(t => `
+          <div class="plan-row ${t.done ? 'is-done' : ''}">
+            <button type="button" class="btn btn-sm btn-icon ${t.done ? 'btn-yellow' : ''}" data-action="toggle-plan-task" data-sub="${esc(t.subjectId)}" data-id="${esc(t.id)}" data-lid="${esc(t.lectureId || '')}" aria-label="${t.done ? 'إلغاء الإنجاز' : 'تعليم كمنجز'}">${ic(t.done ? 'check' : 'circle')}</button>
+            <div class="pr-info">
+              <div class="pr-title">${esc(t.title)} ${t.overdue ? `<span class="badge exam-badge is-urgent">متأخرة</span>` : ''}</div>
+              <div class="pr-sub">${esc(t.subjectIcon + ' ' + t.subjectName)}${t.tag ? ' • ' + esc(t.tag) : ''}</div>
+            </div>
+            ${t.lectureId ? `<button type="button" class="btn btn-sm btn-accent" data-action="view" data-id="${esc(t.lectureId)}">${ic('play')} اقرأ</button>`
+              : `<a class="btn btn-sm btn-mint" href="#/review">${ic('brain')} راجع</a>`}
+          </div>`).join('')}
+      </div>
+    </section>` : '';
+
+  // بطاقة مراجعة اليوم (البطاقات المرئية SM-2 + شرائط الحفظ)
+  const revList = getAllDueReviewLectures();
+  const dueCardsCount = getAllDueReviewCount();
+  const totalTapes = revList.reduce((a, x) => a + x.stats.total, 0) + (state.cardsCache || []).filter(c => c.kind !== 'occlusion').length;
+  const estMins = Math.max(1, Math.ceil(dueCardsCount * 0.4));
+  const reviewCard = `
+    <section class="card bento-card ${dueCardsCount > 0 ? 'rev-callout' : ''}">
+      <div class="bento-head">
+        <h3>${ic('brain')} استوديو المراجعة</h3>
+        <a class="bento-link" href="#/review">فتح الاستوديو</a>
+      </div>
+      ${dueCardsCount > 0 ? `
+        <div class="rev-big"><strong class="mono">${dueCardsCount}</strong><span>بطاقة/شريط مستحق (~${estMins} دقيقة)</span></div>
+        <p style="font-size:.84rem;font-weight:700;color:var(--muted)">بطاقات Image Occlusion و SM-2 جاهزة لمراجعة اليوم بدون إضاعة وقت.</p>
+        <div style="margin-top:auto;display:flex;gap:.5rem;flex-wrap:wrap">
+          <a class="btn btn-yellow" href="#/review">${ic('play')} ابدأ المراجعة</a>
+          <button type="button" class="btn" data-action="add-card">${ic('plus')} بطاقة جديدة</button>
+        </div>
+      ` : totalTapes > 0 ? `
+        <div class="rev-big"><strong>✔</strong><span>أنهيت كل مراجعات اليوم!</span></div>
+        <p style="font-size:.84rem;font-weight:700;color:var(--muted)">لديك ${totalTapes} بطاقة وشريط حفظ متقن ومجدول للمراجعة القادمة.</p>
+        <div style="margin-top:auto;display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn btn-sm" href="#/review">استعراض البطاقات</a><button type="button" class="btn btn-sm btn-accent" data-action="add-card">${ic('plus')} بطاقة جديدة</button></div>
+      ` : `
+        <p style="font-size:.88rem;font-weight:700;color:var(--muted)">أنشئ بطاقات سؤال/جواب أو ارسم <b>شريط إخفاء</b> على أي PDF لتتحوّل تلقائياً لبطاقة مرئية (Image Occlusion).</p>
+        <div style="margin-top:auto;display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-accent" data-action="add-card">${ic('plus')} أنشئ أول بطاقة</button><a class="btn btn-sm" href="#/library">${ic('book-open')} افتح محاضرة</a></div>
+      `}
+    </section>`;
+
+  // بطاقة الامتحانات القادمة مع مؤشر الجاهزية
+  const c = counts();
+  const upcomingExams = subjects
+    .map(s => {
+      const total = c[s.id] || 0;
+      const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
+      const ex = getExamCountdown(s.examDate, total - read);
+      const ready = window.StudyEngine ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache) : { score: 0, level: 'lo' };
+      return ex && !ex.expired ? { s, ex, unread: total - read, ready } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.ex.days - b.ex.days)
+    .slice(0, 4);
+
+  const examsCard = `
+    <section class="card bento-card">
+      <div class="bento-head">
+        <h3>${ic('alarm-clock')} الامتحانات والجاهزية</h3>
+        <button type="button" class="bento-link" data-action="open-exam-plan">مخطّط الامتحانات</button>
+      </div>
+      ${upcomingExams.length ? `
+        <div class="exam-list">
+          ${upcomingExams.map(({ s, ex, unread, ready }) => `
+            <a class="exam-row" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)}">
+              <span aria-hidden="true" style="font-size:1.25rem">${esc(s.icon || '📘')}</span>
+              <div class="er-info">
+                <div class="er-nm">${esc(s.name)}</div>
+                <div class="er-meta">${unread > 0 ? `متبقٍ ${unread} محاضرة` : 'كل المحاضرات مقروءة ✔'} • <span class="ready-pill ${ready.level}">جاهزية ${ready.score}%</span></div>
+              </div>
+              <span class="badge exam-badge ${ex.cls}">${esc(ex.label)}</span>
+            </a>`).join('')}
+        </div>
+      ` : `
+        <p style="font-size:.86rem;font-weight:700;color:var(--muted)">أضف تاريخ امتحان لأي مادة ليُنشئ لك التطبيق خطة مذاكرة يومية تلقائية ومؤشر جاهزية.</p>
+        <div style="margin-top:auto"><a class="btn btn-sm" href="#/library">${ic('calendar')} تحديد موعد امتحان</a></div>
+      `}
+    </section>`;
+
+  // خريطة نشاط الأسبوع
+  const hm = renderHeatmapHtml();
+  const heatmapCard = `
+    <section class="card bento-card">
+      <div class="bento-head">
+        <h3>${ic('flame')} نشاط آخر 7 أيام</h3>
+        <span class="badge">${esc(fmtStudyTime(hm.weekTotal))} هذا الأسبوع</span>
+      </div>
+      ${hm.html}
+    </section>`;
+
+  // وصول سريع للمواد (أعلى 4 مواد مع مؤشر الجاهزية)
+  const quickSubjects = subjects.slice(0, 4);
+  const quickCard = `
+    <section class="card bento-card">
+      <div class="bento-head">
+        <h3>${ic('layers')} موادك (${subjects.length})</h3>
+        <a class="bento-link" href="#/library">فتح المكتبة</a>
+      </div>
+      <div class="exam-list">
+        ${quickSubjects.map(s => {
+          const total = c[s.id] || 0;
+          const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
+          const ready = window.StudyEngine ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache) : { score: 0, level: 'lo' };
+          return `<a class="exam-row" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)}">
+            <span aria-hidden="true" style="font-size:1.25rem">${esc(s.icon || '📘')}</span>
+            <div class="er-info">
+              <div class="er-nm">${esc(s.name)}</div>
+              <div class="er-meta">${read}/${total} محاضرة مقروءة</div>
+            </div>
+            <span class="ready-pill ${ready.level} mono">${ready.score}%</span>
+          </a>`;
+        }).join('')}
+      </div>
+    </section>`;
+
+  return head + resumeHtml + planCardHtml + homeScheduleStripHtml() +
+    `<div class="today-bento">${reviewCard}${examsCard}${heatmapCard}${quickCard}</div>`;
+}
+
+function libraryView() {
+  const allSubjects = state.subjects.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const semesters = Array.from(new Set(allSubjects.map(s => (s.semester || '').trim()).filter(Boolean)));
+  if (state.semester !== 'all' && !semesters.includes(state.semester)) state.semester = 'all';
+  const subjects = state.semester === 'all' ? allSubjects : allSubjects.filter(s => (s.semester || '').trim() === state.semester);
   const c = counts();
   const readCount = state.lectures.filter(l => l.read).length;
-  const free = state.estimate && state.estimate.quota ? Math.max(0, state.estimate.quota - (state.estimate.usage || 0)) : null;
-  const quota = free !== null ? 'المتبقي: ' + formatSize(free) : 'محفوظة محلياً في متصفحك';
-  const hero = `
-    <section class="card hero">
-      <div class="deco" aria-hidden="true">📄</div>
-      <span class="sticker" style="align-self:flex-start">PDF Library</span>
-      <h1>أهلاً بك في مكتبة محاضراتك 👋</h1>
-      <p>نظّم محاضرات الجامعة حسب المواد، تابع ما قرأته، واعرض ملفاتك مباشرة. كل شيء محفوظ على جهازك بشكل دائم ولا يحتاج إنترنت.</p>
-      <div class="acts">
-        <button class="btn btn-lg btn-coral" data-action="add-subject">${ic('plus')} إضافة مادة جديدة</button>
-        <a class="btn btn-lg btn-mint" href="#/schedule">${ic('calendar')} الجدول الدراسي</a>
-        <button class="btn btn-lg" data-action="import">${ic('upload')} استيراد نسخة احتياطية</button>
+  const header = `
+    <div class="today-head">
+      <div>
+        <h1>المكتبة الدراسية</h1>
+        <div class="today-sub">${allSubjects.length} مادة • ${state.lectures.length} محاضرة (${readCount} مقروءة) • ${esc(formatSize(totalSize()))}</div>
       </div>
-    </section>` + homeScheduleStripHtml();
-  const stats = `
-    <div class="grid grid-stats" style="margin-top:1.6rem">
-      <div class="card stat" style="background:var(--yellow)"><div class="k">${ic('folder')} إجمالي المواد</div><div class="v">${state.subjects.length}</div><div class="s">مادة دراسية</div></div>
-      <div class="card stat" style="background:var(--mint)"><div class="k">${ic('file-text')} إجمالي المحاضرات</div><div class="v">${state.lectures.length}</div><div class="s">ملف PDF</div></div>
-      <div class="card stat" style="background:var(--purple)"><div class="k">${ic('check-circle-2')} تمت قراءتها</div><div class="v">${readCount}</div><div class="s">من أصل ${state.lectures.length}</div></div>
-      <div class="card stat" style="background:var(--blue)"><div class="k">${ic('hard-drive')} المساحة المستخدمة</div><div class="v" style="font-size:1.8rem">${esc(formatSize(totalSize()))}</div><div class="s">${esc(quota)}${getTotalStudyMinutes() > 0 ? ` • دراسة: ${esc(fmtStudyTime(getTotalStudyMinutes()))}` : ''}</div></div>
+      <div class="today-pills">
+        <button type="button" class="btn btn-sm" data-action="index-pdfs" title="فهرسة نص جميع ملفات PDF للبحث العميق">${ic('search')} فهرسة البحث العميق</button>
+        <button type="button" class="btn btn-sm" data-action="open-cmdk">${ic('sparkles')} بحث سريع</button>
+        <button type="button" class="btn btn-accent" data-action="add-subject">${ic('plus')} مادة جديدة</button>
+      </div>
     </div>`;
-  if (!subjects.length) {
-    return hero + stats + `<h2 class="section-title">موادك <span class="bar"></span></h2>` + emptyView({
-      title: 'لا توجد مواد بعد',
-      text: 'ابدأ بإنشاء أول مادة دراسية، ثم ارفع محاضراتك إليها بالسحب والإفلات.',
-      actions: `<button class="btn btn-lg btn-yellow" data-action="add-subject">${ic('plus')} أنشئ أول مادة</button>`
+
+  const semBar = semesters.length ? `
+    <div class="sem-bar" role="tablist" aria-label="الفصول الدراسية">
+      <span style="font-size:.8rem;font-weight:900;color:var(--muted)">${ic('layers')} الكورس:</span>
+      <button type="button" class="sem-pill ${state.semester === 'all' ? 'on' : ''}" data-action="set-semester" data-value="all">الكل (${allSubjects.length})</button>
+      ${semesters.map(sm => `<button type="button" class="sem-pill ${state.semester === sm ? 'on' : ''}" data-action="set-semester" data-value="${esc(sm)}">${esc(sm)} (${allSubjects.filter(x => (x.semester || '').trim() === sm).length})</button>`).join('')}
+    </div>` : '';
+
+  if (!allSubjects.length) {
+    return header + emptyView({
+      title: 'مكتبتك فارغة حالياً',
+      text: 'أنشئ أول مادة دراسية أو جرّب المادة التجريبية لاستكشاف كل المميزات.',
+      actions: `<button type="button" class="btn btn-lg btn-accent" data-action="add-subject">${ic('plus')} أنشئ أول مادة</button>
+        <button type="button" class="btn btn-lg btn-yellow" data-action="demo-subject">${ic('sparkles')} مادة تجريبية</button>`
     });
   }
-  const cards = subjects.map(s => {
-    const total = c[s.id] || 0;
-    const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
-    const pct = total ? Math.round(read / total * 100) : 0;
-    const exam = getExamCountdown(s.examDate, total - read);
-    const examHtml = exam ? `<span class="badge exam-badge ${exam.cls}" title="موعد الامتحان: ${esc(s.examDate)}">${ic('alarm-clock')} ${esc(exam.label)}${exam.pace ? ` • ${esc(exam.pace)}` : ''}</span>` : '';
-    return `<a class="card hover subj-card" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)};text-decoration:none">
-      <div class="top" data-pat="${patternForColor(s.color)}"><div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div><h3>${esc(s.name)}</h3></div>
-      <div class="bot">
-        <div class="row"><span class="badge">${ic('file-text')} <span class="mono">${total}</span> محاضرة</span><span class="mono badge">${pct}%</span></div>
-        <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-        <div class="row" style="gap:.35rem;flex-wrap:wrap"><span style="font-size:.82rem;font-weight:700">تمت قراءة <span class="mono">${read}/${total}</span></span>${examHtml}</div>
-      </div></a>`;
-  }).join('');
-  return hero + stats +
-    `<h2 class="section-title">${ic('layers')} موادك <span class="bar"></span></h2><div class="grid">${cards}</div>`;
+  return header + semBar + `<div class="grid">${subjects.map(s => subjectCardHtml(s, c)).join('')}</div>`;
+}
+
+const fcImgUrls = new Map();
+function hydrateFlashcardImages(root) {
+  if (!root) return;
+  Array.from(root.querySelectorAll('img[data-fc-id]')).forEach(img => {
+    const cid = img.dataset.fcId;
+    const card = (state.cardsCache || []).find(x => x.id === cid);
+    if (!card || !card.imageBlob) return;
+    let u = fcImgUrls.get(cid);
+    if (!u) { u = URL.createObjectURL(card.imageBlob); fcImgUrls.set(cid, u); }
+    img.src = u;
+  });
+}
+
+function reviewView() {
+  const list = getAllDueReviewLectures();
+  const allCards = (state.cardsCache || []).slice();
+  const deckSub = state.reviewDeck === 'all' ? null : state.reviewDeck;
+  const filteredCards = deckSub ? allCards.filter(c => c.subjectId === deckSub) : allCards;
+  const now = Date.now();
+  const dueCards = filteredCards.filter(c => !c.nextReviewAt || c.nextReviewAt <= now);
+  const masteredCards = filteredCards.filter(c => c.nextReviewAt && c.nextReviewAt > now).length;
+  const tapeDue = list.reduce((a, x) => a + x.stats.due, 0);
+  const totalDueDisplay = dueCards.length + list.reduce((a, x) => {
+    // تجنّب العدّ المزدوج للأشرطة التي لها بطاقات occlusion بالفعل
+    const occCount = allCards.filter(c => c.kind === 'occlusion' && c.lectureId === x.lecture.id).length;
+    return a + Math.max(0, x.stats.due - occCount);
+  }, 0);
+
+  const hero = `
+    <section class="card elev-l2 rev-hero">
+      <div>
+        <h1>استوديو المراجعة والبطاقات 🧠</h1>
+        <div class="rev-stats">
+          <span class="badge" style="background:var(--surface);color:var(--ink)">مستحقة الآن: <span class="mono">${totalDueDisplay}</span></span>
+          <span class="badge" style="background:var(--surface);color:var(--ink)">بطاقات محفوظة: <span class="mono">${allCards.length}</span> (متقنة ${masteredCards})</span>
+          <span class="badge" style="background:var(--surface);color:var(--ink)">شرائط PDF: <span class="mono">${tapeDue}</span></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <button type="button" class="btn btn-yellow" data-action="add-card">${ic('plus')} بطاقة جديدة</button>
+        ${allCards.length ? `<button type="button" class="btn" data-action="export-anki">${ic('download')} تصدير لـ Anki</button>` : ''}
+        ${dueCards.length && !state.fcSession ? `<button type="button" class="btn btn-mint" data-action="start-fc-session">${ic('play')} ابدأ جلسة البطاقات (${dueCards.length})</button>` : ''}
+      </div>
+    </section>`;
+
+  // شريط اختيار المادة (Deck)
+  const deckOpts = state.subjects.length ? `
+    <div class="sem-bar" aria-label="تصفية حسب المادة">
+      <span style="font-size:.8rem;font-weight:900;color:var(--muted)">المجموعة:</span>
+      <button type="button" class="sem-pill ${state.reviewDeck === 'all' ? 'on' : ''}" data-action="set-review-deck" data-value="all">كل المواد (${allCards.length})</button>
+      ${state.subjects.map(s => {
+        const cnt = allCards.filter(c => c.subjectId === s.id).length;
+        return `<button type="button" class="sem-pill ${state.reviewDeck === s.id ? 'on' : ''}" data-action="set-review-deck" data-value="${esc(s.id)}">${esc((s.icon || '📘') + ' ' + s.name)} (${cnt})</button>`;
+      }).join('')}
+    </div>` : '';
+
+  // منصة دراسة البطاقات التفاعلية (SM-2 + Image Occlusion)
+  let stageHtml = '';
+  if (state.fcSession) {
+    const sess = state.fcSession;
+    const card = filteredCards.find(c => c.id === sess.queue[sess.idx]);
+    if (!card) {
+      state.fcSession = null;
+      stageHtml = `<section class="fc-stage" style="text-align:center"><h2>🎉 أحسنت! أنهيت جلسة البطاقات بالكامل</h2><p class="today-sub">تمت جدولة كل بطاقة بذكاء عبر خوارزمية SM-2 للتكرار المتباعد.</p><div><button type="button" class="btn btn-accent" data-action="end-fc-session">العودة للاستوديو</button></div></section>`;
+    } else {
+      const sub = subjectById(card.subjectId);
+      const ivs = window.StudyEngine ? window.StudyEngine.previewSm2Intervals(card) : { again: '10 د', hard: '1 يوم', good: '4 أيام', easy: '7 أيام' };
+      const occ = card.kind === 'occlusion' && card.tapeRect;
+      const r = card.tapeRect || { x: 0.2, y: 0.4, w: 0.4, h: 0.15 };
+      stageHtml = `
+        <section class="fc-stage" id="fcStage">
+          <div class="fc-top">
+            <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">
+              <span class="badge mono">${sess.idx + 1} / ${sess.queue.length}</span>
+              ${sub ? `<span class="badge">${esc((sub.icon || '📘') + ' ' + sub.name)}</span>` : ''}
+              <span class="badge">${occ ? '🖼️ Image Occlusion' : '💬 سؤال وجواب'}</span>
+            </div>
+            <div style="display:flex;gap:.35rem">
+              ${card.lectureId ? `<button type="button" class="btn btn-sm" data-action="view-page" data-id="${esc(card.lectureId)}" data-page="${card.pageNum || 1}">${ic('book-open')} افتح ص ${card.pageNum || 1}</button>` : ''}
+              <button type="button" class="btn btn-sm btn-icon" data-action="delete-card" data-id="${esc(card.id)}" title="حذف البطاقة" aria-label="حذف البطاقة">${ic('trash-2')}</button>
+              <button type="button" class="btn btn-sm" data-action="end-fc-session">${ic('x')} إنهاء</button>
+            </div>
+          </div>
+          <div class="fc-box">
+            ${occ ? `
+              <div class="fc-occ-wrap">
+                <img data-fc-id="${esc(card.id)}" alt="بطاقة إخفاء مرئية">
+                <div class="fc-occ-mask ${sess.revealed ? 'is-revealed' : ''}" style="left:${(r.x * 100).toFixed(2)}%;top:${(r.y * 100).toFixed(2)}%;width:${(r.w * 100).toFixed(2)}%;height:${(r.h * 100).toFixed(2)}%">${sess.revealed ? '' : '؟'}</div>
+              </div>
+              <div class="today-sub">${sess.revealed ? 'قارن إجابتك مع النص المكشوف وقيّم مدى تذكّرك:' : 'حاول تذكّر النص المخفي تحت الشريط ثم اضغط كشف الإجابة'}</div>
+            ` : `
+              <div class="fc-q">${esc(card.front)}</div>
+              ${card.imageBlob ? `<div class="fc-occ-wrap"><img data-fc-id="${esc(card.id)}" alt="صورة مرفقة للبطاقة"></div>` : ''}
+              ${sess.revealed ? `<div class="fc-a">${esc(card.back || '—')}</div>` : ''}
+            `}
+          </div>
+          ${!sess.revealed ? `
+            <button type="button" class="btn btn-lg btn-accent btn-block" data-action="fc-reveal">${ic('eye')} اكشف الإجابة (Space)</button>
+          ` : `
+            <div class="fc-rate-row">
+              <button type="button" class="btn btn-coral fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="1"><span>1 • أعده</span><small>${esc(ivs.again)}</small></button>
+              <button type="button" class="btn fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="2"><span>2 • صعب</span><small>${esc(ivs.hard)}</small></button>
+              <button type="button" class="btn btn-mint fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="3"><span>3 • جيد</span><small>${esc(ivs.good)}</small></button>
+              <button type="button" class="btn btn-yellow fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="4"><span>4 • سهل</span><small>${esc(ivs.easy)}</small></button>
+            </div>
+          `}
+        </section>`;
+    }
+  } else if (filteredCards.length) {
+    stageHtml = `
+      <section class="card" style="padding:1rem;margin-bottom:1.15rem;display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap">
+        <div>
+          <h2 style="font-size:1.05rem;font-weight:900">🃏 بطاقات الاستذكار السريعة (${filteredCards.length})</h2>
+          <p class="today-sub">${dueCards.length ? `لديك ${dueCards.length} بطاقة مستحقة الآن للمراجعة بخوارزمية SM-2.` : 'كل البطاقات في هذه المجموعة متقنة حالياً — يمكنك مراجعتها مراجعة حرة.'}</p>
+        </div>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-accent" data-action="start-fc-session">${ic('play')} ${dueCards.length ? `مراجعة المستحق (${dueCards.length})` : `مراجعة حرة (${filteredCards.length})`}</button>
+        </div>
+      </section>`;
+  }
+
+  if (!list.length && !allCards.length) {
+    return hero + emptyView({
+      title: 'استوديو المراجعة جاهز لك',
+      text: 'أنشئ بطاقة سؤال/جواب مباشرة، أو افتح أي محاضرة PDF واستخدم «شريط الإخفاء» لتتحوّل التعاريف والمعادلات تلقائياً إلى بطاقات Image Occlusion!',
+      actions: `<button type="button" class="btn btn-lg btn-yellow" data-action="add-card">${ic('plus')} أنشئ أول بطاقة</button>
+        <a class="btn btn-lg btn-accent" href="#/library">${ic('library')} تصفّح المكتبة</a>`
+    });
+  }
+
+  const cardsHtml = list.length ? `
+    <h2 class="section-title" style="margin-top:1.2rem">${ic('layers')} مراجعة مباشرة داخل ملفات الـ PDF <span class="badge mono">${list.length}</span><span class="bar"></span></h2>
+    <div class="rev-grid">${list.map(({ lecture: l, subject: s, stats }) => {
+      const col = safeColor(s ? s.color : '#FF90E8');
+      const pct = stats.total ? Math.round((stats.mastered / stats.total) * 100) : 0;
+      return `
+        <article class="card rev-card" data-pat="${patternForColor(col)}" style="--c:${col}">
+          <div class="rev-card-top">
+            <div>
+              <div class="rev-card-sub">${esc(s ? `${s.icon || '📘'} ${s.name}` : 'بدون مادة')}</div>
+              <h3>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h3>
+            </div>
+            <span class="badge ${stats.due ? 'exam-badge is-urgent' : 'exam-badge is-normal'}">${stats.due ? `مستحق ${stats.due}` : 'متقنة ✔'}</span>
+          </div>
+          <div class="progress" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
+          <div class="row" style="justify-content:space-between;align-items:center;font-size:.82rem;font-weight:700;color:var(--muted)">
+            <span>متقنة <span class="mono">${stats.mastered}/${stats.total}</span></span>
+            <button type="button" class="btn btn-sm ${stats.due ? 'btn-mint' : ''}" data-action="review-lecture" data-id="${esc(l.id)}">${ic('play')} ${stats.due ? 'راجع داخل PDF' : 'مراجعة حرة'}</button>
+          </div>
+        </article>`;
+    }).join('')}</div>` : '';
+
+  return hero + deckOpts + stageHtml + cardsHtml;
+}
+
+function meView() {
+  const dark = document.documentElement.dataset.theme === 'dark';
+  const curAccent = document.documentElement.dataset.accent || 'pink';
+  const ds = window.DriveSync && window.DriveSync.getStatus ? window.DriveSync.getStatus() : null;
+  const user = ds && ds.user;
+  const readCount = state.lectures.filter(l => l.read).length;
+  const totalStudy = getTotalStudyMinutes();
+  const streak = getStudyStreak();
+  const revList = getAllDueReviewLectures();
+  const masteredTapes = revList.reduce((a, x) => a + x.stats.mastered, 0);
+  const totalTapes = revList.reduce((a, x) => a + x.stats.total, 0);
+  const hm = renderHeatmapHtml();
+  const canInstall = !isStandalone() && (deferredPrompt || isIOS);
+  const e = state.estimate;
+  const usedStr = e && e.quota ? `${formatSize(e.usage || 0)} / ${formatSize(e.quota)}` : formatSize(totalSize());
+  const dailyGoal = window.StudyEngine ? window.StudyEngine.getDailyFocusGoal() : 90;
+
+  return `
+    <div class="today-head">
+      <div><h1>أنا والإعدادات</h1><div class="today-sub">المظهر (البوب العصري × بنفسجي دخاني)، التركيز، البحث العميق، والمزامنة</div></div>
+    </div>
+    <div class="me-grid">
+      <section class="card me-card">
+        <h2>${ic('cloud')} المزامنة عبر Google Drive</h2>
+        ${user ? `
+          <div class="me-pref-row">
+            <div style="min-width:0">
+              <div style="font-weight:900;overflow:hidden;text-overflow:ellipsis">${esc(user.name)}</div>
+              <div style="font-size:.8rem;color:var(--muted);direction:ltr;text-align:start">${esc(user.email)}</div>
+            </div>
+            <span class="badge">${esc(ds.label || 'متصل')}</span>
+          </div>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button type="button" class="btn btn-mint grow" data-action="sync-now-me">${ic('refresh-cw')} مزامنة الآن</button>
+            <button type="button" class="btn grow" data-action="cloud">${ic('settings')} إدارة الحساب</button>
+          </div>
+        ` : `
+          <p style="font-size:.88rem;font-weight:700;color:var(--muted)">سجّل الدخول بحساب Google لمزامنة محاضراتك، ملاحظاتك، جدولك، وتقدم المراجعة بين الموبايل واللابتوب.</p>
+          <button type="button" class="btn btn-mint btn-block" data-action="cloud">${ic('log-in')} ربط حساب Google Drive</button>
+        `}
+      </section>
+
+      <section class="card me-card">
+        <h2>${ic('flame')} إحصائيات المذاكرة والتركيز</h2>
+        <div class="me-stat-row">
+          <div class="me-mini-stat"><div class="mk">سلسلة الأيام</div><div class="mv mono">🔥 ${streak}</div></div>
+          <div class="me-mini-stat"><div class="mk">وقت المذاكرة</div><div class="mv">${esc(fmtStudyTime(totalStudy))}</div></div>
+          <div class="me-mini-stat"><div class="mk">محاضرات مقروءة</div><div class="mv mono">${readCount}/${state.lectures.length}</div></div>
+          <div class="me-mini-stat"><div class="mk">بطاقات وشرائط</div><div class="mv mono">${(state.cardsCache || []).length + totalTapes}</div></div>
+        </div>
+        ${hm.html}
+        <button type="button" class="btn btn-yellow btn-block" data-action="open-focus">${ic('headphones')} فتح غرفة التركيز (الهدف اليومي: ${dailyGoal} د)</button>
+      </section>
+
+      <section class="card me-card">
+        <h2>${ic('palette')} المظهر والألوان (Neo-Brutalism)</h2>
+        <div class="me-pref-row">
+          <div><div style="font-weight:900">الوضع الليلي (بنفسجي دخاني)</div><div style="font-size:.78rem;color:var(--muted)">${dark ? 'مفعّل — خلفية بنفسجية دخانية مريحة للعين' : 'الوضع الفاتح — البوب العصري'}</div></div>
+          <button type="button" class="btn btn-sm ${dark ? 'btn-accent' : ''}" data-action="toggle-theme">${ic(dark ? 'sun' : 'moon')} ${dark ? 'تبديل للفاتح' : 'تفعيل الليلي'}</button>
+        </div>
+        <div>
+          <div style="font-weight:900;font-size:.88rem;margin-bottom:.45rem">لون التمييز الرئيسي</div>
+          <div class="accent-row" role="radiogroup" aria-label="لون التمييز">
+            ${ACCENT_THEMES.map(a => `<button type="button" class="accent-dot ${curAccent === a.id ? 'on' : ''}" data-action="set-accent" data-value="${a.id}" style="--ac:${a.hex}" role="radio" aria-checked="${curAccent === a.id}" aria-label="${a.name}" title="${a.name}">${ic('check')}</button>`).join('')}
+          </div>
+        </div>
+      </section>
+
+      <section class="card me-card">
+        <h2>${ic('hard-drive')} البحث العميق والتخزين والنسخ الاحتياطي</h2>
+        <div class="me-pref-row">
+          <span>المساحة المستخدمة</span>
+          <span class="badge mono">${esc(usedStr)}</span>
+        </div>
+        <button type="button" class="btn btn-accent btn-block" data-action="index-pdfs">${ic('search')} فهرسة نص كل ملفات الـ PDF للبحث العميق</button>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button type="button" class="btn btn-mint grow" data-action="export">${ic('download')} تصدير نسخة كاملة</button>
+          <button type="button" class="btn btn-purple grow" data-action="import">${ic('upload')} استيراد نسخة</button>
+        </div>
+        ${canInstall ? `<button type="button" class="btn btn-coral btn-block" data-action="install">${ic('download')} تثبيت التطبيق على الجهاز</button>` : ''}
+        <a class="btn btn-sm btn-block" href="./privacy.html" target="_blank" rel="noopener">${ic('shield-check')} سياسة الخصوصية والأمان</a>
+      </section>
+    </div>`;
+}
+
+function homeView() { return todayView(); }
+
+/* ----- إنشاء مادة تجريبية حقيقية للمستخدم الجديد (PDF + ملاحظة + شريطي حفظ) ----- */
+function buildSamplePdfBlob() {
+  const escPdf = s => s.replace(/([\\()])/g, '\\$1');
+  const pagesText = [
+    ['PDF Library V3 - Demo Lecture', 'Chapter 1: Operating Systems Basics', '1. Process: A program currently in execution.', '2. Thread: Lightweight unit of CPU execution.', '3. Deadlock: Processes waiting for each other forever.', 'Tip: Try Highlight, Sticky Notes, and Active Recall Tapes!'],
+    ['Page 2 - Quick Exam Review', 'CPU Scheduling Algorithms:', '- FCFS: First-Come, First-Served (non-preemptive)', '- SJF: Shortest Job First (optimal average wait)', '- Round Robin: Time quantum based fair scheduling', 'Try the 90-degree Rotate button or Pomodoro timer above!']
+  ];
+  const objs = [];
+  objs.push('<< /Type /Catalog /Pages 2 0 R >>');
+  objs.push('<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>');
+  pagesText.forEach((lines, idx) => {
+    const contentId = idx === 0 ? 4 : 6;
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentId} 0 R /Resources << /Font << /F1 7 0 R >> >> >>`);
+    let stream = 'BT /F1 22 Tf 50 760 Td (' + escPdf(lines[0]) + ') Tj /F1 14 Tf 0 -44 Td ';
+    for (let k = 1; k < lines.length; k++) {
+      stream += `(${escPdf(lines[k])}) Tj 0 -36 Td `;
+    }
+    stream += 'ET';
+    objs.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  let out = '%PDF-1.4\n';
+  const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Blob([out], { type: 'application/pdf' });
+}
+
+async function createDemoSubject() {
+  if (!requireDB()) return;
+  const now = Date.now();
+  const examDt = new Date(now + 6 * 86400000);
+  const p2 = v => String(v).padStart(2, '0');
+  const examDate = `${examDt.getFullYear()}-${p2(examDt.getMonth() + 1)}-${p2(examDt.getDate())}`;
+  const sub = {
+    id: uid(), name: 'أنظمة التشغيل (تجريبية)', color: '#3870FF', icon: '💻',
+    semester: 'الكورس الأول 2026', examDate, createdAt: now, updatedAt: now
+  };
+  const blob = buildSamplePdfBlob();
+  const lecId = uid();
+  const lec = {
+    id: lecId, subjectId: sub.id, name: 'مقدمة في أنظمة التشغيل والعمليات',
+    tag: 'م1', chapter: 'نظري', originalName: 'Demo_OS_Lec1.pdf', size: blob.size, type: 'application/pdf',
+    createdAt: now, updatedAt: now, metaUpdatedAt: now, annotationsUpdatedAt: now,
+    read: false, lastPage: 1, pages: 2,
+    annotations: {
+      '1': [
+        { id: uid(), t: 'note', c: '#FFDE00', x: 0.78, y: 0.22, text: 'مهم للامتحان: فرّق بين Process و Thread، وتذكّر شروط Deadlock الأربعة!' },
+        { id: uid(), t: 'tape', c: '#00E676', x1: 0.22, y1: 0.19, x2: 0.74, y2: 0.23 },
+        { id: uid(), t: 'tape', c: '#FFDE00', x1: 0.22, y1: 0.27, x2: 0.76, y2: 0.31 }
+      ]
+    },
+    bookmarks: [1]
+  };
+  try {
+    await dbPutSubjects([sub]);
+    await dbPutLecture(lec, blob);
+    state.subjects.push(sub);
+    state.lectures.push(lec);
+    if (window.StudyEngine) {
+      await window.StudyEngine.createQaCard({
+        subjectId: sub.id, lectureId: lecId, pageNum: 1,
+        front: 'ما الفرق الأساسي بين Process و Thread؟',
+        back: 'الـ Process برنامج كامل بذاكرة معزولة، بينما الـ Thread وحدة تنفيذ خفيفة داخل نفس الـ Process وتشاركها الذاكرة.'
+      });
+      state.cardsCache = await window.StudyEngine.getAllCards();
+      window.StudyEngine.generateExamPlanForSubject(sub.id);
+    }
+    window.DriveSync && window.DriveSync.notifyChange();
+    location.hash = '#/subject/' + encodeURIComponent(sub.id);
+    toast('تم إنشاء مادة تجريبية مع خطة امتحان وبطاقة استذكار وبحث عميق ✨', 'success', 5000);
+    generateThumbnailForLecture(lecId, blob, 0);
+    if (window.StudyEngine) window.StudyEngine.indexLecturePdf(lecId, blob);
+  } catch (e) {
+    toast('تعذّر إنشاء المادة التجريبية: ' + friendlyError(e), 'error');
+  }
 }
 
 function subjectVisibleList(s) {
@@ -779,9 +1612,14 @@ async function bulkDelete() {
 
 function subjectView() {
   const s = subjectById(state.route.id);
-  if (!s) return homeView();
+  if (!s) return todayView();
   const all = state.lectures.filter(l => l.subjectId === s.id);
   const read = all.filter(l => l.read).length;
+  const ready = window.StudyEngine
+    ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache)
+    : { score: all.length ? Math.round((read / all.length) * 100) : 0, level: 'mid' };
+  const ringC = 138.23;
+  const ringOff = (ringC * (1 - ready.score / 100)).toFixed(2);
   const size = all.reduce((a, l) => a + (l.size || 0), 0);
   const list = subjectVisibleList(s);
   const exam = getExamCountdown(s.examDate, all.length - read);
@@ -793,110 +1631,559 @@ function subjectView() {
   });
 
   const head = `
-    <section class="card subj-head" data-pat="${patternForColor(s.color)}" style="--c:${safeColor(s.color)}">
-      <div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div>
-      <div class="info">
-        <h1>${esc(s.name)}</h1>
-        <div class="chips">
-          <span class="badge">${ic('file-text')} <span class="mono">${all.length}</span> محاضرة</span>
-          <span class="badge">${ic('check')} <span class="mono">${read}/${all.length}</span> مقروءة</span>
-          <span class="badge">${ic('hard-drive')} <span class="mono">${esc(formatSize(size))}</span></span>
-          ${studyMins > 0 ? `<span class="badge" title="إجمالي وقت المذاكرة المسجّل بمؤقت بومودورو">${ic('timer')} <span>${esc(fmtStudyTime(studyMins))}</span></span>` : ''}
-          ${exam ? `<span class="badge exam-badge ${exam.cls}" title="موعد الامتحان: ${esc(s.examDate)}">${ic('alarm-clock')} ${esc(exam.label)}${exam.pace ? ` • ${esc(exam.pace)}` : ''}</span>` : ''}
+    <section class="card subj-head-v3" data-pat="${patternForColor(s.color)}" style="--c:${safeColor(s.color)}">
+      <div class="sh-main">
+        <div class="sh-ic" aria-hidden="true">${esc(s.icon || '📘')}</div>
+        <div style="min-width:0;flex:1">
+          <h1>${esc(s.name)}${s.semester ? ` <span class="badge" style="font-size:.76rem">${esc(s.semester)}</span>` : ''}</h1>
+          <div class="sh-meta">
+            <span><span class="mono">${all.length}</span> محاضرة</span>
+            <span>•</span>
+            <span>مقروءة <span class="mono">${read}/${all.length}</span></span>
+            <span>•</span>
+            <span class="mono">${esc(formatSize(size))}</span>
+            ${studyMins > 0 ? `<span>•</span><span>${ic('timer')} ${esc(fmtStudyTime(studyMins))}</span>` : ''}
+            ${exam ? `<span class="badge exam-badge ${exam.cls}" title="موعد الامتحان: ${esc(s.examDate)}">${ic('alarm-clock')} ${esc(exam.label)}${exam.pace ? ` • ${esc(exam.pace)}` : ''}</span>` : ''}
+          </div>
         </div>
       </div>
-      <div class="acts">
-        <button class="btn btn-sm" data-action="edit-subject" data-id="${esc(s.id)}">${ic('pencil')} تعديل</button>
-        ${hasStudySummary ? `<button class="btn btn-sm btn-yellow" data-action="export-notes" data-id="${esc(s.id)}">${ic('notebook-pen')} ملخص الملاحظات</button>` : ''}
-        <button class="btn btn-sm btn-mint" data-action="export-subject" data-id="${esc(s.id)}">${ic('share-2')} تصدير المادة</button>
-        <button class="btn btn-sm btn-coral" data-action="delete-subject" data-id="${esc(s.id)}">${ic('trash-2')} حذف المادة</button>
+      <div class="sh-right">
+        <div class="ring-wrap" title="مؤشر جاهزية الامتحان ${ready.score}% (القراءة + إتقان المراجعة)" aria-label="جاهزية الامتحان ${ready.score}%">
+          <svg viewBox="0 0 54 54" aria-hidden="true">
+            <circle class="ring-bg" cx="27" cy="27" r="22"></circle>
+            <circle class="ring-fg is-${ready.level}" cx="27" cy="27" r="22" stroke-dasharray="${ringC}" stroke-dashoffset="${ringOff}"></circle>
+          </svg>
+          <span class="ring-pct mono">${ready.score}%<span class="ring-sub">جاهزية</span></span>
+        </div>
+        <button type="button" class="btn btn-accent" data-action="pick-files">${ic('upload')} رفع محاضرات</button>
+        <div class="more-wrap">
+          <button type="button" class="btn btn-icon" data-more-toggle aria-haspopup="menu" aria-expanded="false" aria-label="خيارات المادة" title="خيارات المادة">${ic('ellipsis')}</button>
+          <div class="more-menu" role="menu" hidden>
+            <button type="button" class="more-item" role="menuitem" data-action="edit-subject" data-id="${esc(s.id)}">${ic('pencil')} تعديل المادة والامتحان</button>
+            <button type="button" class="more-item" role="menuitem" data-action="open-exam-plan" data-id="${esc(s.id)}">${ic('list-checks')} مخطّط الامتحان التلقائي</button>
+            <button type="button" class="more-item" role="menuitem" data-action="exam-sheet" data-id="${esc(s.id)}">${ic('printer')} ملزمة ليلة الامتحان (طباعة/PDF)</button>
+            <button type="button" class="more-item" role="menuitem" data-action="add-card" data-id="${esc(s.id)}">${ic('plus')} إنشاء بطاقة مراجعة</button>
+            ${hasStudySummary ? `<button type="button" class="more-item" role="menuitem" data-action="export-notes" data-id="${esc(s.id)}">${ic('notebook-pen')} تصدير ملخص الملاحظات</button>` : ''}
+            <button type="button" class="more-item" role="menuitem" data-action="export-subject" data-id="${esc(s.id)}">${ic('share-2')} تصدير ومشاركة المادة</button>
+            <div class="more-sep" role="separator"></div>
+            <button type="button" class="more-item is-danger" role="menuitem" data-action="delete-subject" data-id="${esc(s.id)}">${ic('trash-2')} حذف المادة</button>
+          </div>
+        </div>
       </div>
     </section>`;
-  const dz = `
-    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="رفع ملفات PDF">
-      <div class="dz-ic">${ic('file-up')}</div>
-      <h3>اسحب ملفات PDF وأفلتها هنا</h3>
-      <p>أو اضغط لاختيار الملفات من جهازك — ملفات <span class="mono">.pdf</span> فقط</p>
-      <span class="btn btn-yellow" aria-hidden="true">${ic('upload')} اختيار ملفات</span>
-    </div>`;
+
   const tab = (v, label, n) => `<button type="button" class="tab ${state.filter === v ? 'on' : ''}" aria-pressed="${state.filter === v ? 'true' : 'false'}" data-action="set-filter" data-value="${v}">${label} <span class="mono">${n}</span></button>`;
-  const tools = `
+  const tools = all.length ? `
     <div class="toolbar">
       <div class="tabs" role="group" aria-label="تصفية حسب حالة الدراسة">
         ${tab('all', 'الكل', all.length)}${tab('unread', 'غير مقروءة', all.length - read)}${tab('read', 'تمت القراءة', read)}
       </div>
-      <label class="sort">ترتيب:
-        <select class="input" id="sortSelect" aria-label="ترتيب المحاضرات">
-          <option value="newest" ${state.sort === 'newest' ? 'selected' : ''}>الأحدث أولاً</option>
-          <option value="oldest" ${state.sort === 'oldest' ? 'selected' : ''}>الأقدم أولاً</option>
-          <option value="name" ${state.sort === 'name' ? 'selected' : ''}>الاسم (أ-ي)</option>
-          <option value="tag" ${state.sort === 'tag' ? 'selected' : ''}>رقم/وسم المحاضرة</option>
-        </select>
-      </label>
-      ${all.length ? `<button type="button" class="btn btn-sm ${state.selectMode ? 'btn-yellow' : ''}" data-action="toggle-select-mode" aria-pressed="${state.selectMode ? 'true' : 'false'}">${ic('check-square')} تحديد متعدد</button>` : ''}
-    </div>`;
+      <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-inline-start:auto">
+        <label class="sort">ترتيب:
+          <select class="input" id="sortSelect" aria-label="ترتيب المحاضرات">
+            <option value="newest" ${state.sort === 'newest' ? 'selected' : ''}>الأحدث أولاً</option>
+            <option value="oldest" ${state.sort === 'oldest' ? 'selected' : ''}>الأقدم أولاً</option>
+            <option value="name" ${state.sort === 'name' ? 'selected' : ''}>الاسم (أ-ي)</option>
+            <option value="tag" ${state.sort === 'tag' ? 'selected' : ''}>رقم/وسم المحاضرة</option>
+          </select>
+        </label>
+        <div class="view-toggle" role="group" aria-label="طريقة العرض">
+          <button type="button" class="${state.viewMode === 'grid' ? 'on' : ''}" data-action="set-view-mode" data-value="grid" aria-pressed="${state.viewMode === 'grid'}" aria-label="عرض شبكي" title="عرض شبكي">${ic('layout-grid')}</button>
+          <button type="button" class="${state.viewMode === 'list' ? 'on' : ''}" data-action="set-view-mode" data-value="list" aria-pressed="${state.viewMode === 'list'}" aria-label="عرض قائمة" title="عرض قائمة مضغوطة">${ic('list')}</button>
+        </div>
+        <button type="button" class="btn btn-sm ${state.selectMode ? 'btn-accent' : ''}" data-action="toggle-select-mode" aria-pressed="${state.selectMode ? 'true' : 'false'}">${ic('check-square')} تحديد</button>
+      </div>
+    </div>` : '';
+
+  const ftsSlot = state.query ? `<div id="ftsResultsSlot"></div>` : '';
   let body;
   if (!all.length) {
-    body = emptyView({ title: 'لا توجد محاضرات في هذه المادة', text: 'ارفع أول ملف PDF بالسحب والإفلات في المنطقة أعلاه أو اضغط الزر أدناه.',
-      actions: `<button class="btn btn-lg btn-yellow" data-action="pick-files">${ic('upload')} رفع محاضرة</button>` });
+    body = emptyView({
+      title: 'لا توجد محاضرات في هذه المادة بعد',
+      text: 'اسحب ملفات PDF وأفلتها في أي مكان على هذه الصفحة، أو اضغط الزر لاختيارها من جهازك.',
+      actions: `<button type="button" class="btn btn-lg btn-accent" data-action="pick-files">${ic('upload')} رفع محاضرات PDF</button>`
+    });
   } else if (!list.length) {
-    body = emptyView({ title: 'لا توجد نتائج مطابقة', text: state.query ? `لم نجد محاضرات تطابق «${state.query}» في هذه المادة.` : 'لا توجد محاضرات بهذه الحالة.',
-      actions: `<button class="btn btn-lg" data-action="reset-filters">${ic('rotate-ccw')} إعادة ضبط التصفية</button>` +
-        (state.query ? `<button class="btn btn-lg btn-mint" data-action="set-scope" data-value="all">${ic('search')} ابحث في كل المواد</button>` : '') });
+    body = ftsSlot + emptyView({ title: 'لا توجد نتائج مطابقة بالاسم', text: state.query ? `لم نجد محاضرات يطابق اسمها «${state.query}» — راجع نتائج البحث العميق داخل صفحات PDF أعلاه إن وجدت.` : 'لا توجد محاضرات بهذه الحالة.',
+      actions: `<button type="button" class="btn btn-lg" data-action="reset-filters">${ic('rotate-ccw')} إعادة ضبط التصفية</button>` +
+        (state.query ? `<button type="button" class="btn btn-lg btn-mint" data-action="set-scope" data-value="all">${ic('search')} ابحث في كل المواد</button>` : '') });
   } else {
-    body = `<div class="grid">${list.map(l => lectureCard(l, false)).join('')}</div>`;
+    const hasChapters = list.some(l => (l.chapter || '').trim());
+    if (hasChapters && !state.query) {
+      const groups = new Map();
+      list.forEach(l => {
+        const ch = (l.chapter || '').trim() || 'عام';
+        if (!groups.has(ch)) groups.set(ch, []);
+        groups.get(ch).push(l);
+      });
+      body = Array.from(groups.entries()).map(([ch, arr]) => {
+        const ck = s.id + '::' + ch;
+        const collapsed = state.collapsedChaps.has(ck);
+        const chRead = arr.filter(x => x.read).length;
+        return `
+          <section class="chap-group ${collapsed ? 'is-collapsed' : ''}">
+            <button type="button" class="chap-head" data-action="toggle-chap" data-key="${esc(ck)}" aria-expanded="${!collapsed}">
+              <span class="ch-l">${ic('chevron-down', 'ch-chev')}<span>${esc(ch)}</span></span>
+              <span class="badge mono">${chRead}/${arr.length}</span>
+            </button>
+            <div class="chap-body"><div class="grid ${state.viewMode === 'list' ? 'is-list' : ''}">${arr.map(l => lectureCard(l, false)).join('')}</div></div>
+          </section>`;
+      }).join('');
+    } else {
+      body = ftsSlot + `<div class="grid ${state.viewMode === 'list' ? 'is-list' : ''}">${list.map(l => lectureCard(l, false)).join('')}</div>`;
+    }
   }
-  return head + dz + tools + body + (state.selectMode && all.length ? bulkBarHtml() : '');
+  return head + tools + body + (state.selectMode && all.length ? bulkBarHtml() : '');
+}
+
+let ftsSearchSeq = 0;
+async function hydrateFullTextSearch(q, subjectId) {
+  const slot = $('#ftsResultsSlot');
+  if (!slot || !window.StudyEngine) return;
+  const seq = ++ftsSearchSeq;
+  const [hits, stats] = await Promise.all([
+    window.StudyEngine.searchFullText(q, subjectId),
+    window.StudyEngine.getIndexStats()
+  ]);
+  if (seq !== ftsSearchSeq || !slot.isConnected) return;
+  const unindexed = Math.max(0, stats.totalCount - stats.indexedCount);
+  const barHtml = unindexed > 0 ? `
+    <div class="fts-bar">
+      <span style="font-size:.84rem;font-weight:800">${ic('search')} مفهرس للبحث العميق: <span class="mono">${stats.indexedCount}/${stats.totalCount}</span> محاضرة</span>
+      <button type="button" class="btn btn-sm btn-yellow" data-action="index-pdfs">${ic('refresh-cw')} فهرسة المتبقي (${unindexed})</button>
+    </div>` : '';
+  if (!hits.length) {
+    slot.innerHTML = barHtml;
+    refreshIcons();
+    return;
+  }
+  slot.innerHTML = `
+    ${barHtml}
+    <h2 class="section-title" style="margin-top:1.2rem">${ic('file-text')} مطابقات داخل صفحات الـ PDF <span class="badge mono">${hits.length}</span><span class="bar"></span></h2>
+    <div class="fts-list">
+      ${hits.map(h => `
+        <article class="fts-card" style="--c:${safeColor(h.subjectColor)}">
+          <div style="flex:1;min-width:200px">
+            <div style="font-weight:900;font-size:.95rem">${esc(h.subjectIcon + ' ' + h.lectureName)} ${h.lectureTag ? `<span class="badge mono">${esc(h.lectureTag)}</span>` : ''} <span class="badge">ص ${h.page}</span></div>
+            <div style="font-size:.76rem;font-weight:800;color:var(--muted)">${esc(h.subjectName)}</div>
+            <div class="fts-snip">${h.snippetHtml}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-accent" data-action="view-page" data-id="${esc(h.lectureId)}" data-page="${h.page}" data-q="${esc(q)}">${ic('book-open')} افتح ص ${h.page}</button>
+        </article>`).join('')}
+    </div>`;
+  refreshIcons();
 }
 
 function searchView() {
   const q = state.query;
   const list = sortLectures(state.lectures.filter(l => matchesQuery(l, q, true)));
   const title = `<h1 class="section-title">${ic('search')} نتائج البحث عن «${esc(q)}» <span class="badge mono">${list.length}</span> <span class="bar"></span></h1>`;
-  if (!list.length) return title + emptyView({ title: 'لا توجد نتائج', text: 'جرّب كلمات مختلفة أو تحقق من الإملاء. البحث يشمل اسم المحاضرة، الوسم، واسم الملف الأصلي واسم المادة.',
-    actions: `<button class="btn btn-lg btn-yellow" data-action="clear-search">${ic('x')} مسح البحث</button>` });
-  return title + `<div class="grid">${list.map(l => lectureCard(l, true)).join('')}</div>`;
+  const ftsSlot = `<div id="ftsResultsSlot"></div>`;
+  if (!list.length) return title + ftsSlot + emptyView({ title: 'لا توجد نتائج في أسماء المحاضرات', text: 'جرّب كلمات مختلفة أو اضغط فهرسة البحث العميق للبحث داخل محتوى صفحات الـ PDF نفسها.',
+    actions: `<button type="button" class="btn btn-lg btn-accent" data-action="clear-search">${ic('x')} مسح البحث</button><button type="button" class="btn btn-lg btn-yellow" data-action="index-pdfs">${ic('search')} فهرسة ملفات PDF</button>` });
+  return title + `<div class="grid">${list.map(l => lectureCard(l, true)).join('')}</div>` + ftsSlot;
 }
 
 function lectureCard(l, showSubject) {
   const selectable = state.selectMode && !showSubject;
   const s = subjectById(l.subjectId) || { color: '#FFFFFF', icon: '📄', name: 'بدون مادة' };
-  const left = showSubject
-    ? `<span aria-hidden="true">${esc(s.icon || '📘')}</span><a class="t" href="#/subject/${encodeURIComponent(l.subjectId)}" title="${esc(s.name)}" style="text-decoration:underline">${esc(s.name)}</a>`
-    : `${ic('file-text')}<span class="t">PDF</span>`;
-  const tag = l.tag ? `<span class="badge strip-tag" title="رقم / وسم المحاضرة"><span class="mono">${esc(l.tag)}</span></span>` : '';
+  const col = safeColor(s.color);
   const lpNum = Math.max(0, parseInt(l.lastPage, 10) || 0);
   const pgNum = Math.max(0, parseInt(l.pages, 10) || 0);
   const resume = lpNum > 1 ? (pgNum ? `${lpNum}/${pgNum}` : String(lpNum)) : '';
+  const readPct = pgNum > 0 ? Math.min(100, Math.round((Math.max(1, lpNum) / pgNum) * 100)) : (l.read ? 100 : 0);
   const annCount = countLectureAnnotations(l.annotations);
   const tapeStats = getLectureTapeStats(l);
   const tapeCount = tapeStats.total;
   const bmCount = Array.isArray(l.bookmarks) ? l.bookmarks.length : 0;
+
   return `
-    <article class="card lec ${l.read ? 'is-read' : ''} ${selectable ? 'selectable' : ''} ${selectable && state.selected.has(l.id) ? 'is-selected' : ''}" data-id="${esc(l.id)}" style="--c:${safeColor(s.color)}">
+    <article class="card lec lec-v3 ${l.read ? 'is-read' : ''} ${selectable ? 'selectable' : ''} ${selectable && state.selected.has(l.id) ? 'is-selected' : ''}" data-id="${esc(l.id)}" data-pat="${patternForColor(col)}" style="--c:${col}">
       ${selectable ? `<input type="checkbox" class="sel-cb" ${state.selected.has(l.id) ? 'checked' : ''} aria-label="تحديد ${esc(l.name)}" tabindex="0">` : ''}
-      <div class="strip" data-pat="${patternForColor(s.color)}"><div class="l">${left}</div>${tag}</div>
-      <div class="body">
-        <h3>${esc(l.name)}</h3>
-        <div class="meta">
-          <span title="حجم الملف">${ic('hard-drive')}<span class="mono">${esc(formatSize(l.size))}</span></span>
-          <span title="تاريخ الإضافة">${ic('calendar')}<span class="mono">${esc(formatDate(l.createdAt))}</span></span>
-          ${resume ? `<span title="آخر صفحة وصلت إليها">${ic('bookmark')}<span class="mono">${esc(resume)}</span></span>` : ''}
-          ${annCount ? `<span title="تعديلات وملاحظات محفوظة">${ic('highlighter')}<span class="mono">${annCount}</span></span>` : ''}
-          ${tapeCount ? `<span title="شرائط حفظ: ${tapeStats.mastered}/${tapeCount} متقنة${tapeStats.due ? ` • ${tapeStats.due} مستحقة للمراجعة` : ''}">${TAPE_ICON_SVG}<span class="mono">${tapeStats.mastered ? `${tapeStats.mastered}/${tapeCount}` : tapeCount}</span></span>` : ''}
-          ${bmCount ? `<span title="صفحات محفوظة بالإشارات المرجعية">${ic('bookmark')}<span class="mono">${bmCount}</span></span>` : ''}
+      <div class="lec-thumb" data-action="view" data-id="${esc(l.id)}" role="button" tabindex="0" aria-label="فتح ${esc(l.name)}">
+        <div class="lec-thumb-stripe" aria-hidden="true"></div>
+        <img data-thumb-id="${esc(l.id)}" alt="" hidden>
+        <div class="lec-thumb-ph">${ic('file-text')}<span>${esc(l.tag || 'PDF')}</span></div>
+        <div class="lec-thumb-badges">
+          ${l.tag ? `<span class="badge mono">${esc(l.tag)}</span>` : '<span></span>'}
+          ${l.read ? `<span class="badge is-read-pill">✔ مقروءة</span>` : ''}
         </div>
-        <button class="btn btn-sm status ${l.read ? 'btn-mint' : ''}" data-action="toggle-read" data-id="${esc(l.id)}" aria-pressed="${l.read ? 'true' : 'false'}">
-          ${l.read ? ic('check-circle-2') + ' تمت القراءة' : ic('circle') + ' غير مقروءة'}
-        </button>
+        ${readPct > 0 ? `<div class="lec-thumb-prog" aria-hidden="true"><i style="width:${readPct}%"></i></div>` : ''}
+      </div>
+      <div class="body">
+        <div class="body-main">
+          ${showSubject ? `<a href="#/subject/${encodeURIComponent(l.subjectId)}" style="font-size:.76rem;font-weight:800;color:var(--muted);text-decoration:underline">${esc(s.icon || '📘')} ${esc(s.name)}</a>` : ''}
+          <h3>${esc(l.name)}</h3>
+          <div class="meta">
+            <span title="حجم الملف">${ic('hard-drive')}<span class="mono">${esc(formatSize(l.size))}</span></span>
+            ${resume ? `<span title="آخر صفحة وصلت إليها">${ic('book-open')}<span class="mono">${esc(resume)}</span></span>` : ''}
+            ${annCount ? `<span title="تعديلات وملاحظات">${ic('highlighter')}<span class="mono">${annCount}</span></span>` : ''}
+            ${tapeCount ? `<span title="شرائط حفظ: ${tapeStats.mastered}/${tapeCount} متقنة">${TAPE_ICON_SVG}<span class="mono">${tapeStats.due ? `${tapeStats.due} مستحق` : `${tapeCount} ✔`}</span></span>` : ''}
+            ${bmCount ? `<span title="إشارات مرجعية">${ic('bookmark')}<span class="mono">${bmCount}</span></span>` : ''}
+          </div>
+        </div>
         <div class="acts">
-          <button class="btn btn-sm btn-yellow btn-view" data-action="view" data-id="${esc(l.id)}">${ic(l.lastPage > 1 ? 'book-open' : 'eye')} ${l.lastPage > 1 ? 'متابعة القراءة' : 'عرض'}</button>
-          <button class="btn btn-sm btn-icon" data-action="rename" data-id="${esc(l.id)}" title="تعديل / نقل المحاضرة" aria-label="تعديل أو نقل المحاضرة">${ic('pencil')}</button>
-          <button class="btn btn-sm btn-icon btn-blue" data-action="download" data-id="${esc(l.id)}" title="تحميل" aria-label="تحميل">${ic('download')}</button>
-          <button class="btn btn-sm btn-icon btn-coral" data-action="delete" data-id="${esc(l.id)}" title="حذف" aria-label="حذف">${ic('trash-2')}</button>
+          <button type="button" class="btn btn-sm btn-accent btn-view" data-action="view" data-id="${esc(l.id)}">${ic(lpNum > 1 ? 'book-open' : 'eye')} ${lpNum > 1 ? 'متابعة' : 'عرض'}</button>
+          <button type="button" class="btn btn-sm btn-icon ${l.read ? 'btn-mint' : ''}" data-action="toggle-read" data-id="${esc(l.id)}" aria-pressed="${l.read ? 'true' : 'false'}" title="${l.read ? 'تمت القراءة (اضغط للإلغاء)' : 'تعليم كمقروءة'}" aria-label="${l.read ? 'إلغاء حالة المقروءة' : 'تعليم كمقروءة'}">${ic(l.read ? 'check-circle-2' : 'circle')}</button>
+          <div class="more-wrap">
+            <button type="button" class="btn btn-sm btn-icon" data-more-toggle aria-haspopup="menu" aria-expanded="false" aria-label="خيارات المحاضرة" title="خيارات">${ic('ellipsis')}</button>
+            <div class="more-menu" role="menu" hidden>
+              <button type="button" class="more-item" role="menuitem" data-action="rename" data-id="${esc(l.id)}">${ic('pencil')} تعديل / نقل</button>
+              ${tapeCount ? `<button type="button" class="more-item" role="menuitem" data-action="review-lecture" data-id="${esc(l.id)}">${ic('brain')} اختبار الحفظ (${tapeCount})</button>` : ''}
+              <button type="button" class="more-item" role="menuitem" data-action="download" data-id="${esc(l.id)}">${ic('download')} تحميل PDF</button>
+              <div class="more-sep" role="separator"></div>
+              <button type="button" class="more-item is-danger" role="menuitem" data-action="delete" data-id="${esc(l.id)}">${ic('trash-2')} حذف المحاضرة</button>
+            </div>
+          </div>
         </div>
       </div>
     </article>`;
+}
+
+/* =====================================================================
+   لوحة الأوامر والبحث العميق (Ctrl+K Command Palette + FTS)
+   ===================================================================== */
+function openCommandPalette() {
+  let selIdx = 0;
+  let items = [];
+  let ftsHits = [];
+  let ftsSeq = 0;
+  const m = openModal({
+    cls: 'modal-cmdk',
+    html: `
+      <div class="cmdk-head">
+        ${ic('search')}
+        <input id="cmdkInput" type="search" placeholder="ابحث في المواد، المحاضرات، محتوى كل الـ PDFs، أو أمر…" autocomplete="off" autofocus aria-label="البحث والأوامر السريعة">
+        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button>
+      </div>
+      <div class="cmdk-list" id="cmdkList" role="listbox"></div>
+      <div class="cmdk-foot">
+        <span>↑↓ للتنقل • Enter للفتح • Esc للإغلاق</span>
+        <span class="mono">Ctrl+K</span>
+      </div>`
+  });
+  const inp = m.querySelector('#cmdkInput');
+  const listEl = m.querySelector('#cmdkList');
+
+  function buildResults(rawQ) {
+    const q = normalize(rawQ.trim());
+    const out = [];
+    const quick = [
+      { kind: 'cmd', icon: 'headphones', title: 'فتح غرفة التركيز والأصوات الطبيعية', sub: 'تركيز', run: () => openFocusStudioModal() },
+      { kind: 'cmd', icon: 'plus', title: 'إنشاء بطاقة استذكار جديدة (SM-2)', sub: 'مراجعة', run: () => openAddFlashcardModal() },
+      { kind: 'cmd', icon: 'list-checks', title: 'مخطّط الامتحانات التلقائي', sub: 'خطة', run: () => openExamPlannerModal() },
+      { kind: 'cmd', icon: 'search', title: 'فهرسة نص جميع ملفات الـ PDF للبحث العميق', sub: 'بحث', run: () => runFullLibraryIndexing() },
+      { kind: 'cmd', icon: 'plus', title: 'إضافة مادة جديدة', sub: 'إجراء', run: () => openSubjectForm(null) },
+      { kind: 'cmd', icon: 'sparkles', title: 'الانتقال إلى «اليوم»', sub: 'صفحة', run: () => { location.hash = '#/'; } },
+      { kind: 'cmd', icon: 'library', title: 'الانتقال إلى «المكتبة»', sub: 'صفحة', run: () => { location.hash = '#/library'; } },
+      { kind: 'cmd', icon: 'calendar', title: 'فتح الجدول الدراسي', sub: 'صفحة', run: () => { location.hash = '#/schedule'; } },
+      { kind: 'cmd', icon: 'brain', title: 'فتح استوديو المراجعة والبطاقات', sub: 'صفحة', run: () => { location.hash = '#/review'; } },
+      { kind: 'cmd', icon: 'user', title: 'أنا والإعدادات والمظهر', sub: 'صفحة', run: () => { location.hash = '#/me'; } },
+      { kind: 'cmd', icon: 'moon', title: 'تبديل الوضع الليلي (بنفسجي دخاني) / الفاتح', sub: 'مظهر', run: () => toggleTheme() },
+      { kind: 'cmd', icon: 'cloud', title: 'إدارة المزامنة وحساب Google Drive', sub: 'سحابة', run: () => window.DriveSync && window.DriveSync.openPanel() },
+      { kind: 'cmd', icon: 'download', title: 'تصدير نسخة احتياطية كاملة', sub: 'نسخ احتياطي', run: () => exportBackup() }
+    ];
+
+    const matchedSubs = state.subjects.filter(s => !q || normalize(s.name).includes(q)).slice(0, q ? 8 : 4);
+    const matchedLecs = state.lectures.filter(l => {
+      if (!q) return false;
+      const sub = subjectById(l.subjectId);
+      const hay = normalize(l.name + ' ' + (l.tag || '') + ' ' + (l.chapter || '') + ' ' + (sub ? sub.name : ''));
+      if (hay.includes(q)) return true;
+      for (const arr of Object.values(l.annotations || {})) {
+        if (Array.isArray(arr) && arr.some(it => it && it.t === 'note' && normalize(it.text).includes(q))) return true;
+      }
+      return false;
+    }).slice(0, 10);
+    const matchedCmds = quick.filter(c => !q || normalize(c.title + ' ' + c.sub).includes(q)).slice(0, q ? 6 : 5);
+
+    if (matchedLecs.length) {
+      out.push({ header: 'المحاضرات والملاحظات' });
+      matchedLecs.forEach(l => {
+        const sub = subjectById(l.subjectId);
+        out.push({ icon: 'file-text', title: l.name, sub: sub ? sub.name : 'PDF', run: () => viewLecture(l.id) });
+      });
+    }
+    if (q && ftsHits.length) {
+      out.push({ header: 'مطابقات داخل صفحات الـ PDF (بحث عميق)' });
+      ftsHits.slice(0, 8).forEach(h => {
+        out.push({
+          icon: 'book-open',
+          title: `${h.lectureName} — ص ${h.page}`,
+          sub: h.subjectName,
+          run: () => viewLecture(h.lectureId, { gotoPage: h.page, searchQuery: rawQ.trim() })
+        });
+      });
+    }
+    if (matchedSubs.length) {
+      out.push({ header: 'المواد الدراسية' });
+      matchedSubs.forEach(s => {
+        out.push({ emoji: s.icon || '📘', title: s.name, sub: s.semester || 'مادة', run: () => { location.hash = '#/subject/' + encodeURIComponent(s.id); } });
+      });
+    }
+    if (matchedCmds.length) {
+      out.push({ header: 'إجراءات سريعة' });
+      matchedCmds.forEach(c => out.push(c));
+    }
+    return out;
+  }
+
+  function render() {
+    const rows = buildResults(inp.value);
+    items = rows.filter(r => !r.header);
+    if (selIdx >= items.length) selIdx = 0;
+    if (!items.length) {
+      listEl.innerHTML = `<div style="padding:1.4rem;text-align:center;color:var(--muted);font-weight:800">لا توجد نتائج مطابقة.</div>`;
+      return;
+    }
+    let idx = 0;
+    listEl.innerHTML = rows.map(r => {
+      if (r.header) return `<div class="cmdk-grp">${esc(r.header)}</div>`;
+      const myIdx = idx++;
+      const lead = r.emoji ? `<span aria-hidden="true">${esc(r.emoji)}</span>` : ic(r.icon || 'arrow-left');
+      return `<button type="button" class="cmdk-item ${myIdx === selIdx ? 'is-cur' : ''}" data-cidx="${myIdx}" role="option" aria-selected="${myIdx === selIdx}">${lead}<span>${esc(r.title)}</span><span class="ci-sub">${esc(r.sub || '')}</span></button>`;
+    }).join('');
+    refreshIcons();
+    const cur = listEl.querySelector('.cmdk-item.is-cur');
+    if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+
+  function runSelected(i) {
+    const it = items[i];
+    if (!it) return;
+    closeModal();
+    it.run();
+  }
+
+  let ftsTmr = null;
+  inp.addEventListener('input', () => {
+    selIdx = 0;
+    ftsHits = [];
+    render();
+    clearTimeout(ftsTmr);
+    const val = inp.value.trim();
+    if (val.length >= 2 && window.StudyEngine) {
+      const seq = ++ftsSeq;
+      ftsTmr = setTimeout(async () => {
+        const res = await window.StudyEngine.searchFullText(val, null);
+        if (seq !== ftsSeq || !inp.isConnected) return;
+        ftsHits = res;
+        render();
+      }, 150);
+    }
+  });
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); selIdx = (selIdx + 1) % Math.max(1, items.length); render(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); selIdx = (selIdx - 1 + Math.max(1, items.length)) % Math.max(1, items.length); render(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runSelected(selIdx); }
+  });
+  listEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-cidx]');
+    if (b) runSelected(parseInt(b.dataset.cidx, 10));
+  });
+  render();
+}
+
+/* =====================================================================
+   نوافذ V4 المتقدمة: بطاقة استذكار + مخطّط الامتحانات + غرفة التركيز + الفهرسة
+   ===================================================================== */
+function openAddFlashcardModal(prefillSubjectId = '', prefillLectureId = '', prefillPage = 0, prefillBlob = null) {
+  if (!requireDB() || !window.StudyEngine) return;
+  const subs = state.subjects.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const defSub = prefillSubjectId || (state.route.name === 'subject' ? state.route.id : (subs[0] ? subs[0].id : ''));
+  const opts = subs.map(s => `<option value="${esc(s.id)}" ${s.id === defSub ? 'selected' : ''}>${esc((s.icon ? s.icon + ' ' : '') + s.name)}</option>`).join('');
+  const m = openModal({
+    cls: 'modal-sm', stack: !!current,
+    html: `
+      <div class="modal-head" style="background:var(--yellow)">${ic('brain')}<h2>بطاقة استذكار جديدة (SM-2)</h2>
+        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button></div>
+      <form class="modal-body" novalidate>
+        ${subs.length ? `<label class="field"><span class="lbl">المادة الدراسية</span><select class="input" name="subjectId">${opts}</select></label>` : ''}
+        <label class="field"><span class="lbl">السؤال / المصطلح (وجه البطاقة) *</span>
+          <textarea class="input" name="front" rows="3" maxlength="600" required placeholder="مثال: ما هي شروط حدوث الـ Deadlock الأربعة؟" autofocus></textarea></label>
+        <label class="field"><span class="lbl">الإجابة المختصرة (ظهر البطاقة) *</span>
+          <textarea class="input" name="back" rows="3" maxlength="1200" required placeholder="1. Mutual Exclusion  2. Hold & Wait  3. No Preemption  4. Circular Wait"></textarea></label>
+        ${prefillBlob ? `<div class="badge" style="background:var(--accent-soft)">🖼️ مرفقة بلقطة مقصوصة من السلايد (ص ${prefillPage || 1})</div>` : ''}
+        <div class="modal-foot">
+          <button type="submit" class="btn btn-lg btn-accent grow">${ic('save')} حفظ البطاقة</button>
+          <button type="button" class="btn btn-lg" data-close>إلغاء</button>
+        </div>
+      </form>`
+  });
+  const form = m.querySelector('form');
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const front = form.elements.front.value.trim();
+    const back = form.elements.back.value.trim();
+    if (!front || !back) { toast('اكتب السؤال والإجابة أولاً.', 'error'); return; }
+    const sid = form.elements.subjectId ? form.elements.subjectId.value : defSub;
+    await window.StudyEngine.createQaCard({
+      subjectId: sid, lectureId: prefillLectureId, pageNum: prefillPage, front, back, imageBlob: prefillBlob
+    });
+    state.cardsCache = await window.StudyEngine.getAllCards();
+    closeModal();
+    renderAll();
+    toast('تمت إضافة البطاقة إلى استوديو المراجعة ✔', 'success', 2800);
+  });
+}
+
+function openExamPlannerModal(focusSubjectId = '') {
+  if (!window.StudyEngine) return;
+  const subs = state.subjects.filter(s => s.examDate).sort((a, b) => a.examDate.localeCompare(b.examDate));
+  const targetSubs = focusSubjectId ? subs.filter(s => s.id === focusSubjectId) : subs;
+  const bodyHtml = targetSubs.length ? targetSubs.map(s => {
+    const plan = window.StudyEngine.generateExamPlanForSubject(s.id);
+    const ready = window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache);
+    if (!plan) return '';
+    const byDate = new Map();
+    plan.tasks.forEach(t => {
+      if (!byDate.has(t.date)) byDate.set(t.date, []);
+      byDate.get(t.date).push(t);
+    });
+    const daysHtml = Array.from(byDate.entries()).map(([dt, arr]) => `
+      <div style="padding:.55rem .7rem;background:var(--surface-2);border:1.5px solid var(--border);border-radius:var(--r-sm);margin-top:.45rem">
+        <div style="font-weight:900;font-size:.82rem;margin-bottom:.3rem" class="mono">📅 ${esc(dt)} ${dt === window.StudyEngine.todayIso(0) ? '(اليوم)' : ''}</div>
+        ${arr.map(t => `<div style="font-size:.86rem;font-weight:700;padding:.15rem 0">• ${esc(t.title)} ${t.tag ? `<span class="badge mono">${esc(t.tag)}</span>` : ''}</div>`).join('')}
+      </div>`).join('');
+    return `
+      <div class="card" style="padding:.85rem;border-inline-start:7px solid ${safeColor(s.color)};margin-bottom:.8rem">
+        <div class="row">
+          <strong>${esc((s.icon || '📘') + ' ' + s.name)}</strong>
+          <span class="ready-pill ${ready.level}">جاهزية ${ready.score}% • الامتحان ${esc(s.examDate)}</span>
+        </div>
+        ${daysHtml}
+      </div>`;
+  }).join('') : `<p style="font-weight:800;color:var(--muted)">أضف تاريخ امتحان لأي مادة (من تعديل المادة) ليقوم المخطّط بتوزيع المحاضرات المتبقية تلقائياً حتى ليلة الامتحان.</p>`;
+
+  const m = openModal({
+    html: `
+      <div class="modal-head" style="background:var(--accent)">${ic('list-checks')}<h2>المخطّط الذكي للامتحانات</h2>
+        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button></div>
+      <div class="modal-body">
+        <p class="today-sub">يُوزّع التطبيق المحاضرات غير المقروءة تلقائياً على الأيام المتبقية مع حجز اليوم الأخير للمراجعة الشاملة.</p>
+        <div style="max-height:55vh;overflow-y:auto;padding-inline-end:4px">${bodyHtml}</div>
+        <div class="modal-foot">
+          ${targetSubs.length ? `<button type="button" class="btn btn-yellow grow" id="btnRebalModal">${ic('refresh-cw')} إعادة توزيع الكل الآن</button>` : ''}
+          <button type="button" class="btn grow" data-close>إغلاق</button>
+        </div>
+      </div>`
+  });
+  const rb = m.querySelector('#btnRebalModal');
+  if (rb) rb.addEventListener('click', () => {
+    window.StudyEngine.rebalanceAllPlans();
+    closeModal();
+    renderAll();
+    toast('تم تحديث خطط الامتحانات تلقائياً ✔', 'success', 2800);
+  });
+}
+
+function openFocusStudioModal() {
+  if (!window.StudyEngine) return;
+  const se = window.StudyEngine;
+  const subs = state.subjects.slice().sort((a, b) => a.createdAt - b.createdAt);
+  const subOpts = `<option value="">مذاكرة عامة</option>` + subs.map(s => `<option value="${esc(s.id)}" ${se.focusState.subjectId === s.id ? 'selected' : ''}>${esc((s.icon || '📘') + ' ' + s.name)}</option>`).join('');
+  let unsub = null;
+
+  const m = openModal({
+    cls: 'modal-focus',
+    onClose: () => { if (unsub) { unsub(); unsub = null; } },
+    html: `
+      <div class="modal-head" style="background:var(--yellow)">${ic('headphones')}<h2>غرفة التركيز والأصوات الطبيعية</h2>
+        <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button></div>
+      <div class="modal-body focus-body">
+        <div class="focus-presets">
+          <button type="button" class="btn btn-sm" data-fp="25" data-fb="5">25 / 5 بومودورو</button>
+          <button type="button" class="btn btn-sm" data-fp="50" data-fb="10">50 / 10 تركيز عميق</button>
+          <button type="button" class="btn btn-sm" data-fp="90" data-fb="15">90 / 15 ماراثون</button>
+        </div>
+        <div class="focus-ring-wrap">
+          <svg viewBox="0 0 180 180" aria-hidden="true">
+            <circle class="focus-ring-bg" cx="90" cy="90" r="78"></circle>
+            <circle class="focus-ring-fg" id="focusRingFg" cx="90" cy="90" r="78" stroke-dasharray="490.09" stroke-dashoffset="0"></circle>
+          </svg>
+          <div class="focus-clock"><span id="focusTimeTxt" class="mono">25:00</span><small id="focusPhaseTxt">جلسة تركيز</small></div>
+        </div>
+        <div style="display:flex;gap:.55rem;flex-wrap:wrap;justify-content:center;width:100%">
+          <button type="button" class="btn btn-lg btn-accent" id="focusToggleBtn">${ic('play')} ابدأ التركيز</button>
+          <button type="button" class="btn btn-lg" id="focusResetBtn">${ic('rotate-ccw')} إعادة</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:.5rem;width:100%;align-items:center">
+          <select class="input" id="focusSubjSel" aria-label="المادة">${subOpts}</select>
+          <label class="badge" style="padding:.4rem .6rem;gap:.35rem">الهدف اليومي
+            <input type="number" id="focusGoalInp" min="15" max="600" step="15" value="${se.getDailyFocusGoal()}" style="width:58px;border:1.5px solid var(--border);background:var(--surface);border-radius:3px;padding:2px 4px;font-weight:900;text-align:center"> د
+          </label>
+        </div>
+        <div style="width:100%;text-align:start">
+          <div style="font-size:.84rem;font-weight:900;margin-bottom:.4rem">🎧 أجواء صوتية هادئة للتركيز (أوفلاين وبلا تشويش):</div>
+          <div class="sound-grid">
+            <button type="button" class="btn btn-sm sound-btn" data-snd="off">🔇 هدوء تام</button>
+            <button type="button" class="btn btn-sm sound-btn" data-snd="lofi_pad">🎹 أنغام لوفي هادئة</button>
+            <button type="button" class="btn btn-sm sound-btn" data-snd="ocean">🌊 أمواج بحر هادئة</button>
+            <button type="button" class="btn btn-sm sound-btn" data-snd="soft_rain">🌧️ مطر خلف النافذة</button>
+            <button type="button" class="btn btn-sm sound-btn" data-snd="fireplace">🔥 مدفأة دافئة</button>
+            <button type="button" class="btn btn-sm sound-btn" data-snd="alpha_waves">🌙 موجات ألفا للتركيز</button>
+          </div>
+          <label class="focus-vol" style="margin-top:.55rem">
+            ${ic('volume-2')}<span>مستوى الصوت</span>
+            <input type="range" id="focusVolInp" min="0.05" max="0.8" step="0.05" value="${se.focusState.volume}">
+          </label>
+        </div>
+        <p class="today-sub" style="font-size:.78rem">يمكنك إغلاق النافذة ومتابعة قراءة محاضراتك — سيستمر المؤقت والصوت بالعمل بسلاسة في الخلفية.</p>
+      </div>`
+  });
+
+  const syncUI = st => {
+    const mm = String(Math.floor(Math.max(0, st.secLeft) / 60)).padStart(2, '0');
+    const ss = String(Math.max(0, st.secLeft) % 60).padStart(2, '0');
+    m.querySelector('#focusTimeTxt').textContent = `${mm}:${ss}`;
+    m.querySelector('#focusPhaseTxt').textContent = st.phase === 'focus' ? 'جلسة تركيز' : 'استراحة قصيرة ☕';
+    const total = (st.phase === 'focus' ? st.presetMin : st.breakMin) * 60;
+    const pct = total ? Math.max(0, Math.min(1, st.secLeft / total)) : 1;
+    m.querySelector('#focusRingFg').style.strokeDashoffset = (490.09 * (1 - pct)).toFixed(2);
+    const tBtn = m.querySelector('#focusToggleBtn');
+    tBtn.innerHTML = st.running ? `${ic('pause')} إيقاف مؤقت` : `${ic('play')} ${st.secLeft < total ? 'متابعة' : 'ابدأ التركيز'}`;
+    $$('.sound-btn', m).forEach(b => b.classList.toggle('on', b.dataset.snd === st.soundMode));
+    $$('[data-fp]', m).forEach(b => b.classList.toggle('btn-accent', parseInt(b.dataset.fp, 10) === st.presetMin));
+    refreshIcons();
+  };
+
+  unsub = se.onFocusChange(syncUI);
+  syncUI(se.focusState);
+
+  m.querySelector('#focusToggleBtn').addEventListener('click', () => {
+    if (se.focusState.running) se.pauseFocusTimer();
+    else se.startFocusTimer();
+  });
+  m.querySelector('#focusResetBtn').addEventListener('click', () => se.resetFocusTimer());
+  m.querySelector('#focusSubjSel').addEventListener('change', e => { se.focusState.subjectId = e.target.value; });
+  m.querySelector('#focusGoalInp').addEventListener('change', e => { se.setDailyFocusGoal(e.target.value); });
+  m.querySelector('#focusVolInp').addEventListener('input', e => { se.setFocusVolume(parseFloat(e.target.value)); });
+  m.addEventListener('click', e => {
+    const fp = e.target.closest('[data-fp]');
+    if (fp) { se.resetFocusTimer(parseInt(fp.dataset.fp, 10), parseInt(fp.dataset.fb, 10)); return; }
+    const sb = e.target.closest('[data-snd]');
+    if (sb) { se.startAmbientSound(sb.dataset.snd); }
+  });
+}
+
+async function runFullLibraryIndexing() {
+  if (!requireDB() || !window.StudyEngine) return;
+  const stats = await window.StudyEngine.getIndexStats();
+  if (stats.totalCount === 0) { toast('لا توجد محاضرات PDF لفهرستها بعد.', 'info'); return; }
+  if (stats.indexedCount >= stats.totalCount) {
+    toast(`جميع محاضراتك (${stats.totalCount}) مفهرسة وجاهزة للبحث العميق ✔`, 'success', 3200);
+    return;
+  }
+  const prog = progressModal('جاري فهرسة نص ملفات الـ PDF للبحث العميق');
+  try {
+    const done = await window.StudyEngine.indexAllUnindexed((i, tot, nm) => prog.update(i, tot, nm ? 'فهرسة: ' + nm : 'اكتملت الفهرسة'));
+    closeModal();
+    toast(`تمت فهرسة ${done} محاضرة بنجاح! ابحث الآن عن أي كلمة داخل صفحات الـ PDF 🔍`, 'success', 4800);
+    if (state.query) renderMain();
+  } catch (e) {
+    closeModal();
+    toast('تعذّر إكمال الفهرسة: ' + friendlyError(e), 'error');
+  }
 }
 
 
@@ -2309,9 +3596,13 @@ function openSubjectForm(subject) {
           <div class="emojis">${EMOJIS.map(e => `<button type="button" class="emo ${e === icon ? 'on' : ''}" data-emoji="${e}" aria-label="أيقونة ${e}">${e}</button>`).join('')}</div>
           <input class="input" name="icon" maxlength="6" placeholder="أو اكتب رمزاً/إيموجي/حرفاً بنفسك" value="${esc(icon)}" style="margin-top:.4rem" autocomplete="off">
         </div>
+        <label class="field"><span class="lbl">الفصل الدراسي / الكورس (اختياري)</span>
+          <input class="input" name="semester" maxlength="40" list="semSuggestions" placeholder="مثال: الكورس الأول 2026 أو الأرشيف" value="${esc((subject && subject.semester) || '')}" autocomplete="off">
+          <datalist id="semSuggestions"><option value="الكورس الأول 2026"><option value="الكورس الثاني 2026"><option value="الفصل الصيفي"><option value="الأرشيف"></datalist>
+        </label>
         <label class="field"><span class="lbl">موعد الامتحان القادم (اختياري)</span>
           <input class="input mono" type="date" name="examDate" value="${esc(validExamDate(subject && subject.examDate))}">
-          <span class="hint">يظهر عدّاد تنازلي ووتيرة الدراسة اليومية المقترحة تلقائياً لكل مادة.</span>
+          <span class="hint">يُنشئ التطبيق خطة مذاكرة يومية تلقائية ومؤشر جاهزية لكل مادة لها موعد امتحان.</span>
         </label>
         <div class="modal-foot">
           <button class="btn btn-lg grow btn-yellow" type="submit">${ic('save')} ${editing ? 'حفظ التعديلات' : 'إنشاء المادة'}</button>
@@ -2343,6 +3634,7 @@ function openSubjectForm(subject) {
     if (dup) { toast('توجد مادة بنفس الاسم بالفعل.', 'error'); form.elements.name.focus(); return; }
     const chosenIcon = Array.from(iconInput.value.trim()).slice(0, 3).join('');
     const examDate = validExamDate(form.elements.examDate ? form.elements.examDate.value : '');
+    const semester = form.elements.semester ? form.elements.semester.value.trim().slice(0, 40) : '';
     const btn = form.querySelector('[type=submit]'); btn.disabled = true;
     const now = Date.now();
     const rec = subject
@@ -2350,6 +3642,8 @@ function openSubjectForm(subject) {
       : { id: uid(), name, color, icon: chosenIcon, createdAt: now, updatedAt: now };
     if (examDate) rec.examDate = examDate;
     else delete rec.examDate;
+    if (semester) rec.semester = semester;
+    else delete rec.semester;
     try {
       await dbPutSubjects([rec]);
       if (subject) state.subjects = state.subjects.map(s => s.id === rec.id ? rec : s);
@@ -2426,13 +3720,14 @@ async function handleFiles(files, subjectId) {
 
   state.busy = true;
   let saved = 0, aborted = false;
+  const savedForThumb = [];
   try {
     const tagNum = f => { const t = guessLectureTag(f.name); return t ? parseInt(t.slice(1), 10) : Infinity; };
     const sortedFiles = valid.slice().sort((a, b) => (tagNum(a) - tagNum(b)) || AR_COLLATOR.compare(a.name, b.name));
     let items = [];
     if (sortedFiles.length === 1) {
       const one = await askLectureInfo(sortedFiles[0], 1, 1);
-      if (one.action === 'save') items = [{ f: sortedFiles[0], name: one.name, tag: one.tag }];
+      if (one.action === 'save') items = [{ f: sortedFiles[0], name: one.name, tag: one.tag, chapter: one.chapter || '' }];
       else aborted = true;
     } else {
       const batch = await askBatchInfo(sortedFiles);
@@ -2449,11 +3744,13 @@ async function handleFiles(files, subjectId) {
         id: uid(), subjectId, name: res.name, tag: res.tag, originalName: f.name,
         size: f.size, type: 'application/pdf', createdAt: now, updatedAt: now, read: false
       };
+      if (res.chapter) meta.chapter = res.chapter;
       try {
         const blob = new Blob([f], { type: 'application/pdf' });
         await dbPutLecture(meta, blob);
         state.lectures.push(meta);
         saved++;
+        savedForThumb.push({ id: meta.id, blob });
         window.DriveSync && window.DriveSync.notifyChange();
         renderAll();
       } catch (err) {
@@ -2469,6 +3766,14 @@ async function handleFiles(files, subjectId) {
     toast(`تم حفظ ${saved} محاضرة بنجاح.`, 'success');
     try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
     refreshEstimate();
+    if (savedForThumb.length) {
+      (async () => {
+        for (const item of savedForThumb.slice(0, 6)) {
+          await generateThumbnailForLecture(item.id, item.blob, 0);
+          if (window.StudyEngine) await window.StudyEngine.indexLecturePdf(item.id, item.blob);
+        }
+      })();
+    }
   } else if (aborted) toast('تم إلغاء الرفع.', 'info');
 }
 
@@ -2551,6 +3856,10 @@ function askLectureInfo(file, idx, total) {
           <label class="field"><span class="lbl">رقم أو وسم المحاضرة (اختياري)</span>
             <input class="input" name="tag" maxlength="30" placeholder="مثال: م3 أو Lecture 3 أو ملخص" autocomplete="off">
           </label>
+          <label class="field"><span class="lbl">القسم / الفصل داخل المادة (اختياري)</span>
+            <input class="input" name="chapter" maxlength="40" list="chapSuggestions" placeholder="مثال: نظري / عملي / ملخصات / أسئلة سنوات" autocomplete="off">
+            <datalist id="chapSuggestions"><option value="نظري"><option value="عملي"><option value="ملخصات"><option value="أسئلة سنوات"></datalist>
+          </label>
           <div class="modal-foot">
             <button class="btn btn-lg btn-mint grow" type="submit">${ic('save')} حفظ</button>
             ${total > 1 ? `<button class="btn btn-lg" type="button" data-skip>${ic('skip-forward')} تخطي</button>` : ''}
@@ -2564,7 +3873,7 @@ function askLectureInfo(file, idx, total) {
       const name = form.elements.title.value.trim();
       if (!name) { toast('اكتب اسماً للمحاضرة.', 'error'); form.elements.title.focus(); return; }
       form.querySelector('[type=submit]').disabled = true;
-      fin({ action: 'save', name, tag: form.elements.tag.value.trim() });
+      fin({ action: 'save', name, tag: form.elements.tag.value.trim(), chapter: form.elements.chapter ? form.elements.chapter.value.trim().slice(0, 40) : '' });
     });
     const skip = m.querySelector('[data-skip]');
     if (skip) skip.addEventListener('click', () => fin({ action: 'skip' }));
@@ -2579,7 +3888,12 @@ function scheduleRevoke(url, ms) {
   pendingUrls.add(url);
   setTimeout(() => { URL.revokeObjectURL(url); pendingUrls.delete(url); }, ms);
 }
-window.addEventListener('pagehide', () => { pendingUrls.forEach(u => URL.revokeObjectURL(u)); pendingUrls.clear(); });
+window.addEventListener('pagehide', () => {
+  pendingUrls.forEach(u => URL.revokeObjectURL(u));
+  pendingUrls.clear();
+  thumbUrlCache.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+  thumbUrlCache.clear();
+});
 
 /* ---------------------------------------------------------------------
    عارض PDF.js (Canvas) — يعمل بسلاسة على Android و iOS والكمبيوتر
@@ -2616,7 +3930,7 @@ function loadPdfJs() {
   return pdfJsPromise;
 }
 
-async function viewLecture(id) {
+async function viewLecture(id, opts = {}) {
   if (!requireDB()) return;
   const l = state.lectures.find(x => x.id === id); if (!l) return;
   let blob;
@@ -2630,7 +3944,7 @@ async function viewLecture(id) {
     toast('تعذّر تحميل مكتبة PDF.js — سيُستخدم عارض المتصفح المدمج.', 'warn', 6000);
     return viewLectureIframe(id);
   }
-  openPdfViewer(l, safeBlob);
+  openPdfViewer(l, safeBlob, opts);
 }
 
 const ANN_COLORS = [
@@ -3001,16 +4315,22 @@ function buildPdfFromJpegs(pagesData) {
   return new Blob(chunks, { type: 'application/pdf' });
 }
 
-function openPdfViewer(l, blob) {
+function openPdfViewer(l, blob, opts = {}) {
   const id = l.id;
   const s = subjectById(l.subjectId);
   const pages = [];
   let pdfDoc = null, loadingTask = null, io = null, ro = null;
   let closed = false, numPages = 0, scale = 1, fitMode = true, generation = 0;
   let baseW = 612, baseH = 792;
-  let curPage = Math.max(1, Number(l.lastPage) || 1);
+  let curPage = opts.gotoPage ? Math.max(1, Number(opts.gotoPage) || 1) : Math.max(1, Number(l.lastPage) || 1);
   let userRot = ((Math.round((Number(l.rotation) || 0) / 90) * 90) % 360 + 360) % 360;
   let dirtyRot = false;
+  let openedStamped = false, thumbCaptured = false;
+  let nbOpen = false, nbPreview = false, nbData = { lectureId: id, markdown: '', snapshots: [] }, nbSaveTimer = null;
+  let autoCropOn = false;
+  let voiceList = [], voiceUrls = new Map(), voiceRec = null, voiceStream = null, voiceChunks = [], voiceRecStart = 0, voiceRecTimer = null, voiceRecPage = 1;
+  let cropOverlayEl = null;
+  const openTs = Date.now();
   const pageViewport = (pg, sc) => pg.getViewport({ scale: sc, rotation: ((pg.rotate || 0) + userRot) % 360 });
   let saveTimer = null, rafPending = false, resizeTimer = null, lastWheel = 0, pinch = null, lastClientW = 0;
 
@@ -3065,8 +4385,9 @@ function openPdfViewer(l, blob) {
         ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
         <div class="vacts">
           <button class="btn btn-sm btn-icon" data-v="search" id="pdfSearchBtn" aria-label="بحث داخل المحاضرة" title="بحث داخل المحاضرة (Ctrl+F)" aria-pressed="false">${ic('search')}</button>
+          <button class="btn btn-sm desk-only-vbtn" data-v="split-nb" id="pdfNbBtn" aria-label="دفتر الملاحظات بشاشة مقسومة" title="دفتر الملاحظات المربوط بالصفحات (شاشة مقسومة)" aria-pressed="false">${ic('notebook-pen')}<span class="vlbl"> الدفتر</span></button>
           <button class="btn btn-sm btn-icon desk-only-vbtn" data-v="bookmark" id="pdfBmBtn" aria-label="إضافة إشارة مرجعية للصفحة" title="حفظ الصفحة بالإشارات المرجعية" aria-pressed="false">${ic('bookmark')}</button>
-          <button class="btn btn-sm desk-only-vbtn" data-v="index" id="pdfIndexBtn" aria-label="فهرس الملاحظات والإشارات" title="فهرس الملاحظات والإشارات المرجعية" aria-pressed="false">${ic('layers')}<span class="vlbl"> الفهرس</span><span class="mono idx-cnt" id="pdfIdxCnt" hidden>0</span></button>
+          <button class="btn btn-sm desk-only-vbtn" data-v="index" id="pdfIndexBtn" aria-label="فهرس الملاحظات والإشارات" title="فهرس الملاحظات والصفحات والصوتيات" aria-pressed="false">${ic('layers')}<span class="vlbl"> الفهرس</span><span class="mono idx-cnt" id="pdfIdxCnt" hidden>0</span></button>
           <button class="btn btn-sm btn-blue desk-only-vbtn" data-v="dl" aria-label="تحميل" title="تحميل المحاضرة">${ic('download')}<span class="vlbl"> تحميل</span></button>
           <button class="btn btn-sm btn-icon desk-only-vbtn" data-v="tab" aria-label="فتح الملف الأصلي في تبويب جديد" title="فتح الملف الأصلي بدون تعديلات في تبويب جديد">${ic('external-link')}</button>
           <button class="btn btn-sm btn-icon mob-only-btn" data-mob="more" id="pdfMoreBtn" aria-label="خيارات إضافية" title="خيارات المحاضرة"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
@@ -3088,6 +4409,7 @@ function openPdfViewer(l, blob) {
           <button class="ann-btn" data-tool="pen" aria-label="قلم كتابة ورسم حر" title="قلم حر">${ic('pencil')}</button>
           <button class="ann-btn" data-tool="line" aria-label="تسطير بخط مستقيم" title="تسطير / خط مستقيم">${ic('underline')}</button>
           <button class="ann-btn" data-tool="rect" aria-label="تحديد مربع" title="تحديد مربع">${ic('square')}</button>
+          <button class="ann-btn" data-tool="crop" aria-label="قص لقطة من السلايد" title="قص لقطة من السلايد للدفتر أو لبطاقة استذكار">${ic('scissors')}</button>
           <span class="ann-sep" aria-hidden="true"></span>
           <div class="ann-colors" role="radiogroup" aria-label="لون التحديد">
             ${ANN_COLORS.map(c => `<button type="button" class="ann-col ${c.hex.toUpperCase() === annColor.toUpperCase() ? 'on' : ''}" role="radio" aria-checked="${c.hex.toUpperCase() === annColor.toUpperCase() ? 'true' : 'false'}" data-ann-color="${c.hex}" style="--ac:${c.hex}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}
@@ -3105,9 +4427,10 @@ function openPdfViewer(l, blob) {
           <span class="badge mono zoomlbl" id="zoomLbl" aria-live="polite">100%</span>
           <button class="btn btn-sm btn-icon" data-v="zin" aria-label="تكبير" title="تكبير (+)">${ic('zoom-in')}</button>
           <button class="btn btn-sm btn-yellow" data-v="fit" aria-label="ملاءمة العرض" title="ملاءمة العرض (0)">${ic('move-horizontal')}<span class="fitlbl"> ملاءمة العرض</span></button>
+          <button class="btn btn-sm btn-icon" data-v="autocrop" id="pdfCropMarginBtn" aria-label="قص الهوامش البيضاء تلقائياً" title="قص الهوامش البيضاء لتكبير النص" aria-pressed="false">${ic('crop')}</button>
           <button class="btn btn-sm btn-icon" data-v="rotate" id="pdfRotBtn" aria-label="تدوير الصفحات 90°" title="تدوير الصفحات 90° (R)">${ic('rotate-cw')}</button>
           <button class="btn btn-sm btn-icon" data-v="pomodoro" id="pdfPomoBtn" aria-label="مؤقت المذاكرة (بومودورو)" title="مؤقت المذاكرة (بومودورو)" aria-pressed="false">${ic('timer')}</button>
-          <button class="btn btn-sm btn-icon" data-v="night-pdf" id="pdfNightBtn" aria-label="وضع القراءة الليلي للصفحات" title="وضع القراءة الليلي للصفحات" aria-pressed="false">${ic('contrast')}</button>
+          <button class="btn btn-sm btn-icon" data-v="night-pdf" id="pdfNightBtn" aria-label="تبديل وضع ورق القراءة" title="تبديل وضع الورق (أبيض / دافئ Sepia / رمادي / ليلي)" aria-pressed="false">${ic('contrast')}</button>
         </div>
       </div>
       <div class="pdf-searchbar" id="pdfSearchBar" hidden role="search" aria-label="بحث داخل المحاضرة">
@@ -3117,8 +4440,9 @@ function openPdfViewer(l, blob) {
         <button class="btn btn-sm btn-icon" data-v="find-next" id="pdfFindNext" aria-label="النتيجة التالية" title="التالي (Enter)" disabled>${ic('chevron-down')}</button>
         <button class="btn btn-sm btn-icon" data-v="search-close" aria-label="إغلاق البحث" title="إغلاق البحث (Esc)">${ic('x')}</button>
       </div>
-      <div class="pdf-wrap">
+      <div class="pdf-wrap" id="pdfWrap">
         <div class="pdf-scroll" tabindex="0" aria-label="صفحات المحاضرة"><div class="pdf-pages"></div></div>
+        <aside class="pdf-notebook" id="pdfNotebook" hidden aria-label="دفتر ملاحظات المحاضرة"></aside>
         <button type="button" class="mob-page-pill" id="pdfMobPagePill" data-mob="jump" aria-label="رقم الصفحة — اضغط للانتقال السريع" title="اضغط للانتقال لأي صفحة"><span class="bm-star" id="mobPillStar" hidden>★</span><span class="mono" id="mobPillTxt">${curPage}/…</span></button>
         <button type="button" class="mob-recall-pill" id="pdfMobRecallPill" data-v="recall" aria-label="بدء اختبار الحفظ لشرائط الإخفاء" hidden>${RECALL_ICON_SVG}<span>اختبار</span><span class="mono" id="mobRecallCnt">0</span></button>
         <div class="recall-bar" id="pdfRecallBar" hidden role="region" aria-label="شريط الاختبار الذاتي للحفظ"></div>
@@ -3182,6 +4506,10 @@ function openPdfViewer(l, blob) {
   document.body.classList.add('viewer-open');
   try { history.pushState({ viewer: 1 }, ''); viewerHist = true; } catch (e) { viewerHist = false; }
 
+  const pdfWrap = m.querySelector('#pdfWrap');
+  const pdfNotebook = m.querySelector('#pdfNotebook');
+  const pdfNbBtn = m.querySelector('#pdfNbBtn');
+  const pdfCropMarginBtn = m.querySelector('#pdfCropMarginBtn');
   const scrollEl = m.querySelector('.pdf-scroll');
   const pagesEl = m.querySelector('.pdf-pages');
   const paperLayer = m.querySelector('#annPaperLayer');
@@ -3286,6 +4614,15 @@ function openPdfViewer(l, blob) {
         </div>
         <div class="mob-sheet-list">
           ${getAllTapesList().length ? `<button type="button" class="mob-sheet-item is-mint" data-sheet-act="recall">${RECALL_ICON_SVG}<span>${recallMode ? 'إغلاق وضع الاختبار الذاتي' : `بدء اختبار الحفظ (${getAllTapesList().length} شريط)`}</span></button>` : ''}
+          <button type="button" class="mob-sheet-item ${nbOpen ? 'is-on' : ''}" data-sheet-act="split-nb">
+            ${ic('notebook-pen')}<span>${nbOpen ? 'إغلاق دفتر الملاحظات' : 'فتح دفتر الملاحظات واللقطات'}</span>
+          </button>
+          <button type="button" class="mob-sheet-item ${autoCropOn ? 'is-on' : ''}" data-sheet-act="autocrop">
+            ${ic('crop')}<span>${autoCropOn ? 'إلغاء قص الهوامش' : 'قص الهوامش البيضاء تلقائياً'}</span>
+          </button>
+          <button type="button" class="mob-sheet-item" data-sheet-act="voice-tab">
+            ${ic('mic')}<span>الملاحظات الصوتية الأوفلاين</span>
+          </button>
           <button type="button" class="mob-sheet-item" data-sheet-act="rotate">
             ${ic('rotate-cw')}<span>تدوير الصفحات 90°${userRot ? ` (الحالي: ${userRot}°)` : ''}</span>
           </button>
@@ -3364,7 +4701,10 @@ function openPdfViewer(l, blob) {
       case 'close': closeMobSheet(); break;
       case 'zin': zoomBy(1.25); renderMobSheet(); break;
       case 'zout': zoomBy(0.8); renderMobSheet(); break;
-      case 'fit': fitWidth(); renderMobSheet(); break;
+      case 'fit': autoCropOn = false; if (pdfCropMarginBtn) pdfCropMarginBtn.classList.remove('btn-yellow'); fitWidth(); renderMobSheet(); break;
+      case 'split-nb': closeMobSheet(); toggleNotebook(); break;
+      case 'autocrop': closeMobSheet(); toggleAutoCropMargins(); break;
+      case 'voice-tab': closeMobSheet(); drawerTab = 'voice'; toggleDrawer(true); break;
       case 'rotate': rotatePdf(); renderMobSheet(); break;
       case 'pomodoro': closeMobSheet(); togglePomodoro(); break;
       case 'notes-export': closeMobSheet(); openNotesExportModal(s, [{ ...l, annotations: sanitizeAnnotations(annotations), bookmarks: Array.from(bookmarks) }]); break;
@@ -3529,19 +4869,277 @@ function openPdfViewer(l, blob) {
     });
   }
 
-  function applyPdfNight(on) {
-    scrollEl.classList.toggle('pdf-night', !!on);
+  const PAPER_THEMES = [
+    { id: 'light', label: 'أبيض نقي ☀️' },
+    { id: 'sepia', label: 'ورق دافئ (Sepia) 📜' },
+    { id: 'slate', label: 'رمادي مريح 🌫️' },
+    { id: 'dark', label: 'ليلي عميق 🌙' }
+  ];
+  let paperTheme = prefGet('pdf-paper-theme-v1') || (prefGet('pdf-night-pages') === '1' ? 'dark' : 'light');
+  if (!PAPER_THEMES.some(x => x.id === paperTheme)) paperTheme = 'light';
+
+  function applyPdfPaperTheme(mode, notify) {
+    paperTheme = mode;
+    scrollEl.classList.remove('pdf-night', 'pdf-theme-sepia', 'pdf-theme-slate', 'pdf-theme-dark');
+    if (mode === 'sepia') scrollEl.classList.add('pdf-theme-sepia');
+    else if (mode === 'slate') scrollEl.classList.add('pdf-theme-slate');
+    else if (mode === 'dark') scrollEl.classList.add('pdf-theme-dark');
+    const isOn = mode !== 'light';
     if (pdfNightBtn) {
-      pdfNightBtn.classList.toggle('btn-purple', !!on);
-      pdfNightBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-      pdfNightBtn.title = on ? 'إيقاف الوضع الليلي للصفحات' : 'وضع القراءة الليلي للصفحات';
+      pdfNightBtn.classList.toggle('btn-purple', isOn);
+      pdfNightBtn.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+      const curObj = PAPER_THEMES.find(x => x.id === mode) || PAPER_THEMES[0];
+      pdfNightBtn.title = `وضع الورق: ${curObj.label} (اضغط للتبديل)`;
     }
     if (mobBtnNight) {
-      mobBtnNight.classList.toggle('night-on', !!on);
-      mobBtnNight.setAttribute('aria-pressed', on ? 'true' : 'false');
+      mobBtnNight.classList.toggle('night-on', isOn);
+      mobBtnNight.setAttribute('aria-pressed', isOn ? 'true' : 'false');
+    }
+    if (notify) {
+      const curObj = PAPER_THEMES.find(x => x.id === mode) || PAPER_THEMES[0];
+      toast(`وضع القراءة: ${curObj.label}`, 'info', 1800);
     }
   }
-  applyPdfNight(prefGet('pdf-night-pages') === '1');
+  function cyclePdfPaperTheme() {
+    const idx = PAPER_THEMES.findIndex(x => x.id === paperTheme);
+    const next = PAPER_THEMES[(idx + 1) % PAPER_THEMES.length].id;
+    prefSet('pdf-paper-theme-v1', next);
+    prefSet('pdf-night-pages', next === 'dark' ? '1' : '0');
+    applyPdfPaperTheme(next, true);
+  }
+  applyPdfPaperTheme(paperTheme, false);
+
+  function toggleAutoCropMargins() {
+    if (!numPages) return;
+    if (autoCropOn) {
+      autoCropOn = false;
+      if (pdfCropMarginBtn) { pdfCropMarginBtn.classList.remove('btn-yellow'); pdfCropMarginBtn.setAttribute('aria-pressed', 'false'); }
+      fitWidth();
+      toast('تمت استعادة عرض الصفحة الكامل.', 'info', 1600);
+      return;
+    }
+    const p = pages[curPage - 1] || pages.find(x => x.rendered && x.canvas);
+    if (!p || !p.canvas) { toast('انتظر تحميل الصفحة ثم أعد المحاولة.', 'info', 1800); return; }
+    try {
+      const sw = 180;
+      const sh = Math.max(40, Math.round((p.canvas.height / Math.max(1, p.canvas.width)) * sw));
+      const c = document.createElement('canvas');
+      c.width = sw; c.height = sh;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(p.canvas, 0, 0, sw, sh);
+      const data = ctx.getImageData(0, 0, sw, sh).data;
+      let minX = sw, maxX = 0;
+      for (let y = 0; y < sh; y += 2) {
+        for (let x = 0; x < sw; x++) {
+          const i = (y * sw + x) * 4;
+          if (data[i] < 242 || data[i + 1] < 242 || data[i + 2] < 242) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+      }
+      c.width = 0; c.height = 0;
+      const contentW = maxX > minX ? (maxX - minX) / sw : 0.92;
+      if (contentW >= 0.91) {
+        toast('الهوامش في هذه الصفحة صغيرة بالفعل.', 'info', 2000);
+        return;
+      }
+      const boost = clamp(0.95 / Math.max(0.42, contentW), 1.08, 1.65);
+      autoCropOn = true;
+      if (pdfCropMarginBtn) { pdfCropMarginBtn.classList.add('btn-yellow'); pdfCropMarginBtn.setAttribute('aria-pressed', 'true'); }
+      setScale(fitScale() * boost, undefined, undefined, true);
+      setTimeout(() => {
+        scrollEl.scrollLeft = Math.max(0, (scrollEl.scrollWidth - scrollEl.clientWidth) / 2);
+      }, 60);
+      toast(`تم قص الهوامش وتكبير المحتوى بنسبة ${Math.round((boost - 1) * 100)}% ✔`, 'success', 2200);
+    } catch (e) {
+      toast('تعذّر تحليل هوامش الصفحة.', 'warn', 2000);
+    }
+  }
+
+  /* ----- دفتر الملاحظات بشاشة مقسومة + شرائح الصفحات [ص X] + اللقطات المقصوصة ----- */
+  const nbSnapUrls = new Map();
+  function renderNotebookPreviewHtml(md) {
+    return esc(md || 'لا توجد ملاحظات مكتوبة بعد — بدّل إلى وضع التحرير ودوّن ملخصك!')
+      .replace(/\[ص\s*(\d+)\]/g, (_, n) => `<button type="button" class="nb-page-chip" data-nb-jump="${n}">ص ${n}</button>`)
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+  function renderNotebook() {
+    if (!pdfNotebook || !nbOpen) return;
+    const snaps = nbData.snapshots || [];
+    const snapsHtml = snaps.length ? `
+      <div style="font-size:.8rem;font-weight:900;color:var(--muted)">🖼️ لقطات مقصوصة من السلايدات (${snaps.length}):</div>
+      <div class="nb-snaps">
+        ${snaps.map(sn => {
+          let u = nbSnapUrls.get(sn.id);
+          if (!u && sn.blob) { u = URL.createObjectURL(sn.blob); nbSnapUrls.set(sn.id, u); }
+          return `<div class="nb-snap-card">
+            ${u ? `<img src="${u}" data-nb-jump="${sn.pageNum}" alt="لقطة صفحة ${sn.pageNum}" title="اضغط للانتقال إلى صفحة ${sn.pageNum}">` : ''}
+            <div class="nb-snap-foot">
+              <button type="button" class="nb-page-chip" data-nb-jump="${sn.pageNum}">ص ${sn.pageNum}</button>
+              <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sn.caption || 'لقطة سلايد')}</span>
+              <button type="button" class="btn btn-sm btn-icon" data-nb-card="${esc(sn.id)}" title="تحويل لبطاقة استذكار" aria-label="تحويل لبطاقة">${ic('brain')}</button>
+              <button type="button" class="btn btn-sm btn-icon btn-coral" data-nb-del="${esc(sn.id)}" title="حذف اللقطة" aria-label="حذف اللقطة">${ic('trash-2')}</button>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>` : '';
+
+    pdfNotebook.innerHTML = `
+      <div class="nb-head">
+        <h3>${ic('notebook-pen')} دفتر المحاضرة</h3>
+        <div style="display:flex;gap:.3rem">
+          <button type="button" class="btn btn-sm ${nbPreview ? 'btn-accent' : ''}" data-nb-act="toggle-prev">${nbPreview ? 'تحرير' : 'معاينة'}</button>
+          <button type="button" class="btn btn-sm btn-icon" data-nb-act="close" aria-label="إغلاق الدفتر">${ic('x')}</button>
+        </div>
+      </div>
+      <div class="nb-tools">
+        <button type="button" class="btn btn-sm btn-yellow" data-nb-act="ins-pg">+ [ص ${curPage}]</button>
+        <button type="button" class="btn btn-sm btn-mint" data-nb-act="crop-now">${ic('scissors')} قص لقطة</button>
+        <button type="button" class="btn btn-sm" data-nb-act="save-now">${ic('save')} حفظ</button>
+      </div>
+      <div class="nb-body">
+        ${nbPreview
+          ? `<div class="nb-preview" dir="auto">${renderNotebookPreviewHtml(nbData.markdown)}</div>`
+          : `<textarea class="nb-editor" id="nbEditor" dir="auto" placeholder="اكتب ملخصك هنا… استخدم [ص ${curPage}] لإدراج رابط حي يقفز مباشرة لهذه الصفحة!">${esc(nbData.markdown || '')}</textarea>`}
+        ${snapsHtml}
+      </div>`;
+    refreshIcons();
+    const ed = pdfNotebook.querySelector('#nbEditor');
+    if (ed) {
+      ed.addEventListener('input', () => {
+        nbData.markdown = ed.value;
+        clearTimeout(nbSaveTimer);
+        nbSaveTimer = setTimeout(() => {
+          if (window.StudyEngine) window.StudyEngine.saveNotebook(id, nbData.markdown, nbData.snapshots);
+        }, 700);
+      });
+    }
+  }
+  async function toggleNotebook(force) {
+    nbOpen = typeof force === 'boolean' ? force : !nbOpen;
+    if (nbOpen && window.StudyEngine) {
+      nbData = await window.StudyEngine.getNotebook(id);
+    }
+    if (pdfNotebook) pdfNotebook.hidden = !nbOpen;
+    if (pdfWrap) pdfWrap.classList.toggle('is-split', nbOpen);
+    if (pdfNbBtn) {
+      pdfNbBtn.classList.toggle('btn-yellow', nbOpen);
+      pdfNbBtn.setAttribute('aria-pressed', nbOpen ? 'true' : 'false');
+    }
+    if (nbOpen) renderNotebook();
+  }
+  if (pdfNotebook) {
+    pdfNotebook.addEventListener('click', async e => {
+      const jmp = e.target.closest('[data-nb-jump]');
+      if (jmp) { goTo(parseInt(jmp.dataset.nbJump, 10) || 1, 'smooth'); return; }
+      const del = e.target.closest('[data-nb-del]');
+      if (del && window.StudyEngine) {
+        const sid = del.dataset.nbDel;
+        await window.StudyEngine.deleteNotebookSnapshot(id, sid);
+        nbData.snapshots = (nbData.snapshots || []).filter(x => x.id !== sid);
+        renderNotebook();
+        return;
+      }
+      const toCard = e.target.closest('[data-nb-card]');
+      if (toCard) {
+        const sn = (nbData.snapshots || []).find(x => x.id === toCard.dataset.nbCard);
+        if (sn) openAddFlashcardModal(l.subjectId, id, sn.pageNum, sn.blob);
+        return;
+      }
+      const act = e.target.closest('[data-nb-act]');
+      if (!act) return;
+      switch (act.dataset.nbAct) {
+        case 'close': toggleNotebook(false); break;
+        case 'toggle-prev': nbPreview = !nbPreview; renderNotebook(); break;
+        case 'crop-now':
+          setTool('crop');
+          toast('اسحب مستطيلاً فوق أي مخطط أو معادلة في السلايد لقصّها ✂️', 'info', 3000);
+          break;
+        case 'ins-pg': {
+          nbPreview = false;
+          const tag = `[ص ${curPage}] `;
+          const ed = pdfNotebook.querySelector('#nbEditor');
+          if (ed) {
+            const st = ed.selectionStart || ed.value.length;
+            ed.value = ed.value.slice(0, st) + tag + ed.value.slice(st);
+            nbData.markdown = ed.value;
+            ed.focus();
+            ed.setSelectionRange(st + tag.length, st + tag.length);
+          } else {
+            nbData.markdown = (nbData.markdown ? nbData.markdown + '\n' : '') + tag;
+            renderNotebook();
+          }
+          if (window.StudyEngine) window.StudyEngine.saveNotebook(id, nbData.markdown, nbData.snapshots);
+          break;
+        }
+        case 'save-now':
+          if (window.StudyEngine) {
+            await window.StudyEngine.saveNotebook(id, nbData.markdown, nbData.snapshots);
+            toast('تم حفظ دفتر المحاضرة ✔', 'success', 1800);
+          }
+          break;
+      }
+    });
+  }
+
+  /* ----- الملاحظات الصوتية الأوفلاين (MediaRecorder + IndexedDB) ----- */
+  async function loadVoiceList() {
+    voiceList = window.StudyEngine ? await window.StudyEngine.getVoiceNotes(id) : [];
+  }
+  function stopVoiceRec(saveIt) {
+    clearInterval(voiceRecTimer);
+    voiceRecTimer = null;
+    if (voiceRec && voiceRec.state !== 'inactive') {
+      voiceRec._save = !!saveIt;
+      try { voiceRec.stop(); } catch (e) {}
+    } else if (voiceStream) {
+      voiceStream.getTracks().forEach(t => t.stop());
+      voiceStream = null;
+    }
+  }
+  async function startVoiceRec() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      toast('المتصفح لا يدعم التسجيل الصوتي المباشر.', 'warn', 3500);
+      return;
+    }
+    try {
+      voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      voiceChunks = [];
+      voiceRecPage = curPage;
+      voiceRecStart = Date.now();
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus'
+        : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+      voiceRec = mime ? new MediaRecorder(voiceStream, { mimeType: mime }) : new MediaRecorder(voiceStream);
+      voiceRec._save = true;
+      voiceRec.ondataavailable = ev => { if (ev.data && ev.data.size > 0) voiceChunks.push(ev.data); };
+      voiceRec.onstop = async () => {
+        if (voiceStream) { voiceStream.getTracks().forEach(t => t.stop()); voiceStream = null; }
+        const shouldSave = voiceRec && voiceRec._save;
+        const dur = Math.max(1, Math.round((Date.now() - voiceRecStart) / 1000));
+        voiceRec = null;
+        if (shouldSave && voiceChunks.length && window.StudyEngine) {
+          const blobA = new Blob(voiceChunks, { type: mime || 'audio/webm' });
+          await window.StudyEngine.saveVoiceNote({
+            lectureId: id, pageNum: voiceRecPage,
+            title: `تسجيل ص ${voiceRecPage}`, durationSec: dur, blob: blobA
+          });
+          await loadVoiceList();
+          toast(`تم حفظ الملاحظة الصوتية لصفحة ${voiceRecPage} (${dur} ث) 🎙️`, 'success', 2600);
+        }
+        voiceChunks = [];
+        if (drawerOpen) renderDrawer();
+      };
+      voiceRec.start();
+      voiceRecTimer = setInterval(() => {
+        const el = pdfDrawer && pdfDrawer.querySelector('#voiceRecSec');
+        if (el) el.textContent = String(Math.max(1, Math.round((Date.now() - voiceRecStart) / 1000))) + ' ث';
+      }, 500);
+      renderDrawer();
+    } catch (e) {
+      toast('تعذّر الوصول إلى الميكروفون (تأكد من منح الإذن).', 'error', 3500);
+    }
+  }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
   /* ----- أدوات التحديد والتلوين: الحالة والواجهة ----- */
@@ -3565,7 +5163,7 @@ function openPdfViewer(l, blob) {
     annSaveBtn.classList.toggle('dirty', dirtyAnn);
     annSaveBtn.classList.toggle('saved', !dirtyAnn && countLectureAnnotations(annotations) > 0);
     annSaveBtn.title = dirtyAnn ? 'توجد تعديلات غير محفوظة — اضغط للحفظ (Ctrl+S)' : 'تم حفظ التعديلات (Ctrl+S)';
-    scrollEl.classList.toggle('ann-mode-draw', tool === 'hl' || tool === 'tape' || tool === 'pen' || tool === 'line' || tool === 'rect');
+    scrollEl.classList.toggle('ann-mode-draw', tool === 'hl' || tool === 'tape' || tool === 'pen' || tool === 'line' || tool === 'rect' || tool === 'crop');
     scrollEl.classList.toggle('ann-mode-eraser', tool === 'eraser');
     scrollEl.classList.toggle('ann-mode-note', tool === 'note');
     scrollEl.classList.toggle('ann-no-select', tool !== 'pan' || !!adjustNote);
@@ -3698,6 +5296,7 @@ function openPdfViewer(l, blob) {
     for (const tid of Array.from(revealedTapes)) { if (!validIds.has(tid)) revealedTapes.delete(tid); }
     for (const tid of Array.from(masteredTapes)) { if (!validIds.has(tid)) masteredTapes.delete(tid); }
     pruneLectureTapeSrs(id, validIds);
+    if (window.StudyEngine) window.StudyEngine.removeOrphanTapeCards(id, validIds);
     if (recallFocusId && !validIds.has(recallFocusId)) recallFocusId = null;
 
     if (annRecallBtn) {
@@ -4046,6 +5645,41 @@ function openPdfViewer(l, blob) {
       } else {
         bodyHtml = `<div class="pdf-drawer-empty">لا توجد شرائط إخفاء بعد.<br>اختر أداة <b>شريط الإخفاء</b> من شريط التأشير واسحبها فوق أي تعريف أو قانون لتغطيته واختبار حفظك للامتحان.</div>`;
       }
+    } else if (drawerTab === 'grid') {
+      const cap = Math.min(numPages || 0, 60);
+      if (!cap) {
+        bodyHtml = `<div class="pdf-drawer-empty">جاري تحميل صفحات المحاضرة…</div>`;
+      } else {
+        const itemsG = [];
+        for (let pn = 1; pn <= cap; pn++) {
+          itemsG.push(`<button type="button" class="pdf-pg-thumb ${pn === curPage ? 'is-cur' : ''}" data-jump-page="${pn}">
+            <canvas data-grid-pg="${pn}" width="110" height="145"></canvas>
+            <span class="mono">${bookmarks.has(pn) ? '★ ' : ''}ص ${pn}</span>
+          </button>`);
+        }
+        bodyHtml = `<div class="pdf-grid-thumbs">${itemsG.join('')}</div>` +
+          (numPages > cap ? `<p class="today-sub" style="text-align:center;font-size:.76rem">يُعرض أول ${cap} صفحة للمعاينة السريعة</p>` : '');
+      }
+    } else if (drawerTab === 'voice') {
+      const isRec = !!(voiceRec && voiceRec.state === 'recording');
+      const recBtn = isRec
+        ? `<button type="button" class="btn btn-sm btn-coral btn-block" data-vact="stop-rec"><span class="voice-rec-dot"></span> إيقاف وحفظ (<span id="voiceRecSec" class="mono">1 ث</span>)</button>`
+        : `<button type="button" class="btn btn-sm btn-yellow btn-block" data-vact="start-rec">${ic('mic')} تسجيل ملاحظة صوتية (ص ${curPage})</button>`;
+      const listV = voiceList.length ? `<div class="voice-list">${voiceList.map(v => {
+        let u = voiceUrls.get(v.id);
+        if (!u && v.blob) { u = URL.createObjectURL(v.blob); voiceUrls.set(v.id, u); }
+        return `<div class="voice-card">
+          <div class="voice-top">
+            <button type="button" class="nb-page-chip" data-jump-page="${v.pageNum}">ص ${v.pageNum}</button>
+            <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.title)}</span>
+            <span class="mono" style="font-size:.74rem;color:var(--muted)">${v.durationSec}ث</span>
+            <button type="button" class="btn btn-sm btn-icon" data-vspd="${esc(v.id)}" title="سرعة التشغيل">1x</button>
+            <button type="button" class="btn btn-sm btn-icon btn-coral" data-vdel="${esc(v.id)}" aria-label="حذف التسجيل">${ic('trash-2')}</button>
+          </div>
+          <div class="voice-ctrl">${u ? `<audio controls preload="metadata" src="${u}" data-vaudio="${esc(v.id)}"></audio>` : ''}</div>
+        </div>`;
+      }).join('')}</div>` : `<div class="pdf-drawer-empty">لا توجد ملاحظات صوتية بعد.<br>سجّل شرح الدكتور أو ملخصك الصوتي وسيُثبّت أوفلاين على هذه الصفحة 🎙️</div>`;
+      bodyHtml = recBtn + listV;
     } else if (drawerTab === 'toc') {
       bodyHtml = (outlineItems && outlineItems.length)
         ? outlineItems.map(o => `
@@ -4077,19 +5711,68 @@ function openPdfViewer(l, blob) {
         <button type="button" class="btn btn-sm btn-icon" id="btnCloseDrawer" ${notes.length || bms.length || tapes.length ? '' : 'style="margin-inline-start:auto"'} aria-label="إغلاق الفهرس">${ic('x')}</button>
       </div>
       <div class="pdf-drawer-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="${drawerTab === 'grid'}" class="${drawerTab === 'grid' ? 'on' : ''}" data-dtab="grid">الصفحات</button>
         <button type="button" role="tab" aria-selected="${drawerTab === 'notes'}" class="${drawerTab === 'notes' ? 'on' : ''}" data-dtab="notes">ملاحظات <span class="mono">${notes.length}</span></button>
         <button type="button" role="tab" aria-selected="${drawerTab === 'tapes'}" class="${drawerTab === 'tapes' ? 'on' : ''}" data-dtab="tapes">شرائط <span class="mono">${tapes.length}</span></button>
+        <button type="button" role="tab" aria-selected="${drawerTab === 'voice'}" class="${drawerTab === 'voice' ? 'on' : ''}" data-dtab="voice">صوت <span class="mono">${voiceList.length}</span></button>
         <button type="button" role="tab" aria-selected="${drawerTab === 'bookmarks'}" class="${drawerTab === 'bookmarks' ? 'on' : ''}" data-dtab="bookmarks">إشارات <span class="mono">${bms.length}</span></button>
         ${(outlineItems && outlineItems.length) ? `<button type="button" role="tab" aria-selected="${drawerTab === 'toc'}" class="${drawerTab === 'toc' ? 'on' : ''}" data-dtab="toc">الفصول</button>` : ''}
       </div>
       <div class="pdf-drawer-body">${bodyHtml}</div>`;
     refreshIcons();
+    if (drawerTab === 'grid' && pdfDoc) {
+      const canvases = Array.from(pdfDrawer.querySelectorAll('canvas[data-grid-pg]'));
+      (async () => {
+        for (const cv of canvases) {
+          if (closed || !drawerOpen || drawerTab !== 'grid' || !cv.isConnected) return;
+          const pn = parseInt(cv.dataset.gridPg, 10);
+          try {
+            const pg = await pdfDoc.getPage(pn);
+            const unit = pageViewport(pg, 1);
+            const sc = 120 / Math.max(1, unit.width);
+            const vp = pageViewport(pg, sc);
+            cv.width = Math.max(1, Math.round(vp.width));
+            cv.height = Math.max(1, Math.round(vp.height));
+            const ctx = cv.getContext('2d', { alpha: false });
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, cv.width, cv.height);
+            await pg.render({ canvasContext: ctx, viewport: vp, background: '#ffffff' }).promise;
+            try { pg.cleanup(); } catch (e) {}
+          } catch (e) {}
+          await sleep(0);
+        }
+      })();
+    }
   }
 
-  pdfDrawer.addEventListener('click', e => {
+  pdfDrawer.addEventListener('click', async e => {
     if (e.target.closest('#btnCloseDrawer')) { toggleDrawer(false); return; }
     if (e.target.closest('#btnExportLecNotes')) {
       openNotesExportModal(s, [{ ...l, annotations: sanitizeAnnotations(annotations), bookmarks: Array.from(bookmarks) }]);
+      return;
+    }
+    const vact = e.target.closest('[data-vact]');
+    if (vact) {
+      if (vact.dataset.vact === 'start-rec') startVoiceRec();
+      else if (vact.dataset.vact === 'stop-rec') stopVoiceRec(true);
+      return;
+    }
+    const vdel = e.target.closest('[data-vdel]');
+    if (vdel && window.StudyEngine) {
+      await window.StudyEngine.deleteVoiceNote(vdel.dataset.vdel);
+      await loadVoiceList();
+      renderDrawer();
+      toast('تم حذف الملاحظة الصوتية.', 'info', 1800);
+      return;
+    }
+    const vspd = e.target.closest('[data-vspd]');
+    if (vspd) {
+      const au = pdfDrawer.querySelector(`audio[data-vaudio="${vspd.dataset.vspd}"]`);
+      if (au) {
+        const nextR = au.playbackRate === 1 ? 1.5 : (au.playbackRate === 1.5 ? 2 : 1);
+        au.playbackRate = nextR;
+        vspd.textContent = nextR + 'x';
+      }
       return;
     }
     const tabBtn = e.target.closest('[data-dtab]');
@@ -4975,14 +6658,15 @@ function openPdfViewer(l, blob) {
     const pageChanged = cur.lastPage !== curPage || cur.pages !== numPages;
     const hadDirtyAnn = dirtyAnn;
     const hadDirtyBm = dirtyBm;
-    if (!pageChanged && !hadDirtyAnn && !hadDirtyBm && !rotChanged) {
+    const needOpened = !openedStamped;
+    if (!pageChanged && !hadDirtyAnn && !hadDirtyBm && !rotChanged && !needOpened) {
       if (manual) toast('كل تعديلاتك محفوظة بالفعل ✔', 'success', 2000);
       return Promise.resolve();
     }
     const now = Date.now();
     const cleanAnn = sanitizeAnnotations(annotations);
     const cleanBm = sanitizeBookmarks(Array.from(bookmarks), numPages);
-    const rec = { ...cur, lastPage: curPage, pages: numPages, updatedAt: now };
+    const rec = { ...cur, lastPage: curPage, pages: numPages, lastOpenedAt: Math.max(Number(cur.lastOpenedAt) || 0, openTs), updatedAt: now };
     if (userRot) rec.rotation = userRot;
     else delete rec.rotation;
     if (pageChanged || rotChanged) rec.progressUpdatedAt = now;
@@ -4994,6 +6678,7 @@ function openPdfViewer(l, blob) {
     else delete rec.bookmarks;
     return dbPutLecture(rec, null).then(() => {
       state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+      openedStamped = true;
       if (hadDirtyAnn) dirtyAnn = false;
       if (hadDirtyBm) dirtyBm = false;
       if (rotChanged) dirtyRot = false;
@@ -5091,6 +6776,29 @@ function openPdfViewer(l, blob) {
       if (closed || gen !== generation || !p.wanted) { canvas.width = 0; canvas.height = 0; return; }
       p.el.insertBefore(canvas, p.el.firstChild);
       p.canvas = canvas; p.vp = vp; p.rendered = true;
+      if (p.n === 1 && (!thumbCaptured || dirtyRot)) {
+        thumbCaptured = true;
+        captureThumbFromCanvas(id, canvas);
+      }
+      // توليد بطاقات Image Occlusion تلقائياً لأي شرائط إخفاء موجودة على الصفحة
+      if (window.StudyEngine) {
+        const pageTapes = pageAnns(p.n).filter(x => x.t === 'tape');
+        if (pageTapes.length) {
+          (async () => {
+            let addedAny = false;
+            for (const tp of pageTapes) {
+              const cid = `occ_${id}_${tp.id}`;
+              if (!(state.cardsCache || []).some(c => c.id === cid)) {
+                const rec = await window.StudyEngine.upsertTapeOcclusionCard({
+                  lectureId: id, subjectId: l.subjectId, pageNum: p.n, tape: tp, srcCanvas: canvas
+                });
+                if (rec) addedAny = true;
+              }
+            }
+            if (addedAny) state.cardsCache = await window.StudyEngine.getAllCards();
+          })();
+        }
+      }
       drawPageAnnotations(p);
       renderPageTapes(p);
       renderPageNotes(p);
@@ -5370,6 +7078,20 @@ function openPdfViewer(l, blob) {
       eraseAt(p, nx, ny);
       return;
     }
+    if (tool === 'crop') {
+      e.preventDefault();
+      try { pageEl.setPointerCapture(e.pointerId); } catch (err) {}
+      if (cropOverlayEl) cropOverlayEl.remove();
+      cropOverlayEl = document.createElement('div');
+      cropOverlayEl.className = 'crop-box-live';
+      cropOverlayEl.style.left = (nx * 100) + '%';
+      cropOverlayEl.style.top = (ny * 100) + '%';
+      cropOverlayEl.style.width = '0%';
+      cropOverlayEl.style.height = '0%';
+      pageEl.appendChild(cropOverlayEl);
+      activeDraw = { mode: 'crop', p, pointerId: e.pointerId, x1: nx, y1: ny, x2: nx, y2: ny };
+      return;
+    }
 
     e.preventDefault();
     try { pageEl.setPointerCapture(e.pointerId); } catch (err) {}
@@ -5444,6 +7166,18 @@ function openPdfViewer(l, blob) {
     const [nx, ny] = normCoords(p.el, e);
     if (activeDraw.mode === 'eraser') {
       eraseAt(p, nx, ny);
+      return;
+    }
+    if (activeDraw.mode === 'crop') {
+      activeDraw.x2 = nx; activeDraw.y2 = ny;
+      if (cropOverlayEl) {
+        const ax = Math.min(activeDraw.x1, nx), bx = Math.max(activeDraw.x1, nx);
+        const ay = Math.min(activeDraw.y1, ny), by = Math.max(activeDraw.y1, ny);
+        cropOverlayEl.style.left = (ax * 100).toFixed(2) + '%';
+        cropOverlayEl.style.top = (ay * 100).toFixed(2) + '%';
+        cropOverlayEl.style.width = ((bx - ax) * 100).toFixed(2) + '%';
+        cropOverlayEl.style.height = ((by - ay) * 100).toFixed(2) + '%';
+      }
       return;
     }
     const r4 = v => Math.round(v * 10000) / 10000;
@@ -5521,6 +7255,62 @@ function openPdfViewer(l, blob) {
     activeDraw = null;
     try { d.p.el.releasePointerCapture(e.pointerId); } catch (err) {}
     if (d.mode === 'eraser') return;
+    if (d.mode === 'crop') {
+      if (cropOverlayEl) { cropOverlayEl.remove(); cropOverlayEl = null; }
+      if (cancelled || !d.p.canvas) return;
+      const ax = Math.min(d.x1, d.x2), bx = Math.max(d.x1, d.x2);
+      const ay = Math.min(d.y1, d.y2), by = Math.max(d.y1, d.y2);
+      if ((bx - ax) < 0.03 || (by - ay) < 0.03) return;
+      const cv = d.p.canvas;
+      const sx = Math.floor(ax * cv.width), sy = Math.floor(ay * cv.height);
+      const sw = Math.max(20, Math.floor((bx - ax) * cv.width));
+      const sh = Math.max(20, Math.floor((by - ay) * cv.height));
+      const out = document.createElement('canvas');
+      const sc = Math.min(1, 960 / sw);
+      out.width = Math.max(1, Math.round(sw * sc));
+      out.height = Math.max(1, Math.round(sh * sc));
+      const ctx = out.getContext('2d', { alpha: false });
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.drawImage(cv, sx, sy, sw, sh, 0, 0, out.width, out.height);
+      out.toBlob(async cropBlob => {
+        out.width = 0; out.height = 0;
+        if (!cropBlob) return;
+        setTool('pan');
+        const previewUrl = URL.createObjectURL(cropBlob);
+        const cm = openModal({
+          cls: 'modal-sm', stack: true,
+          onClose: () => URL.revokeObjectURL(previewUrl),
+          html: `
+            <div class="modal-head" style="background:var(--accent)">${ic('scissors')}<h2>لقطة مقصوصة من ص ${d.p.n}</h2>
+              <button type="button" class="btn btn-sm btn-icon" data-close aria-label="إغلاق">${ic('x')}</button></div>
+            <div class="modal-body">
+              <img src="${previewUrl}" alt="اللقطة المقصوصة" style="width:100%;max-height:220px;object-fit:contain;background:#fff;border:2px solid var(--border);border-radius:4px">
+              <label class="field"><span class="lbl">عنوان اللقطة (اختياري)</span>
+                <input class="input" id="cropCapInp" maxlength="120" placeholder="مثال: مخطط دورة العملية / قانون أوم" autocomplete="off"></label>
+              <div class="modal-foot">
+                <button type="button" class="btn btn-yellow grow" id="btnCropNb">${ic('notebook-pen')} حفظ في الدفتر</button>
+                <button type="button" class="btn btn-mint grow" id="btnCropCard">${ic('brain')} كبطاقة استذكار</button>
+              </div>
+            </div>`
+        });
+        cm.querySelector('#btnCropNb').addEventListener('click', async () => {
+          const cap = cm.querySelector('#cropCapInp').value.trim();
+          closeModal();
+          if (window.StudyEngine) {
+            await window.StudyEngine.addNotebookSnapshot(id, d.p.n, cropBlob, cap);
+            nbData = await window.StudyEngine.getNotebook(id);
+            await toggleNotebook(true);
+            toast('تم حفظ اللقطة في دفتر المحاضرة ✔', 'success', 2500);
+          }
+        });
+        cm.querySelector('#btnCropCard').addEventListener('click', () => {
+          closeModal();
+          openAddFlashcardModal(l.subjectId, id, d.p.n, cropBlob);
+        });
+      }, 'image/jpeg', 0.85);
+      return;
+    }
     if (cancelled) { drawPageAnnotations(d.p); return; }
     const it = d.item;
     if ((it.t === 'line' || it.t === 'rect') && Math.hypot(it.x2 - it.x1, it.y2 - it.y1) < 0.006) {
@@ -5542,9 +7332,14 @@ function openPdfViewer(l, blob) {
     const before = clonePageAnns(d.p.n);
     const after = before.concat([it]);
     commitPageChange(d.p.n, before, after);
+    if (it.t === 'tape' && window.StudyEngine && d.p.canvas) {
+      window.StudyEngine.upsertTapeOcclusionCard({
+        lectureId: id, subjectId: l.subjectId, pageNum: d.p.n, tape: it, srcCanvas: d.p.canvas
+      }).then(async () => { state.cardsCache = await window.StudyEngine.getAllCards(); });
+    }
     if (it.t === 'tape' && !shownFirstTapeHint && getAllTapesList().length === 1) {
       shownFirstTapeHint = true;
-      toast('تم وضع شريط الإخفاء ✔ بوضع القراءة اضغط عليه لكشفه، أو ابدأ «اختبار الحفظ» 🎯', 'info', 4200);
+      toast('تم وضع شريط الإخفاء وحفظه كبطاقة Image Occlusion في استوديو المراجعة ✔', 'info', 4200);
     }
   }
   const onWinPointerUp = e => finishPointer(e, false);
@@ -5605,9 +7400,7 @@ function openPdfViewer(l, blob) {
           toggleDrawer();
           break;
         case 'night': {
-          const nextOn = !scrollEl.classList.contains('pdf-night');
-          prefSet('pdf-night-pages', nextOn ? '1' : '0');
-          applyPdfNight(nextOn);
+          cyclePdfPaperTheme();
           break;
         }
         case 'more':
@@ -5635,15 +7428,16 @@ function openPdfViewer(l, blob) {
       case 'next': goTo(curPage + 1, 'smooth'); break;
       case 'zin': zoomBy(1.25); break;
       case 'zout': zoomBy(0.8); break;
-      case 'fit': fitWidth(); break;
+      case 'fit':
+        autoCropOn = false;
+        if (pdfCropMarginBtn) { pdfCropMarginBtn.classList.remove('btn-yellow'); pdfCropMarginBtn.setAttribute('aria-pressed', 'false'); }
+        fitWidth();
+        break;
+      case 'split-nb': toggleNotebook(); break;
+      case 'autocrop': toggleAutoCropMargins(); break;
       case 'rotate': rotatePdf(); break;
       case 'pomodoro': togglePomodoro(); break;
-      case 'night-pdf': {
-        const nextOn = !scrollEl.classList.contains('pdf-night');
-        prefSet('pdf-night-pages', nextOn ? '1' : '0');
-        applyPdfNight(nextOn);
-        break;
-      }
+      case 'night-pdf': cyclePdfPaperTheme(); break;
       case 'ann-size':
         sizeIdx = (sizeIdx + 1) % ANN_SIZES.length;
         prefSet('pdf-ann-size', String(sizeIdx));
@@ -5817,7 +7611,16 @@ function openPdfViewer(l, blob) {
     closed = true;
     exportCancelled = true;
     document.body.classList.remove('viewer-open');
-    clearTimeout(saveTimer); clearTimeout(resizeTimer); clearTimeout(searchTimer); clearTimeout(scrollIdleTimer); clearTimeout(idleTextTimer); clearTimeout(singleTapTimer); pageTextCache.clear();
+    clearTimeout(saveTimer); clearTimeout(resizeTimer); clearTimeout(searchTimer); clearTimeout(scrollIdleTimer); clearTimeout(idleTextTimer); clearTimeout(singleTapTimer); clearTimeout(nbSaveTimer); pageTextCache.clear();
+    if (cropOverlayEl) { cropOverlayEl.remove(); cropOverlayEl = null; }
+    stopVoiceRec(false);
+    voiceUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+    voiceUrls.clear();
+    nbSnapUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+    nbSnapUrls.clear();
+    if (nbOpen && window.StudyEngine) {
+      window.StudyEngine.saveNotebook(id, nbData.markdown, nbData.snapshots);
+    }
     commitPartialPomoFocus();
     stopPomoInterval();
     flush(false);
@@ -5884,6 +7687,23 @@ function openPdfViewer(l, blob) {
       pgInput.value = curPage;
       updateNav();
       updateIndexUI();
+      loadVoiceList();
+      touchTodayActivity();
+      if (opts && opts.autoRecall && getAllTapesList().length) {
+        setRecallMode(true);
+      }
+      if (opts && opts.searchQuery) {
+        toggleSearch(true);
+        pdfFindInput.value = opts.searchQuery;
+        setTimeout(() => runPdfSearch(opts.searchQuery), 160);
+      }
+      if (window.StudyEngine) {
+        window.StudyEngine.getIndexStats().then(st => {
+          if (!closed && pdfDoc && !st.indexedIds.has(id)) {
+            window.StudyEngine.extractTextFromPdfDoc(id, pdfDoc);
+          }
+        }).catch(() => {});
+      }
       try { scrollEl.focus({ preventScroll: true }); } catch (e) {}
       flush(false);
       if (curPage > 1) toast('نكمل من الصفحة ' + curPage + ' 📖', 'info', 2200);
@@ -5948,6 +7768,9 @@ function renameLecture(id) {
           <input class="input" name="title" maxlength="120" required value="${esc(l.name)}" autocomplete="off" autofocus></label>
         <label class="field"><span class="lbl">رقم أو وسم المحاضرة</span>
           <input class="input" name="tag" maxlength="30" value="${esc(l.tag || '')}" autocomplete="off"></label>
+        <label class="field"><span class="lbl">القسم / الفصل داخل المادة (اختياري)</span>
+          <input class="input" name="chapter" maxlength="40" list="chapEditSug" placeholder="مثال: نظري / عملي / ملخصات" value="${esc(l.chapter || '')}" autocomplete="off">
+          <datalist id="chapEditSug"><option value="نظري"><option value="عملي"><option value="ملخصات"><option value="أسئلة سنوات"></datalist></label>
         ${subs.length > 1 ? `<label class="field"><span class="lbl">المادة الدراسية (للنقل إلى مادة أخرى)</span>
           <select class="input" name="subjectId">${subOpts}</select></label>` : ''}
         <div class="modal-foot">
@@ -5963,8 +7786,10 @@ function renameLecture(id) {
     if (!name) { toast('اسم المحاضرة لا يمكن أن يكون فارغاً.', 'error'); return; }
     const nextSubjectId = (form.elements.subjectId && form.elements.subjectId.value) || l.subjectId;
     const moved = nextSubjectId !== l.subjectId;
+    const chapter = form.elements.chapter ? form.elements.chapter.value.trim().slice(0, 40) : '';
     const now = Date.now();
     const rec = { ...l, name, tag: form.elements.tag.value.trim(), subjectId: nextSubjectId, updatedAt: now, metaUpdatedAt: now };
+    if (chapter) rec.chapter = chapter; else delete rec.chapter;
     form.querySelector('[type=submit]').disabled = true;
     try {
       await dbPutLecture(rec, null);
@@ -6021,6 +7846,8 @@ async function toggleRead(id) {
   try {
     await dbPutLecture(rec, null);
     state.lectures = state.lectures.map(x => x.id === id ? rec : x);
+    haptic(12);
+    if (rec.read) touchTodayActivity();
     window.DriveSync && window.DriveSync.notifyChange();
     renderAll();
     toast(rec.read ? 'تم تعليم المحاضرة كمقروءة ✔' : 'أُعيدت المحاضرة إلى غير مقروءة.', 'success', 2200);
@@ -6182,8 +8009,48 @@ async function importBackup(file) {
    ===================================================================== */
 function bindEvents() {
   const fileInput = $('#fileInput'), importInput = $('#importInput'), search = $('#searchInput');
+  const closeAllMenus = () => {
+    $$('.more-menu:not([hidden])').forEach(menu => {
+      menu.hidden = true;
+      menu.style.top = '';
+      menu.style.left = '';
+    });
+    $$('[data-more-toggle][aria-expanded="true"]').forEach(btn => btn.setAttribute('aria-expanded', 'false'));
+  };
+  window.addEventListener('scroll', closeAllMenus, { passive: true });
+  window.addEventListener('resize', closeAllMenus, { passive: true });
 
   document.addEventListener('click', e => {
+    const moreBtn = e.target.closest('[data-more-toggle]');
+    if (moreBtn) {
+      e.stopPropagation();
+      const wrap = moreBtn.closest('.more-wrap');
+      const menu = wrap && wrap.querySelector('.more-menu');
+      const willOpen = menu ? menu.hidden : false;
+      closeAllMenus();
+      if (menu && willOpen) {
+        menu.hidden = false;
+        moreBtn.setAttribute('aria-expanded', 'true');
+        // تموضع ذكي نسبةً لحدود الشاشة حتى لا تُقصّ القائمة أبداً داخل البطاقة أو أسفل الشاشة
+        const br = moreBtn.getBoundingClientRect();
+        const mr = menu.getBoundingClientRect();
+        const pad = 8;
+        const bottomSafe = isMobileLayout() ? 72 : 12;
+        let top = br.bottom + 6;
+        if (top + mr.height > window.innerHeight - bottomSafe) {
+          top = Math.max(pad, br.top - mr.height - 6);
+        }
+        let left = br.left;
+        if (left + mr.width > window.innerWidth - pad) {
+          left = window.innerWidth - mr.width - pad;
+        }
+        if (left < pad) left = pad;
+        menu.style.top = Math.round(top) + 'px';
+        menu.style.left = Math.round(left) + 'px';
+      }
+      return;
+    }
+    closeAllMenus();
     if (e.target.closest('[data-stop]')) return;
     if (state.selectMode) {
       const selCard = e.target.closest('.lec.selectable');
@@ -6242,6 +8109,122 @@ function bindEvents() {
     const id = t.dataset.id, a = t.dataset.action;
     switch (a) {
       case 'open-sidebar': toggleSidebar(); break;
+      case 'open-cmdk': openCommandPalette(); break;
+      case 'open-focus': openFocusStudioModal(); break;
+      case 'open-exam-plan': openExamPlannerModal(id || ''); break;
+      case 'rebalance-plan':
+        if (window.StudyEngine) {
+          window.StudyEngine.rebalanceAllPlans();
+          renderMain();
+          toast('تمت إعادة توزيع خطة الامتحانات على الأيام المتبقية ✔', 'success', 2800);
+        }
+        break;
+      case 'toggle-plan-task': {
+        const subId = t.dataset.sub;
+        const lid = t.dataset.lid;
+        if (window.StudyEngine && subId && id) {
+          window.StudyEngine.togglePlanTask(subId, id);
+          if (lid) {
+            const lec = state.lectures.find(x => x.id === lid);
+            if (lec && !lec.read) toggleRead(lid);
+            else renderMain();
+          } else {
+            renderMain();
+          }
+        }
+        break;
+      }
+      case 'exam-sheet':
+        if (window.StudyEngine && id) window.StudyEngine.generateExamCheatSheet(id);
+        break;
+      case 'index-pdfs': runFullLibraryIndexing(); break;
+      case 'view-page':
+        viewLecture(id, { gotoPage: parseInt(t.dataset.page, 10) || 1, searchQuery: t.dataset.q || '' });
+        break;
+      case 'set-semester':
+        state.semester = t.dataset.value || 'all';
+        prefSet('pdf-semester-v1', state.semester);
+        renderMain();
+        break;
+      case 'toggle-chap': {
+        const ck = t.dataset.key;
+        if (ck) {
+          if (state.collapsedChaps.has(ck)) state.collapsedChaps.delete(ck);
+          else state.collapsedChaps.add(ck);
+          renderMain();
+        }
+        break;
+      }
+      case 'add-card': openAddFlashcardModal(id || ''); break;
+      case 'export-anki':
+        if (window.StudyEngine) window.StudyEngine.exportAnkiTsv(state.reviewDeck === 'all' ? null : state.reviewDeck);
+        break;
+      case 'set-review-deck':
+        state.reviewDeck = t.dataset.value || 'all';
+        state.fcSession = null;
+        renderMain();
+        break;
+      case 'start-fc-session': {
+        const deckSub = state.reviewDeck === 'all' ? null : state.reviewDeck;
+        const pool = (state.cardsCache || []).filter(c => !deckSub || c.subjectId === deckSub);
+        const nowTs = Date.now();
+        const due = pool.filter(c => !c.nextReviewAt || c.nextReviewAt <= nowTs);
+        const queue = (due.length ? due : pool).map(c => c.id);
+        if (!queue.length) { toast('لا توجد بطاقات في هذه المجموعة بعد.', 'info'); break; }
+        state.fcSession = { queue, idx: 0, revealed: false };
+        renderMain();
+        break;
+      }
+      case 'end-fc-session':
+        state.fcSession = null;
+        renderMain();
+        break;
+      case 'fc-reveal':
+        if (state.fcSession) { state.fcSession.revealed = true; renderMain(); }
+        break;
+      case 'fc-rate': {
+        const qVal = parseInt(t.dataset.q, 10) || 3;
+        if (window.StudyEngine && id) {
+          window.StudyEngine.rateCard(id, qVal).then(async () => {
+            state.cardsCache = await window.StudyEngine.getAllCards();
+            haptic(10);
+            if (state.fcSession) {
+              if (qVal === 1) state.fcSession.queue.push(id); // إعادة البطاقة في نهاية الجلسة
+              state.fcSession.idx++;
+              state.fcSession.revealed = false;
+            }
+            renderAll();
+          });
+        }
+        break;
+      }
+      case 'delete-card':
+        if (window.StudyEngine && id) {
+          window.StudyEngine.deleteCard(id).then(async () => {
+            state.cardsCache = await window.StudyEngine.getAllCards();
+            if (state.fcSession) {
+              state.fcSession.queue = state.fcSession.queue.filter(x => x !== id);
+              state.fcSession.revealed = false;
+            }
+            renderAll();
+            toast('تم حذف البطاقة.', 'success', 2000);
+          });
+        }
+        break;
+      case 'demo-subject': createDemoSubject(); break;
+      case 'review-lecture': viewLecture(id, { autoRecall: true }); break;
+      case 'set-view-mode':
+        state.viewMode = t.dataset.value === 'list' ? 'list' : 'grid';
+        prefSet('pdf-view-mode-v1', state.viewMode);
+        renderMain();
+        break;
+      case 'set-accent':
+        applyAccent(t.dataset.value, true);
+        renderMain();
+        break;
+      case 'sync-now-me':
+        window.DriveSync && window.DriveSync.syncNow({ interactive: true, silent: false });
+        break;
       case 'skip-main': { e.preventDefault(); const mv = $('#view'); if (mv) mv.focus(); break; }
       case 'toggle-select-mode': state.selectMode = !state.selectMode; state.selected.clear(); renderMain(); break;
       case 'select-all': {
@@ -6256,7 +8239,7 @@ function bindEvents() {
       case 'bulk-move': if (state.selected.size) bulkMoveDialog(); break;
       case 'bulk-delete': bulkDelete(); break;
       case 'close-sidebar': closeSidebar(); break;
-      case 'add-subject': closeSidebar(); openSubjectForm(null); break;
+      case 'add-subject': if (isMobileLayout()) closeSidebar(); openSubjectForm(null); break;
       case 'edit-subject': openSubjectForm(subjectById(id)); break;
       case 'delete-subject': deleteSubject(id); break;
       case 'view': viewLecture(id); break;
@@ -6265,7 +8248,7 @@ function bindEvents() {
       case 'delete': deleteLecture(id); break;
       case 'toggle-read': toggleRead(id); break;
       case 'pick-files': fileInput.click(); break;
-      case 'export': closeSidebar(); exportBackup(); break;
+      case 'export': if (isMobileLayout()) closeSidebar(); exportBackup(); break;
       case 'export-notes': {
         const sj = subjectById(id);
         if (sj) openNotesExportModal(sj, state.lectures.filter(x => x.subjectId === id));
@@ -6277,7 +8260,7 @@ function bindEvents() {
       case 'users-info': syncUsersCounter(true); break;
       case 'cloud': window.DriveSync && window.DriveSync.openPanel(); break;
       case 'dismiss-ios': dismissIOSBanner(); break;
-      case 'import': closeSidebar(); importInput.click(); break;
+      case 'import': if (isMobileLayout()) closeSidebar(); importInput.click(); break;
       case 'set-filter': state.filter = t.dataset.value; renderMain(); break;
       case 'set-scope': state.scope = t.dataset.value; renderMain(); break;
       case 'reset-filters': state.filter = 'all'; state.query = ''; search.value = ''; renderMain(); break;
@@ -6286,17 +8269,44 @@ function bindEvents() {
     }
   });
   document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (!current) openCommandPalette();
+      return;
+    }
+    // اختصارات لوحة المفاتيح لاستوديو البطاقات (Space للكشف، 1-4 لتقييم SM-2)
+    if (!current && state.route.name === 'review' && state.fcSession) {
+      const tagN = e.target && e.target.tagName;
+      if (tagN !== 'INPUT' && tagN !== 'TEXTAREA' && tagN !== 'SELECT') {
+        if (e.code === 'Space' && !state.fcSession.revealed) {
+          e.preventDefault();
+          state.fcSession.revealed = true;
+          renderMain();
+          return;
+        }
+        if (state.fcSession.revealed && ['1', '2', '3', '4'].includes(e.key)) {
+          const btn = $(`#fcStage [data-action="fc-rate"][data-q="${e.key}"]`);
+          if (btn) { e.preventDefault(); btn.click(); return; }
+        }
+      }
+    }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'dropzone') { e.preventDefault(); fileInput.click(); }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('sch-ticket')) { e.preventDefault(); e.target.click(); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && (e.target.classList.contains('sch-ticket') || e.target.classList.contains('lec-thumb') || e.target.classList.contains('today-hero-thumb'))) {
+      e.preventDefault(); e.target.click();
+    }
     if (e.key === 'Escape') {
+      closeAllMenus();
       if (current && current.handleEscape && current.handleEscape()) return;
       if (current && !current.locked) closeModal();
-      else if (!current) closeSidebar();
+      else if (!current && isMobileLayout()) closeSidebar();
     }
   });
-  $('#subjectList').addEventListener('click', e => { if (e.target.closest('a')) closeSidebar(); });
-  $('#navHome').addEventListener('click', closeSidebar);
-  const navSchEl = $('#navSchedule'); if (navSchEl) navSchEl.addEventListener('click', closeSidebar);
+  const closeMobOnly = () => { if (isMobileLayout()) closeSidebar(); };
+  $('#subjectList').addEventListener('click', e => { if (e.target.closest('a')) closeMobOnly(); });
+  ['#navHome', '#navLibrary', '#navSchedule', '#navReview', '#navMe'].forEach(sel => {
+    const el = $(sel);
+    if (el) el.addEventListener('click', closeMobOnly);
+  });
   document.addEventListener('change', e => {
     if (e.target.id === 'sortSelect') { state.sort = e.target.value; renderMain(); }
   });
@@ -6327,41 +8337,82 @@ function bindEvents() {
     timer = setTimeout(() => { state.query = search.value.trim(); renderMain(); }, 140);
   });
 
-  // السحب والإفلات
-  const clearDz = () => $$('.dropzone').forEach(x => x.classList.remove('dragover'));
-  document.addEventListener('dragover', e => {
+  // السحب والإفلات على كامل الشاشة (طبقة Drag Overlay ذكية)
+  const dropOverlay = $('#dropOverlay');
+  const dropOverlaySub = $('#dropOverlaySub');
+  let dragDepth = 0;
+  const hasDragFiles = e => !!(e.dataTransfer && e.dataTransfer.types && Array.from(e.dataTransfer.types).includes('Files'));
+  const showDropOverlay = () => {
+    if (!dropOverlay || current) return;
+    if (dropOverlaySub) {
+      const sj = state.route.name === 'subject' ? subjectById(state.route.id) : null;
+      dropOverlaySub.textContent = sj
+        ? `سيتم إضافتها مباشرة إلى مادة «${sj.name}»`
+        : 'اختر المادة لإضافة ملفات PDF إليها';
+    }
+    dropOverlay.hidden = false;
+  };
+  const hideDropOverlay = () => {
+    dragDepth = 0;
+    if (dropOverlay) dropOverlay.hidden = true;
+    $$('.dropzone').forEach(x => x.classList.remove('dragover'));
+  };
+  document.addEventListener('dragenter', e => {
+    if (!hasDragFiles(e)) return;
     e.preventDefault();
-    const z = e.target.closest && e.target.closest('.dropzone');
-    $$('.dropzone').forEach(x => x.classList.toggle('dragover', x === z));
-    if (e.dataTransfer) e.dataTransfer.dropEffect = z ? 'copy' : 'none';
+    dragDepth++;
+    showDropOverlay();
   });
-  document.addEventListener('dragleave', e => { if (!e.relatedTarget) clearDz(); });
+  document.addEventListener('dragover', e => {
+    if (!hasDragFiles(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  });
+  document.addEventListener('dragleave', e => {
+    if (!hasDragFiles(e)) return;
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (dragDepth === 0 || !e.relatedTarget) hideDropOverlay();
+  });
   document.addEventListener('drop', e => {
-    e.preventDefault(); clearDz();
-    const z = e.target.closest && e.target.closest('.dropzone');
-    if (z && state.route.name === 'subject' && e.dataTransfer) handleFiles(Array.from(e.dataTransfer.files || []), state.route.id);
+    const hadOverlay = dropOverlay && !dropOverlay.hidden;
+    hideDropOverlay();
+    if (!hasDragFiles(e)) return;
+    e.preventDefault();
+    const files = Array.from((e.dataTransfer && e.dataTransfer.files) || []);
+    if (!files.length || current) return;
+    if (state.route.name === 'subject' && subjectById(state.route.id)) {
+      handleFiles(files, state.route.id);
+    } else if (hadOverlay) {
+      receiveIncomingFiles(files);
+    }
   });
 
   window.addEventListener('hashchange', () => {
-    state.route = parseHash();
-    state.query = ''; search.value = ''; state.scope = 'current'; state.filter = 'all';
-    state.selectMode = false; state.selected.clear();
-    closeSidebar();
-    renderAll();
-    handleScheduleShareInRoute();
+    withViewTransition(() => {
+      state.route = parseHash();
+      state.query = ''; search.value = ''; state.scope = 'current'; state.filter = 'all';
+      state.selectMode = false; state.selected.clear();
+      if (isMobileLayout()) closeSidebar();
+      renderAll();
+      handleScheduleShareInRoute();
+    });
     window.scrollTo(0, 0);
   });
   window.addEventListener('resize', () => {
-  const wasDeskOpen = $('.app').classList.contains('sidebar-open');
-  const wasMobOpen = $('#sidebar').classList.contains('open');
-  if (isMobileLayout()) {
-    if (wasDeskOpen) { $('.app').classList.remove('sidebar-open'); $('#sidebar').classList.add('open'); }
-  } else {
-    if (wasMobOpen) { $('#sidebar').classList.remove('open'); $('.app').classList.add('sidebar-open'); }
-    $('#backdrop').classList.remove('show');
-  }
-  syncSidebarA11y();
-});
+    if (isMobileLayout()) {
+      $('.app').classList.remove('sidebar-open');
+      $('#sidebar').classList.remove('open');
+      $('#backdrop').classList.remove('show');
+    } else {
+      const wasMobOpen = $('#sidebar').classList.contains('open');
+      $('#sidebar').classList.remove('open');
+      $('#backdrop').classList.remove('show');
+      if (wasMobOpen || (prefGet('pdf-sidebar-desk') !== '0' && window.innerWidth >= 1024)) {
+        $('.app').classList.add('sidebar-open');
+      }
+    }
+    syncSidebarA11y();
+  });
 
   // سحب القائمة الجانبية نحو اليمين لإغلاقها في الموبايل
   let swipeX = null, swipeY = null;
@@ -6492,40 +8543,58 @@ async function initDB() {
 window.__PDF_APP__ = {
   state, dbPutSubjects, dbPutLecture, dbDeleteLecture, dbDeleteSubject, dbGetFile, dbGetAllFileKeys,
   loadAll, renderAll, refreshEstimate, toast, openModal, closeModal, confirmDialog,
-  esc, ic, refreshIcons, formatSize, formatDate, requireDB,
+  esc, ic, refreshIcons, formatSize, formatDate, requireDB, loadPdfJs, saveBlobAs,
   safeColor, sanitizeAnnotations, sanitizeBookmarks,
-  saveSchedule, sanitizeSchedule, defaultSchedule, SCH_KEY
+  saveSchedule, sanitizeSchedule, defaultSchedule, SCH_KEY,
+  getSrsBundle, applySyncedSrsBundle, getStudyBundle, applySyncedStudyBundle,
+  addStudyMinutes, touchTodayActivity, recordTapeReview, getLectureTapeStats, getStudyMinutes
 };
+
+function applyAccent(accentId, persist) {
+  const valid = ACCENT_THEMES.find(a => a.id === accentId) || ACCENT_THEMES[0];
+  if (valid.id === 'pink') delete document.documentElement.dataset.accent;
+  else document.documentElement.dataset.accent = valid.id;
+  if (persist) prefSet('pdf-accent-v1', valid.id);
+  if (document.documentElement.dataset.theme !== 'dark') {
+    const meta = $('#metaThemeColor');
+    if (meta) meta.setAttribute('content', valid.hex);
+  }
+}
 
 function applyTheme(theme, persist) {
   const dark = theme === 'dark';
   if (dark) document.documentElement.dataset.theme = 'dark';
   else delete document.documentElement.dataset.theme;
   if (persist) prefSet('pdf-theme', dark ? 'dark' : 'light');
+  const curAcc = ACCENT_THEMES.find(a => a.id === (document.documentElement.dataset.accent || 'pink')) || ACCENT_THEMES[0];
   const meta = $('#metaThemeColor');
-  if (meta) meta.setAttribute('content', dark ? '#0E131D' : '#FFDE00');
+  if (meta) meta.setAttribute('content', dark ? '#262130' : curAcc.hex);
   const btn = $('#themeBtn');
   if (btn) {
-    btn.classList.toggle('btn-yellow', dark);
+    btn.classList.toggle('btn-accent', dark);
     btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
-    const lbl = dark ? 'التبديل إلى الوضع الفاتح' : 'تفعيل الوضع الليلي';
+    const lbl = dark ? 'التبديل إلى الوضع الفاتح' : 'تفعيل الوضع الليلي (بنفسجي دخاني)';
     btn.setAttribute('aria-label', lbl);
     btn.title = lbl;
     btn.innerHTML = ic(dark ? 'sun' : 'moon');
     refreshIcons();
   }
+  if (state.route && state.route.name === 'me') renderMain();
 }
 function toggleTheme() {
   const nextDark = document.documentElement.dataset.theme !== 'dark';
   applyTheme(nextDark ? 'dark' : 'light', true);
 }
 function initTheme() {
+  applyAccent(prefGet('pdf-accent-v1') || 'pink', false);
   const saved = prefGet('pdf-theme');
   const preferDark = saved === 'dark' || (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
   applyTheme(preferDark ? 'dark' : 'light', false);
   window.addEventListener('storage', e => {
     if (e.key === 'pdf-theme') applyTheme(e.newValue === 'dark' ? 'dark' : 'light', false);
+    if (e.key === 'pdf-accent-v1') { applyAccent(e.newValue || 'pink', false); if (state.route.name === 'me') renderMain(); }
     if (e.key === SCH_KEY) { state.schedule = loadScheduleFromStorage(); renderAll(); }
+    if (e.key === TAPE_SRS_KEY || e.key === STUDY_LOG_KEY || e.key === STUDY_DAYS_KEY) renderAll();
   });
 }
 
@@ -6620,7 +8689,7 @@ function initUsersCounter() {
 
 initTheme();
 bindEvents();
-syncSidebarA11y();
+initDesktopSidebar();
 initPWA();
 initUsersCounter();
 /* =====================================================================

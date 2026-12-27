@@ -1,0 +1,85 @@
+/* =====================================================================
+   Design Tokens — مكتبة المحاضرات V4 (البوب العصري × بنفسجي دخاني)
+   Neo-Brutalism محترف بتناسق كامل بين الوضع الفاتح والوضع الغامق
+   ===================================================================== */
+:root{
+  /* مسافات بمقياس 4px */
+  --sp-1:4px;
+  --sp-2:8px;
+  --sp-3:12px;
+  --sp-4:16px;
+  --sp-5:20px;
+  --sp-6:24px;
+  --sp-7:32px;
+  --sp-8:48px;
+
+  /* زوايا Neo-Brutalist مصقولة */
+  --r-xs:3px;
+  --r-sm:6px;
+  --r-md:8px;
+
+  /* مستويات الارتفاع (Neo-Brutalism 2.0) */
+  --bw-0:1.5px;
+  --bw-1:2.5px;
+  --bw-2:3px;
+  --sh-0:none;
+  --sh-1:4px 4px 0 var(--shadow);
+  --sh-1-hover:2px 2px 0 var(--shadow);
+  --sh-2:6px 6px 0 var(--shadow);
+  --sh-2-hover:3px 3px 0 var(--shadow);
+
+  /* لون التمييز الافتراضي: فلامنجو البوب العصري (Gumroad Pink) */
+  --accent:#FF90E8;
+  --accent-soft:#FFE4F9;
+  --accent-ink:#141414;
+  --accent-ring:#141414;
+  --secondary:#D4FF33;
+  --secondary-ink:#141414;
+  --cobalt:#3870FF;
+  --cobalt-ink:#FFFFFF;
+
+  /* سطوح ونصوص دلالية — فاتح (Gallery Stone) */
+  --surface-1:#FFFFFF;
+  --surface-3:#DDD8CD;
+  --border-soft:rgba(20,20,20,.16);
+  --text-1:var(--ink);
+  --text-2:var(--muted);
+  --text-3:#6B6B76;
+
+  /* طبقات z-index موحدة */
+  --z-topbar:30;
+  --z-bnav:34;
+  --z-backdrop:38;
+  --z-sidebar:42;
+  --z-menu:60;
+  --z-drop:95;
+  --z-modal:100;
+  --z-toast:200;
+}
+
+/* الوضع الغامق: بنفسجي دخاني (Dusty Plum) — خلفية متوسطة العمق مريحة للعين */
+:root[data-theme="dark"]{
+  --accent:#F79CE6;
+  --accent-soft:#46314D;
+  --accent-ink:#1D1726;
+  --accent-ring:#F79CE6;
+  --secondary:#CFF25C;
+  --secondary-ink:#1D1726;
+  --cobalt:#75A3FF;
+  --cobalt-ink:#131826;
+  --surface-1:#322C40;
+  --surface-3:#4B425E;
+  --border-soft:rgba(194,185,212,.22);
+  --text-3:#9F94B5;
+}
+
+/* ألوان التمييز البديلة من تبويب «أنا» (متناسقة مع الفاتح والبنفسجي الدخاني) */
+:root[data-accent="lime"]{--accent:#D4FF33;--accent-soft:#F2FFC2;--accent-ink:#141414;--hero-bg:#D4FF33;--side-head-bg:#D4FF33;--progress-fill:#B9E81C}
+:root[data-accent="cobalt"]{--accent:#3870FF;--accent-soft:#DCE7FF;--accent-ink:#FFFFFF;--hero-bg:#3870FF;--side-head-bg:#3870FF;--progress-fill:#3870FF}
+:root[data-accent="peach"]{--accent:#FF8A3D;--accent-soft:#FFE5D3;--accent-ink:#141414;--hero-bg:#FF8A3D;--side-head-bg:#FF8A3D;--progress-fill:#FF8A3D}
+:root[data-accent="lavender"]{--accent:#C084FC;--accent-soft:#F1E3FF;--accent-ink:#141414;--hero-bg:#C084FC;--side-head-bg:#C084FC;--progress-fill:#C084FC}
+
+:root[data-theme="dark"][data-accent="lime"]{--accent:#CFF25C;--accent-soft:#39432C;--accent-ink:#1D1726;--accent-ring:#CFF25C;--hero-bg:#39432C;--side-head-bg:#3A4A28;--progress-fill:#CFF25C}
+:root[data-theme="dark"][data-accent="cobalt"]{--accent:#75A3FF;--accent-soft:#2D3856;--accent-ink:#131826;--accent-ring:#75A3FF;--hero-bg:#2B4170;--side-head-bg:#2B4170;--progress-fill:#75A3FF}
+:root[data-theme="dark"][data-accent="peach"]{--accent:#FDBA74;--accent-soft:#4B352D;--accent-ink:#1D1726;--accent-ring:#FDBA74;--hero-bg:#593529;--side-head-bg:#593529;--progress-fill:#FDBA74}
+:root[data-theme="dark"][data-accent="lavender"]{--accent:#C4A7FF;--accent-soft:#413158;--accent-ink:#1D1726;--accent-ring:#C4A7FF;--hero-bg:#483269;--side-head-bg:#483269;--progress-fill:#C4A7FF}

@@ -3,23 +3,23 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" id="metaThemeColor" content="#FFDE00">
+<meta name="theme-color" id="metaThemeColor" content="#FF90E8">
 <meta name="color-scheme" content="light dark">
-<meta name="description" content="نظّم محاضرات الجامعة (PDF) حسب المواد واقرأها مباشرة. يعمل بدون إنترنت وتبقى ملفاتك على جهازك.">
+<meta name="description" content="مساحة دراسة جامعية متكاملة (PWA) لتنظيم محاضرات PDF، البحث العميق داخل كل الملفات، البطاقات التفاعلية، المخطّط الذكي للامتحانات، والعمل بدون إنترنت.">
 <meta name="application-name" content="محاضراتي">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="محاضراتي">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="./manifest.json">
-<title>مكتبة المحاضرات | إدارة ملفات PDF الجامعية</title>
+<title>مكتبة المحاضرات | استوديو الدراسة الجامعية PDF</title>
 <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_AR">
-<meta property="og:title" content="مكتبة المحاضرات | إدارة ملفات PDF الجامعية">
-<meta property="og:description" content="نظّم محاضرات الجامعة (PDF) حسب المواد، اقرأها مباشرة، وتابع تقدمك. يعمل بدون إنترنت.">
+<meta property="og:title" content="مكتبة المحاضرات | استوديو الدراسة الجامعية PDF">
+<meta property="og:description" content="نظّم محاضرات الجامعة (PDF)، ابحث داخل كل الملفات أوفلاين، راجع بالبطاقات المرئية، وخطّط لامتحاناتك بذكاء.">
 <meta property="og:image" content="https://ei-baqer.github.io/PDF-controler/assets/banner.png">
 <meta name="twitter:card" content="summary_large_image">
 <!-- خطوط Cairo و JetBrains Mono (نسخ محلية من Google Fonts لتعمل أوفلاين) -->
@@ -33,28 +33,43 @@
     if (preferDark) {
       document.documentElement.dataset.theme = 'dark';
       var m = document.getElementById('metaThemeColor');
-      if (m) m.setAttribute('content', '#0E131D');
+      if (m) m.setAttribute('content', '#262130');
+    }
+    var acc = localStorage.getItem('pdf-accent-v1');
+    if (acc && /^(lime|cobalt|peach|lavender)$/.test(acc)) {
+      document.documentElement.dataset.accent = acc;
     }
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./css/app.css?v=45">
+<link rel="stylesheet" href="./css/app.css?v=49">
+<link rel="stylesheet" href="./css/tokens.css?v=49">
+<link rel="stylesheet" href="./css/v3.css?v=49">
 </head>
 <body>
-<noscript><div style="padding:2rem;font-weight:900;background:#FF5E5B;border-bottom:3px solid #000">يلزم تفعيل JavaScript لتشغيل هذا التطبيق.</div></noscript>
+<noscript><div style="padding:2rem;font-weight:900;background:#FF6B6B;border-bottom:3px solid #141414">يلزم تفعيل JavaScript لتشغيل هذا التطبيق.</div></noscript>
 
 <a class="skip-link" href="#view" data-action="skip-main">تخطي إلى المحتوى الرئيسي</a>
 <div class="app">
-  <aside class="sidebar" id="sidebar" aria-label="قائمة المواد">
+  <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية والمواد">
     <div class="side-head">
       <div class="logo" aria-hidden="true">📚</div>
-      <div class="brand">مكتبة المحاضرات<small>PDF • RTL • Offline</small></div>
-      <button class="btn btn-sm btn-icon side-close" data-action="close-sidebar" aria-label="إغلاق القائمة"><i data-lucide="x" class="ic"></i></button>
+      <div class="brand">مكتبة المحاضرات<small>V4 • Study Studio</small></div>
+      <button type="button" class="btn btn-sm btn-icon side-close" data-action="close-sidebar" aria-label="إغلاق القائمة"><i data-lucide="x" class="ic"></i></button>
     </div>
     <div class="side-body">
-      <a href="#/" id="navHome" class="btn btn-block btn-lg btn-yellow" style="justify-content:flex-start"><i data-lucide="home" class="ic"></i> الصفحة الرئيسية</a>
-      <a href="#/schedule" id="navSchedule" class="btn btn-block btn-lg btn-mint" style="justify-content:flex-start"><i data-lucide="calendar" class="ic"></i> <span>الجدول الدراسي</span><span class="badge mono" id="sideTodayBadge" style="margin-inline-start:auto" hidden>0</span></a>
-      <button class="btn btn-block btn-lg btn-coral" data-action="add-subject"><i data-lucide="plus" class="ic"></i> مادة جديدة</button>
+      <nav class="side-nav" aria-label="الأقسام الرئيسية">
+        <a href="#/" id="navHome" class="side-link"><i data-lucide="sparkles" class="ic"></i><span>اليوم</span></a>
+        <a href="#/library" id="navLibrary" class="side-link"><i data-lucide="library" class="ic"></i><span>المكتبة</span></a>
+        <a href="#/schedule" id="navSchedule" class="side-link"><i data-lucide="calendar" class="ic"></i><span>الجدول الدراسي</span><span class="sl-badge mono" id="sideTodayBadge" hidden>0</span></a>
+        <a href="#/review" id="navReview" class="side-link"><i data-lucide="brain" class="ic"></i><span>استوديو المراجعة</span><span class="sl-badge is-due mono" id="sideRevBadge" hidden>0</span></a>
+        <a href="#/me" id="navMe" class="side-link"><i data-lucide="user" class="ic"></i><span>أنا والإعدادات</span></a>
+      </nav>
+      <div class="side-quick-row">
+        <button type="button" class="btn btn-sm btn-yellow grow" data-action="open-focus"><i data-lucide="headphones" class="ic"></i> غرفة التركيز</button>
+        <button type="button" class="btn btn-sm btn-accent grow" data-action="add-subject"><i data-lucide="plus" class="ic"></i> مادة جديدة</button>
+      </div>
+      <hr class="side-div">
       <div class="side-title"><span>المواد الدراسية</span><span class="badge mono" id="subjCountBadge">0</span></div>
       <nav class="side-list" id="subjectList" aria-label="المواد"></nav>
     </div>
@@ -64,34 +79,53 @@
         <div class="progress meter" role="progressbar" aria-label="استهلاك مساحة التخزين" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storageMeter"><i id="storageBar" style="width:0%"></i></div>
         <div class="storage-lines" id="storageLines"></div>
       </div>
-      <button class="btn btn-sm btn-mint btn-block" data-action="export"><i data-lucide="download" class="ic"></i> تصدير نسخة كاملة</button>
-      <button class="btn btn-sm btn-purple btn-block" data-action="import"><i data-lucide="upload" class="ic"></i> استيراد (نسخة كاملة أو مادة)</button>
-      <button class="btn btn-sm btn-block users-badge" id="usersBadge" data-action="users-info" hidden aria-label="عدد مستخدمي التطبيق" title="إجمالي المستخدمين — اضغط للتحديث"><span class="u-dot" aria-hidden="true"></span><i data-lucide="users" class="ic"></i><span>عدد المستخدمين:</span><span class="mono" id="usersCount">0</span></button>
-      <a class="btn btn-sm btn-block" href="./privacy.html" target="_blank" rel="noopener"><i data-lucide="shield-check" class="ic"></i> سياسة الخصوصية</a>
+      <button type="button" class="btn btn-sm btn-block users-badge" id="usersBadge" data-action="users-info" hidden aria-label="عدد مستخدمي التطبيق" title="إجمالي المستخدمين — اضغط للتحديث"><span class="u-dot" aria-hidden="true"></span><i data-lucide="users" class="ic"></i><span>عدد المستخدمين:</span><span class="mono" id="usersCount">0</span></button>
     </div>
   </aside>
   <div class="backdrop" id="backdrop" data-action="close-sidebar" aria-hidden="true"></div>
 
   <div class="main">
     <header class="topbar">
-      <button class="btn btn-icon btn-yellow menu-btn" data-action="open-sidebar" aria-label="فتح القائمة" aria-controls="sidebar" aria-expanded="false"><i data-lucide="menu" class="ic"></i></button>
-      <div class="search">
+      <button type="button" class="btn btn-icon btn-accent menu-btn" data-action="open-sidebar" aria-label="فتح أو طي القائمة" aria-controls="sidebar" aria-expanded="false"><i data-lucide="panel-right" class="ic"></i></button>
+      <div class="search" id="searchBox">
         <i data-lucide="search" class="ic"></i>
-        <input id="searchInput" class="input" type="search" placeholder="ابحث عن محاضرة بالاسم أو الوسم…" autocomplete="off" aria-label="بحث عن المحاضرات">
-        <button class="btn clear" data-action="clear-search" id="clearSearch" aria-label="مسح البحث" hidden><i data-lucide="x" class="ic"></i></button>
+        <input id="searchInput" class="input" type="search" placeholder="ابحث في المحاضرات ومحتوى الـ PDFs…" autocomplete="off" aria-label="بحث عن المحاضرات ومحتوى الـ PDF">
+        <button type="button" class="cmdk-kbd" id="cmdkTrigger" data-action="open-cmdk" title="لوحة الأوامر والبحث العميق (Ctrl+K)" aria-label="فتح لوحة الأوامر السريعة">Ctrl K</button>
+        <button type="button" class="btn clear" data-action="clear-search" id="clearSearch" aria-label="مسح البحث" hidden><i data-lucide="x" class="ic"></i></button>
       </div>
       <div class="seg" id="scopeSeg" role="group" aria-label="نطاق البحث" hidden>
-        <button data-action="set-scope" data-value="current" class="on">هذه المادة</button>
-        <button data-action="set-scope" data-value="all">كل المواد</button>
+        <button type="button" data-action="set-scope" data-value="current" class="on">هذه المادة</button>
+        <button type="button" data-action="set-scope" data-value="all">كل المواد</button>
       </div>
-      <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> بدون اتصال</span></span>
-      <button class="btn btn-icon theme-btn" id="themeBtn" data-action="toggle-theme" aria-label="تفعيل الوضع الليلي" title="تفعيل الوضع الليلي" aria-pressed="false"><i data-lucide="moon" class="ic"></i></button>
-      <button class="btn btn-mint cloud-btn" id="cloudBtn" data-action="cloud" aria-label="حساب Google والمزامنة" title="حساب Google والمزامنة"><i data-lucide="cloud" class="ic"></i><span class="cloud-lbl"> دخول ومزامنة</span></button>
-      <button class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت التطبيق</span></button>
+      <div class="topbar-end">
+        <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> أوفلاين</span></span>
+        <button type="button" class="btn btn-icon focus-top-btn" id="focusTopBtn" data-action="open-focus" aria-label="غرفة التركيز والأصوات" title="غرفة التركيز والأصوات الطبيعية"><i data-lucide="headphones" class="ic"></i></button>
+        <button type="button" class="btn btn-icon theme-btn" id="themeBtn" data-action="toggle-theme" aria-label="تفعيل الوضع الليلي" title="تفعيل الوضع الليلي" aria-pressed="false"><i data-lucide="moon" class="ic"></i></button>
+        <button type="button" class="btn btn-mint cloud-btn" id="cloudBtn" data-action="cloud" aria-label="حساب Google والمزامنة" title="حساب Google والمزامنة"><i data-lucide="cloud" class="ic"></i><span class="cloud-lbl"> دخول ومزامنة</span></button>
+        <button type="button" class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت</span></button>
+      </div>
     </header>
     <main class="content" id="view" tabindex="-1">
       <div class="loading"><div><div class="sq"></div>جاري التحميل…</div></div>
     </main>
+  </div>
+</div>
+
+<!-- شريط التبويبات السفلي للموبايل -->
+<nav class="bnav" id="bottomNav" aria-label="التنقل السريع">
+  <a href="#/" class="bnav-item" data-tab="home"><i data-lucide="sparkles" class="ic"></i><span>اليوم</span></a>
+  <a href="#/library" class="bnav-item" data-tab="library"><i data-lucide="library" class="ic"></i><span>المكتبة</span></a>
+  <a href="#/schedule" class="bnav-item" data-tab="schedule"><i data-lucide="calendar" class="ic"></i><span>الجدول</span><span class="bnav-badge" id="bnavSchBadge" hidden>0</span></a>
+  <a href="#/review" class="bnav-item" data-tab="review"><i data-lucide="brain" class="ic"></i><span>المراجعة</span><span class="bnav-badge" id="bnavRevBadge" hidden>0</span></a>
+  <a href="#/me" class="bnav-item" data-tab="me"><i data-lucide="user" class="ic"></i><span>أنا</span></a>
+</nav>
+
+<!-- طبقة السحب والإفلات على كامل الشاشة -->
+<div class="drop-overlay" id="dropOverlay" hidden aria-hidden="true">
+  <div class="drop-overlay-box">
+    <i data-lucide="file-up" class="ic"></i>
+    <h2>أفلت ملفات PDF هنا</h2>
+    <p id="dropOverlaySub">سيتم إضافتها مباشرة إلى المادة الحالية</p>
   </div>
 </div>
 
@@ -103,13 +137,14 @@
 
 <!-- شريط إرشادي لتثبيت التطبيق على iPhone / iPad (Safari) -->
 <div class="ios-banner" id="iosBanner" hidden role="region" aria-label="تثبيت التطبيق على iOS">
-  <div class="ib-title"><span>📲 ثبّت التطبيق على جهازك</span><button class="btn btn-sm btn-icon" data-action="dismiss-ios" aria-label="إغلاق الإرشاد"><i data-lucide="x" class="ic"></i></button></div>
+  <div class="ib-title"><span>📲 ثبّت التطبيق على جهازك</span><button type="button" class="btn btn-sm btn-icon" data-action="dismiss-ios" aria-label="إغلاق الإرشاد"><i data-lucide="x" class="ic"></i></button></div>
   <div id="iosBannerSteps"></div>
 </div>
 
-<script src="./js/drive-config.js?v=45" defer></script>
-<script src="./js/drive-sync.js?v=45" defer></script>
-<script src="./js/app.js?v=45" defer></script>
-<script src="./js/holiday-xmas.js?v=46" defer></script>
+<script src="./js/drive-config.js?v=49" defer></script>
+<script src="./js/drive-sync.js?v=49" defer></script>
+<script src="./js/study-engine.js?v=49" defer></script>
+<script src="./js/app.js?v=49" defer></script>
+<script src="./js/holiday-xmas.js?v=49" defer></script>
 </body>
 </html>

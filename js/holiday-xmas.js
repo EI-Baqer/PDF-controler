@@ -196,7 +196,7 @@ html.xmas-on .side-head{
   background-position:0 0, 6px 6px;
 }
 html.xmas-on[data-theme="dark"] .side-head{
-  background-color:#13262F;border-bottom-color:#2D5263;
+  background-color:var(--side-head-bg);border-bottom-color:var(--accent,var(--border));
 }
 /* شريط Candy Cane لمؤشر التخزين وأشرطة التقدم (مع استثناء تحذير امتلاء المساحة الأحمر) */
 html.xmas-on .progress>i,
@@ -227,21 +227,21 @@ html.xmas-on[data-theme="dark"] .meter:not(.high)>i{
    ===================================================================== */
 html.xmas-on .hero{
   padding-inline-end:clamp(1.6rem, 27vw, 20.5rem);
-  background:
-    radial-gradient(circle at 12% 18%, rgba(255,255,255,.55) 0 1.6px, transparent 2px),
-    radial-gradient(circle at 28% 32%, rgba(255,255,255,.45) 0 1.4px, transparent 2px),
-    radial-gradient(circle at 65% 15%, rgba(255,255,255,.5) 0 1.6px, transparent 2px),
-    linear-gradient(135deg, #FFE44D 0%, #FFD43B 58%, #FFF3B0 100%);
+  background-color:var(--hero-bg);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(255,255,255,.45) 0 1.6px, transparent 2px),
+    radial-gradient(circle at 28% 32%, rgba(255,255,255,.35) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 65% 15%, rgba(255,255,255,.4) 0 1.6px, transparent 2px);
   box-shadow:6px 6px 0 var(--shadow),inset 0 4px 0 var(--xm-frost);
 }
 html.xmas-on[data-theme="dark"] .hero{
-  background:
-    radial-gradient(circle at 14% 20%, rgba(253,230,138,.7) 0 1.4px, transparent 2px),
-    radial-gradient(circle at 38% 14%, rgba(255,255,255,.65) 0 1.2px, transparent 2px),
-    radial-gradient(circle at 62% 24%, rgba(125,211,252,.65) 0 1.4px, transparent 2px),
-    radial-gradient(circle at 82% 16%, rgba(253,230,138,.6) 0 1.3px, transparent 2px),
-    linear-gradient(135deg, #101D36 0%, #152947 55%, #123338 100%);
-  border-color:#355D85;
+  background-color:var(--hero-bg);
+  background-image:
+    radial-gradient(circle at 14% 20%, rgba(247,156,230,.55) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 38% 14%, rgba(255,255,255,.55) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 62% 24%, rgba(207,242,92,.55) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 82% 16%, rgba(253,230,138,.55) 0 1.3px, transparent 2px);
+  border-color:var(--border);
 }
 
 /* المربع الأحمر المائل بالزاوية العلوية: رجل ثلج صغير بقبعة سانتا كلوس وتفاعل سقوط الجزرة */
@@ -395,7 +395,7 @@ html.xmas-on[data-theme="dark"] .xmas-hero-snow{opacity:.22}
   font-size:.85rem;font-weight:900;line-height:1.4;
 }
 html.xmas-on[data-theme="dark"] .xmas-greet-pill{
-  background:#172B3B;color:#FEF3C7;border-color:#9C6A19;
+  background:var(--surface-2);color:var(--ink);border-color:var(--border);
 }
 .xmas-countdown{
   display:inline-flex;align-items:center;gap:.4rem;flex-wrap:wrap;
@@ -405,7 +405,7 @@ html.xmas-on[data-theme="dark"] .xmas-greet-pill{
   border-radius:2px;position:relative;z-index:2;
 }
 html.xmas-on[data-theme="dark"] .xmas-countdown{
-  background:#101A2C;border-color:#345FA8;color:#EDF2F7;
+  background:var(--surface-2);border-color:var(--border);color:var(--ink);
 }
 .xmas-cd-lbl{font-size:.82rem;font-weight:900;display:inline-flex;align-items:center;gap:.35rem;padding-inline-end:.25rem}
 .xmas-cd-units{display:inline-flex;align-items:center;gap:.3rem;direction:ltr}
@@ -503,7 +503,7 @@ html.xmas-on[data-theme="dark"] .xmas-icicles{opacity:.22}
   background:var(--xm-gold)!important;color:#000!important;border-color:#000!important;
 }
 html.xmas-on[data-theme="dark"] .xmas-complete-chip{
-  background:#6B460B!important;color:#FEF3C7!important;border-color:#FBBF24!important;
+  background:var(--yellow)!important;color:#1D1726!important;border-color:#130F1A!important;
 }
 
 /* منطقة رفع الملفات: صندوق هدية سانتا */

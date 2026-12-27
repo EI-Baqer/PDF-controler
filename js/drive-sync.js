@@ -808,6 +808,9 @@
     if (typeof s.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.examDate.trim())) {
       rec.examDate = s.examDate.trim();
     }
+    if (typeof s.semester === 'string' && s.semester.trim()) {
+      rec.semester = s.semester.trim().slice(0, 40);
+    }
     return rec;
   }
 
@@ -833,9 +836,11 @@
       updatedAt
     };
     if (l.metaUpdatedAt) rec.metaUpdatedAt = Number(l.metaUpdatedAt) || 0;
+    if (typeof l.chapter === 'string' && l.chapter.trim()) rec.chapter = l.chapter.trim().slice(0, 40);
     if (l.progressUpdatedAt) rec.progressUpdatedAt = Number(l.progressUpdatedAt) || 0;
     if (l.annotationsUpdatedAt) rec.annotationsUpdatedAt = Number(l.annotationsUpdatedAt) || 0;
     if (l.bookmarksUpdatedAt) rec.bookmarksUpdatedAt = Number(l.bookmarksUpdatedAt) || 0;
+    if (l.lastOpenedAt) rec.lastOpenedAt = Math.max(0, Number(l.lastOpenedAt) || 0);
     const rot = ((Math.round((Number(l.rotation) || 0) / 90) * 90) % 360 + 360) % 360;
     if (rot) rec.rotation = rot;
     if (l.driveFileId && typeof l.driveFileId === 'string') rec.driveFileId = l.driveFileId.slice(0, 160);
@@ -906,9 +911,12 @@
       createdAt: Math.min(l.createdAt || Date.now(), r.createdAt || Date.now()),
       updatedAt: Math.max(tsOf(l), tsOf(r), lMetaTs, rMetaTs, lProgTs, rProgTs, nextAnnTs, nextBmTs) || Date.now()
     };
+    if (metaSrc.chapter) merged.chapter = metaSrc.chapter;
     if (Math.max(lMetaTs, rMetaTs)) merged.metaUpdatedAt = Math.max(lMetaTs, rMetaTs);
     if (Math.max(lProgTs, rProgTs)) merged.progressUpdatedAt = Math.max(lProgTs, rProgTs);
     if (progSrc.rotation) merged.rotation = progSrc.rotation;
+    const maxOpened = Math.max(Number(l.lastOpenedAt) || 0, Number(r.lastOpenedAt) || 0);
+    if (maxOpened) merged.lastOpenedAt = maxOpened;
     if (nextAnnTs) merged.annotationsUpdatedAt = nextAnnTs;
     if (nextBmTs) merged.bookmarksUpdatedAt = nextBmTs;
     if (driveFileId) merged.driveFileId = driveFileId;
@@ -935,8 +943,83 @@
       subjects: sortById(obj.subjects),
       lectures: sortById(obj.lectures),
       deleted: obj.deleted || { subjects: {}, lectures: {}, scheduleItems: {} },
-      schedule: obj.schedule ? Object.assign({}, obj.schedule, { items: sortById(obj.schedule.items) }) : null
+      schedule: obj.schedule ? Object.assign({}, obj.schedule, { items: sortById(obj.schedule.items) }) : null,
+      srs: obj.srs || {},
+      studyStats: obj.studyStats || { bySubject: {}, byDay: {} }
     }));
+  }
+
+  function sanitizeSrsBundle(raw, validLecIds) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const [lid, map] of Object.entries(raw)) {
+      if (validLecIds && !validLecIds.has(lid)) continue;
+      if (!map || typeof map !== 'object' || Array.isArray(map)) continue;
+      const clean = {};
+      for (const [tid, rec] of Object.entries(map)) {
+        if (!rec || typeof rec !== 'object') continue;
+        clean[tid] = {
+          box: Math.max(0, Math.min(5, Math.floor(Number(rec.box) || 0))),
+          reps: Math.max(0, Math.floor(Number(rec.reps) || 0)),
+          nextReviewAt: Math.max(0, Number(rec.nextReviewAt) || 0),
+          lastAt: Math.max(0, Number(rec.lastAt) || 0)
+        };
+      }
+      if (Object.keys(clean).length) out[lid] = clean;
+    }
+    return out;
+  }
+
+  function mergeSrsBundles(localRaw, remoteRaw, validLecIds) {
+    const lSrs = sanitizeSrsBundle(localRaw, validLecIds);
+    const rSrs = sanitizeSrsBundle(remoteRaw, validLecIds);
+    const out = {};
+    const allLids = new Set([...Object.keys(lSrs), ...Object.keys(rSrs)]);
+    for (const lid of allLids) {
+      const lm = lSrs[lid] || {}, rm = rSrs[lid] || {};
+      const allTids = new Set([...Object.keys(lm), ...Object.keys(rm)]);
+      const merged = {};
+      for (const tid of allTids) {
+        const a = lm[tid], b = rm[tid];
+        if (a && b) merged[tid] = (a.lastAt >= b.lastAt) ? a : b;
+        else merged[tid] = a || b;
+      }
+      if (Object.keys(merged).length) out[lid] = merged;
+    }
+    return out;
+  }
+
+  function sanitizeStudyBundle(raw) {
+    const out = { bySubject: {}, byDay: {} };
+    if (!raw || typeof raw !== 'object') return out;
+    if (raw.bySubject && typeof raw.bySubject === 'object' && !Array.isArray(raw.bySubject)) {
+      for (const [k, v] of Object.entries(raw.bySubject)) {
+        const n = Math.round((Number(v) || 0) * 10) / 10;
+        if (n > 0) out.bySubject[String(k).slice(0, 80)] = n;
+      }
+    }
+    if (raw.byDay && typeof raw.byDay === 'object' && !Array.isArray(raw.byDay)) {
+      for (const [k, v] of Object.entries(raw.byDay)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+        const n = Math.round((Number(v) || 0) * 10) / 10;
+        if (n > 0) out.byDay[k] = n;
+      }
+    }
+    return out;
+  }
+
+  function mergeStudyBundles(localRaw, remoteRaw) {
+    const a = sanitizeStudyBundle(localRaw);
+    const b = sanitizeStudyBundle(remoteRaw);
+    const bySubject = Object.assign({}, b.bySubject);
+    for (const [k, v] of Object.entries(a.bySubject)) {
+      bySubject[k] = Math.max(bySubject[k] || 0, v);
+    }
+    const byDay = Object.assign({}, b.byDay);
+    for (const [k, v] of Object.entries(a.byDay)) {
+      byDay[k] = Math.max(byDay[k] || 0, v);
+    }
+    return { bySubject, byDay };
   }
 
   function computeMergedState(localSubjectsRaw, localLecturesRaw, localScheduleRaw, localTombs, remoteData) {
@@ -1226,6 +1309,11 @@
       if (finalMerge.mergedSchedule && app.saveSchedule) {
         app.saveSchedule(finalMerge.mergedSchedule, true, true);
       }
+      const validLecIds = new Set(finalMerge.mergedLectures.map(x => x.id));
+      const mergedSrs = mergeSrsBundles(app.getSrsBundle ? app.getSrsBundle() : {}, remote.srs, validLecIds);
+      const mergedStudy = mergeStudyBundles(app.getStudyBundle ? app.getStudyBundle() : {}, remote.studyStats);
+      if (app.applySyncedSrsBundle) app.applySyncedSrsBundle(mergedSrs);
+      if (app.applySyncedStudyBundle) app.applySyncedStudyBundle(mergedStudy);
       if (finalMerge.mergedSubjects.length) {
         checkAlive();
         await app.dbPutSubjects(finalMerge.mergedSubjects);
@@ -1254,6 +1342,8 @@
         deleted: cleanedDeleted
       };
       if (includeSchedule) nextPayload.schedule = finalMerge.mergedSchedule;
+      if (Object.keys(mergedSrs).length) nextPayload.srs = mergedSrs;
+      if (Object.keys(mergedStudy.bySubject).length || Object.keys(mergedStudy.byDay).length) nextPayload.studyStats = mergedStudy;
 
       const remoteNorm = {
         subjects: (remote.subjects || []).map(sanitizeSubjectRecord).filter(Boolean),
@@ -1263,7 +1353,9 @@
           lectures: pruneOldTombstones(remote.deleted && remote.deleted.lectures),
           scheduleItems: pruneOldTombstones(remote.deleted && remote.deleted.scheduleItems)
         },
-        schedule: (remote.schedule && app.sanitizeSchedule) ? app.sanitizeSchedule(remote.schedule) : (remote.schedule || null)
+        schedule: (remote.schedule && app.sanitizeSchedule) ? app.sanitizeSchedule(remote.schedule) : (remote.schedule || null),
+        srs: sanitizeSrsBundle(remote.srs, null),
+        studyStats: sanitizeStudyBundle(remote.studyStats)
       };
       const needsRemoteWrite = !metaFileId || uploaded > 0 || missingDriveIds.size > 0 ||
         canonicalComparable(nextPayload) !== canonicalComparable(remoteNorm);
@@ -1477,15 +1569,22 @@
     } catch (e) {}
 
     if (wipeLocal && app && app.state.db) {
-      const tx = app.state.db.transaction(['subjects', 'lectures', 'files'], 'readwrite');
-      tx.objectStore('subjects').clear();
-      tx.objectStore('lectures').clear();
-      tx.objectStore('files').clear();
+      const storeNames = ['subjects', 'lectures', 'files'];
+      ['thumbnails', 'search_index', 'flashcards', 'voice_notes', 'notebooks'].forEach(sn => {
+        if (app.state.db.objectStoreNames.contains(sn)) storeNames.push(sn);
+      });
+      const tx = app.state.db.transaction(storeNames, 'readwrite');
+      storeNames.forEach(sn => tx.objectStore(sn).clear());
       await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
       if (app.defaultSchedule && app.saveSchedule) {
         app.saveSchedule(app.defaultSchedule(), true, true);
       }
-      try { if (app.SCH_KEY) localStorage.removeItem(app.SCH_KEY); } catch (e) {}
+      try {
+        if (app.SCH_KEY) localStorage.removeItem(app.SCH_KEY);
+        localStorage.removeItem('pdf-exam-plans-v1');
+      } catch (e) {}
+      if (app.applySyncedSrsBundle) app.applySyncedSrsBundle({});
+      if (app.applySyncedStudyBundle) app.applySyncedStudyBundle({ bySubject: {}, byDay: {} });
       await app.loadAll();
       app.state.route = { name: 'home' };
       app.renderAll();
@@ -1758,6 +1857,16 @@
     notifyChange,
     notifyDelete,
     ensureFile,
-    isSyncing: () => syncing
+    isSyncing: () => syncing,
+    getStatus: () => ({
+      user,
+      status,
+      statusText,
+      syncState,
+      syncing,
+      canSilentRefresh: canSilentRefresh(),
+      hasWorker: hasWorker(),
+      label: defaultStatusLabel()
+    })
   };
 })();

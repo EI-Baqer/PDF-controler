@@ -1,7 +1,7 @@
 /* =====================================================================
    Service Worker — مكتبة المحاضرات (PWA / Offline-First + Google Drive)
    ===================================================================== */
-const CACHE_VERSION = 'v46';
+const CACHE_VERSION = 'v49';
 const CACHE_NAME = 'pdf-library-' + CACHE_VERSION;
 const FONT_CACHE = 'pdf-library-std-fonts-v1';
 
@@ -12,8 +12,11 @@ const CORE_ASSETS = [
   './manifest.json',
   './js/drive-config.js',
   './js/drive-sync.js',
+  './js/study-engine.js',
   './js/app.js',
   './css/app.css',
+  './css/tokens.css',
+  './css/v3.css',
   './lib/pdf.min.js',
   './lib/pdf.worker.min.js',
   './lib/lucide.min.js',
@@ -109,7 +112,7 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   // Network-First لملفات التطبيق الأساسية حتى لا يتعارض index.html الجديد مع نسخة قديمة من JS/CSS
-  const NETWORK_FIRST = ['/js/drive-sync.js', '/js/drive-config.js', '/js/app.js', '/css/app.css', '/js/holiday-xmas.js'];
+  const NETWORK_FIRST = ['/js/drive-sync.js', '/js/drive-config.js', '/js/study-engine.js', '/js/app.js', '/css/app.css', '/css/tokens.css', '/css/v3.css', '/js/holiday-xmas.js'];
   if (NETWORK_FIRST.some(p => url.pathname.endsWith(p))) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);

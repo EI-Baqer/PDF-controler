@@ -10,8 +10,8 @@
   "orientation": "any",
   "dir": "rtl",
   "lang": "ar",
-  "background_color": "#FFFDF5",
-  "theme_color": "#FFDE00",
+  "background_color": "#F2F0EC",
+  "theme_color": "#FF90E8",
   "categories": ["education", "productivity"],
   "prefer_related_applications": false,
   "launch_handler": { "client_mode": "focus-existing" },
@@ -28,8 +28,9 @@
     }
   },
   "shortcuts": [
+    { "name": "استوديو المراجعة", "short_name": "المراجعة", "url": "./#/review", "icons": [ { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png" } ] },
     { "name": "الجدول الدراسي", "short_name": "الجدول", "url": "./#/schedule", "icons": [ { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png" } ] },
-    { "name": "الصفحة الرئيسية", "short_name": "الرئيسية", "url": "./#/", "icons": [ { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png" } ] }
+    { "name": "لوحة اليوم", "short_name": "اليوم", "url": "./#/", "icons": [ { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png" } ] }
   ],
   "icons": [
     {
