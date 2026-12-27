@@ -159,9 +159,9 @@ html.xmas-on .topbar .search input:focus{
 }
 
 /* =====================================================================
-   ب) القائمة الجانبية (Sidebar): قبعة سانتا + أجراس العيد + شريط Candy Cane
+   ب) شريط V5 الصناعي + الشريط العلوي: قبعة سانتا على الشعار + أجراس العيد + شريط Candy Cane
    ===================================================================== */
-.logo{position:relative;overflow:visible}
+.logo,.v5-rail-brand{position:relative;overflow:visible}
 .xmas-hat{
   position:absolute;top:-16px;inset-inline-end:-12px;width:34px;height:30px;
   pointer-events:none;z-index:4;display:none;
@@ -169,23 +169,115 @@ html.xmas-on .topbar .search input:focus{
   animation:xmHatSway 5.5s ease-in-out infinite;
   filter:drop-shadow(1.5px 1.5px 0 rgba(0,0,0,.5));
 }
+.v5-rail-brand .xmas-hat{
+  top:-13px;inset-inline-end:-10px;width:30px;height:26px;
+}
+.v5-rail-brand .xmas-hat svg{width:30px;height:26px}
 html.xmas-on .xmas-hat{display:block}
 @keyframes xmHatSway{
   0%,100%{transform:rotate(10deg)}
   50%{transform:rotate(17deg)}
 }
 .xmas-bells{
-  display:none;width:28px;height:28px;flex:none;pointer-events:none;
+  display:none;width:26px;height:26px;flex:none;pointer-events:none;
   transform-origin:top center;
 }
 html.xmas-on .xmas-bells{display:inline-flex;align-items:center;justify-content:center}
-html.xmas-on .side-head:hover .xmas-bells{animation:xmBellRing .8s ease-in-out}
+html.xmas-on .side-head:hover .xmas-bells,
+html.xmas-on .v5-tb-brand:hover .xmas-bells{animation:xmBellRing .8s ease-in-out}
 @keyframes xmBellRing{
   0%,100%{transform:rotate(0deg)}
   20%{transform:rotate(14deg)}
   45%{transform:rotate(-12deg)}
   70%{transform:rotate(8deg)}
   88%{transform:rotate(-5deg)}
+}
+
+/* =====================================================================
+   ب-2) بانر الكرسمس التفاعلي المتكامل لـ V5 (الشجرة + رجل الثلج + عدّاد السنة الجديدة)
+   ===================================================================== */
+.v5-xmas-stage{
+  position:relative;overflow:hidden;
+  padding:1rem 1.45rem;
+  border-bottom:2px solid var(--v5-line,var(--border));
+  background-color:var(--accent-soft);
+  background-image:
+    radial-gradient(circle at 12% 24%, rgba(255,255,255,.55) 0 1.6px, transparent 2px),
+    radial-gradient(circle at 38% 18%, rgba(255,255,255,.45) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 66% 22%, rgba(255,255,255,.5) 0 1.6px, transparent 2px);
+  display:flex;align-items:center;justify-content:space-between;gap:1.25rem;flex-wrap:wrap;
+  min-height:142px;
+}
+html.xmas-on[data-theme="dark"] .v5-xmas-stage{
+  background-color:#352945;
+  background-image:
+    radial-gradient(circle at 14% 22%, rgba(247,156,230,.5) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 42% 16%, rgba(255,255,255,.5) 0 1.3px, transparent 2px),
+    radial-gradient(circle at 72% 24%, rgba(207,242,92,.5) 0 1.4px, transparent 2px),
+    radial-gradient(circle at 86% 18%, rgba(253,230,138,.55) 0 1.4px, transparent 2px);
+}
+.v5-xmas-copy{
+  position:relative;z-index:2;
+  display:flex;flex-direction:column;align-items:flex-start;gap:.55rem;
+  flex:1 1 300px;min-width:0;
+}
+.v5-xmas-art{
+  position:relative;z-index:2;
+  display:flex;align-items:flex-end;gap:.85rem;flex:none;
+}
+.v5-xmas-tree-slot{
+  width:118px;height:130px;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;
+  transition:transform .16s ease;margin-bottom:-1rem;
+}
+.v5-xmas-tree-slot:hover{transform:translateY(-3px) scale(1.04)}
+.v5-xmas-tree-slot.shake{animation:xmTreeShake .55s ease-in-out}
+.v5-xmas-tree-slot svg{width:100%;height:100%;display:block;filter:drop-shadow(3px 3px 0 rgba(0,0,0,.32))}
+.v5-xmas-snowman-box{
+  width:96px;height:96px;border-radius:8px;
+  background:var(--xm-red);border:2.5px solid #141414;
+  box-shadow:4px 4px 0 var(--shadow);
+  transform:rotate(5deg);cursor:pointer;display:grid;place-items:center;
+  overflow:visible;transition:filter .15s ease,transform .15s ease;
+}
+.v5-xmas-snowman-box:hover{filter:brightness(1.06);transform:rotate(2deg) translateY(-2px)}
+.v5-xmas-snowman-box .xmas-deco-snowman{
+  width:84px;height:84px;transform:rotate(-5deg);
+}
+.v5-xmas-snowman-box.nose-drop .sm-whole{animation:xmSmBody 2.25s ease-in-out forwards}
+.v5-xmas-snowman-box.nose-drop .sm-hat{animation:xmSmHat 2.25s ease-in-out forwards}
+.v5-xmas-snowman-box.nose-drop .sm-eyes{animation:xmSmEyes 2.25s ease-in-out forwards}
+.v5-xmas-snowman-box.nose-drop .sm-mouth-happy{animation:xmSmSmile 2.25s linear forwards}
+.v5-xmas-snowman-box.nose-drop .sm-mouth-oh{animation:xmSmOh 2.25s linear forwards}
+.v5-xmas-snowman-box.nose-drop .sm-arm-pick{animation:xmSmPickArm 2.25s ease-in-out forwards}
+.v5-xmas-snowman-box.nose-drop .sm-arm-other{animation:xmSmOtherArm 2.25s ease-in-out forwards}
+.v5-xmas-snowman-box.nose-drop .sm-carrot{animation:xmSmCarrot 2.25s ease-in-out forwards}
+
+/* شريط Candy Cane أيضاً لشريط قراءة V5 وبطاقات المادة */
+html.xmas-on .v5-pdf-prog>i{
+  background-image:repeating-linear-gradient(-45deg,var(--xm-red) 0 9px,#FFFDF5 9px 18px)!important;
+  background-size:25.45px 25.45px;
+  animation:xmCandy 2.8s linear infinite;
+}
+html.xmas-on .subj-head-v3{
+  position:relative;overflow:hidden;
+}
+html.xmas-on .subj-head-v3 .xmas-holly{top:-2px;inset-inline-end:6px}
+html.xmas-on .v5-c02,
+html.xmas-on .rev-hero,
+html.xmas-on .me-mini-stat{
+  position:relative;overflow:hidden;
+}
+html.xmas-on .v5-c02 .xmas-gift-bow{top:auto;bottom:6px;inset-inline-end:8px;width:34px;height:24px;opacity:.92}
+html.xmas-on .rev-hero .xmas-gift-bow{top:6px;inset-inline-end:8px;width:38px;height:26px}
+html.xmas-on .me-mini-stat .xmas-gift-bow{top:4px;inset-inline-end:4px;width:28px;height:20px;opacity:.85}
+.xmas-ledger-seal{display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;flex:none;vertical-align:middle}
+.xmas-ledger-seal svg{width:19px;height:19px;display:block}
+
+@media (max-width:780px){
+  .v5-xmas-stage{padding:.85rem .95rem;gap:.75rem;min-height:0}
+  .v5-xmas-tree-slot{width:84px;height:94px;margin-bottom:-.85rem}
+  .v5-xmas-snowman-box{width:76px;height:76px}
+  .v5-xmas-snowman-box .xmas-deco-snowman{width:66px;height:66px}
 }
 html.xmas-on .side-head{
   position:relative;
@@ -979,8 +1071,8 @@ html.xmas-on .ann-paper-body::after{
       topbar.appendChild(g);
     }
 
-    const logo = document.querySelector('.side-head .logo');
-    if (logo && !logo.querySelector('.xmas-hat')) {
+    const attachSantaHat = el => {
+      if (!el || el.querySelector('.xmas-hat')) return;
       const hat = document.createElement('span');
       hat.className = 'xmas-hat';
       hat.setAttribute('aria-hidden', 'true');
@@ -989,12 +1081,23 @@ html.xmas-on .ann-paper-body::after{
         <rect x="4.5" y="23" width="26" height="7" rx="3.4" fill="#FFFDF5" stroke="#000" stroke-width="2.4"/>
         <circle cx="35" cy="12" r="4.5" fill="#FFFDF5" stroke="#000" stroke-width="2.3"/>
       </svg>`;
-      logo.appendChild(hat);
-      logo.style.cursor = 'pointer';
-      logo.addEventListener('click', () => {
-        const r = logo.getBoundingClientRect();
+      el.appendChild(hat);
+      el.style.cursor = 'pointer';
+      el.addEventListener('click', () => {
+        const r = el.getBoundingClientRect();
         spawnSparkles(r.left + r.width / 2, r.top + r.height / 2, 10);
       });
+    };
+    attachSantaHat(document.querySelector('.v5-rail-brand'));
+    attachSantaHat(document.querySelector('.side-head .logo'));
+
+    const tbBrand = document.querySelector('.v5-tb-brand');
+    if (tbBrand && !tbBrand.querySelector('.xmas-bells')) {
+      const bells = document.createElement('span');
+      bells.className = 'xmas-bells';
+      bells.setAttribute('aria-hidden', 'true');
+      bells.innerHTML = SVG_BELLS;
+      tbBrand.appendChild(bells);
     }
 
     const sideHead = document.querySelector('.side-head');
@@ -1171,7 +1274,96 @@ html.xmas-on .ann-paper-body::after{
       ensureCountdownTicker();
     }
 
-    // 2) بطاقات الإحصائيات الـ 4 -> علب هدايا بشريط وفيونكة
+    // 1-ب) لوحة اليوم في V5 (Full-Bleed Broadsheet): بانر الكرسمس التفاعلي (شجرة + رجل الثلج بالجزرة + العدّاد التنازلي)
+    const v5Grid = view.querySelector('.v5-grid');
+    if (v5Grid && !view.querySelector('.v5-xmas-stage')) {
+      const stage = document.createElement('section');
+      stage.className = 'v5-xmas-stage';
+      stage.setAttribute('aria-label', 'أجواء موسم الأعياد');
+
+      const snowCap = document.createElement('div');
+      snowCap.className = 'xmas-hero-snow';
+      snowCap.setAttribute('aria-hidden', 'true');
+      snowCap.innerHTML = SVG_SNOW_CAP;
+      stage.appendChild(snowCap);
+
+      const hills = document.createElement('div');
+      hills.className = 'xmas-hero-hills';
+      hills.setAttribute('aria-hidden', 'true');
+      hills.innerHTML = SVG_HERO_HILLS;
+      stage.appendChild(hills);
+
+      const copy = document.createElement('div');
+      copy.className = 'v5-xmas-copy';
+      copy.innerHTML = `
+        <span class="xmas-greet-pill"><span aria-hidden="true">🎄</span><span>كل عام وأنتم بخير • دراسة موفّقة دائماً</span><span aria-hidden="true">❄️</span></span>
+        <div class="xmas-countdown" id="xmasCountdown"><span class="xmas-cd-lbl"></span><span class="xmas-cd-units"></span></div>`;
+      stage.appendChild(copy);
+
+      const art = document.createElement('div');
+      art.className = 'v5-xmas-art';
+
+      const tree = document.createElement('div');
+      tree.className = 'v5-xmas-tree-slot';
+      tree.setAttribute('role', 'button');
+      tree.setAttribute('tabindex', '0');
+      tree.setAttribute('aria-label', 'شجرة الأعياد — اضغط للاحتفال');
+      tree.title = 'اضغط على الشجرة 🎄';
+      tree.innerHTML = SVG_HERO_TREE;
+      const triggerV5Tree = () => {
+        tree.classList.remove('shake');
+        void tree.offsetWidth;
+        tree.classList.add('shake');
+        const r = tree.getBoundingClientRect();
+        spawnSparkles(r.left + r.width * 0.5, r.top + r.height * 0.3, 14);
+        if (window.__PDF_APP__ && window.__PDF_APP__.toast) {
+          const msgs = [
+            '🎄 كل عام وأنت بخير! نتمنى لك امتحانات سهلة وتفوقاً دائماً.',
+            '❄️ موسم أعياد سعيد ودراسة ممتعة ومنظمة!',
+            '✨ أعياد مباركة! شد حيلك، النجاح قريب.'
+          ];
+          window.__PDF_APP__.toast(msgs[Math.floor(Math.random() * msgs.length)], 'info', 3400);
+        }
+      };
+      tree.addEventListener('click', triggerV5Tree);
+      tree.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); triggerV5Tree(); } });
+
+      const smBox = document.createElement('div');
+      smBox.className = 'v5-xmas-snowman-box';
+      smBox.setAttribute('role', 'button');
+      smBox.setAttribute('tabindex', '0');
+      smBox.setAttribute('aria-label', 'رجل الثلج الصغير — اضغط لتقع الجزرة ويرجع يركبها');
+      smBox.title = 'اضغط على رجل الثلج ⛄';
+      smBox.innerHTML = SVG_DECO_SNOWMAN;
+      let busyV5Nose = false;
+      const dropV5Nose = () => {
+        if (busyV5Nose) return;
+        busyV5Nose = true;
+        smBox.classList.remove('nose-drop');
+        void smBox.offsetWidth;
+        smBox.classList.add('nose-drop');
+        setTimeout(() => {
+          if (!smBox.isConnected) return;
+          const r = smBox.getBoundingClientRect();
+          spawnSparkles(r.left + r.width * 0.58, r.top + r.height * 0.56, 8);
+        }, 1900);
+        setTimeout(() => {
+          smBox.classList.remove('nose-drop');
+          busyV5Nose = false;
+        }, 2300);
+      };
+      smBox.addEventListener('click', dropV5Nose);
+      smBox.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dropV5Nose(); } });
+
+      art.appendChild(tree);
+      art.appendChild(smBox);
+      stage.appendChild(art);
+
+      v5Grid.parentNode.insertBefore(stage, v5Grid);
+      ensureCountdownTicker();
+    }
+
+    // 2) بطاقات الإحصائيات + بطاقات V5 (الجاهزية، هيرو المراجعة، إحصائيات أنا) -> فيونكة هدايا SVG
     view.querySelectorAll('.stat').forEach(stat => {
       if (stat.querySelector('.xmas-gift-bow')) return;
       const rib = document.createElement('span');
@@ -1183,6 +1375,14 @@ html.xmas-on .ann-paper-body::after{
       bow.innerHTML = SVG_GIFT_BOW;
       stat.appendChild(rib);
       stat.appendChild(bow);
+    });
+    view.querySelectorAll('.v5-c02, .rev-hero, .me-mini-stat').forEach(el => {
+      if (el.querySelector('.xmas-gift-bow')) return;
+      const bow = document.createElement('span');
+      bow.className = 'xmas-gift-bow';
+      bow.setAttribute('aria-hidden', 'true');
+      bow.innerHTML = SVG_GIFT_BOW;
+      el.appendChild(bow);
     });
 
     // 3) بطاقات المواد -> غطاء ثلجي + كرة زينة متدلية بألوان متناوبة
@@ -1201,8 +1401,8 @@ html.xmas-on .ann-paper-body::after{
       card.appendChild(bauble);
     });
 
-    // 4) صفحة المادة: ترويسة المادة (إكليل هولي + صقيع + شارة الاكتمال)
-    const subjHead = view.querySelector('.subj-head');
+    // 4) صفحة المادة: ترويسة المادة V4/V5 (إكليل هولي + صقيع + شارة الاكتمال)
+    const subjHead = view.querySelector('.subj-head, .subj-head-v3');
     if (subjHead && !subjHead.querySelector('.xmas-holly')) {
       const ic = document.createElement('div');
       ic.className = 'xmas-icicles';
@@ -1216,7 +1416,7 @@ html.xmas-on .ann-paper-body::after{
       subjHead.appendChild(holly);
 
       // إذا كانت كل محاضرات المادة مقروءة (مثال: 5/5) أضف شارة إنجاز شتوية
-      const chips = subjHead.querySelector('.chips');
+      const chips = subjHead.querySelector('.chips, .sh-meta');
       if (chips) {
         const m = chips.textContent.match(/(\d+)\s*\/\s*(\d+)/);
         if (m && Number(m[2]) > 0 && m[1] === m[2]) {
@@ -1238,15 +1438,37 @@ html.xmas-on .ann-paper-body::after{
       dz.appendChild(bow);
     }
 
-    // 6) بطاقات المحاضرات -> ختم نجمة ذهبية للمقروءة وندفة ثلج لغير المقروءة
+    // 6) بطاقات المحاضرات + صفوف الجدول السويسري V5 -> ختم نجمة ذهبية للمقروءة وندفة ثلج لغير المقروءة
     view.querySelectorAll('.lec').forEach(card => {
+      if (card.querySelector('.xmas-lec-seal, .xmas-ledger-seal')) return;
+      const isRead = card.classList.contains('is-read');
       const strip = card.querySelector('.strip');
-      if (!strip || strip.querySelector('.xmas-lec-seal')) return;
-      const seal = document.createElement('span');
-      seal.className = 'xmas-lec-seal';
-      seal.setAttribute('aria-hidden', 'true');
-      seal.innerHTML = card.classList.contains('is-read') ? SVG_SEAL_READ : SVG_SEAL_FLAKE;
-      strip.appendChild(seal);
+      if (strip) {
+        const seal = document.createElement('span');
+        seal.className = 'xmas-lec-seal';
+        seal.setAttribute('aria-hidden', 'true');
+        seal.innerHTML = isRead ? SVG_SEAL_READ : SVG_SEAL_FLAKE;
+        strip.appendChild(seal);
+        return;
+      }
+      const thumbBadges = card.querySelector('.lec-thumb-badges');
+      if (thumbBadges) {
+        const seal = document.createElement('span');
+        seal.className = 'xmas-lec-seal';
+        seal.setAttribute('aria-hidden', 'true');
+        seal.innerHTML = isRead ? SVG_SEAL_READ : SVG_SEAL_FLAKE;
+        thumbBadges.appendChild(seal);
+        return;
+      }
+      const ledgerTitle = card.querySelector('.v5-ledger-title');
+      if (ledgerTitle) {
+        const seal = document.createElement('span');
+        seal.className = 'xmas-ledger-seal';
+        seal.setAttribute('aria-hidden', 'true');
+        seal.innerHTML = isRead ? SVG_SEAL_READ : SVG_SEAL_FLAKE;
+        ledgerTitle.insertBefore(seal, ledgerTitle.firstChild);
+        ledgerTitle.insertBefore(document.createTextNode(' '), seal.nextSibling);
+      }
     });
 
     // 7) صفحة نتائج البحث -> فانوس شتوي بجانب العنوان

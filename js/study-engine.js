@@ -674,8 +674,43 @@ const focusState = {
 };
 
 function emitFocus() {
+  const isPlaying = focusState.running || focusState.soundMode !== 'off';
+  const mm = String(Math.floor(Math.max(0, focusState.secLeft) / 60)).padStart(2, '0');
+  const ss = String(Math.max(0, focusState.secLeft) % 60).padStart(2, '0');
+  const clockStr = `${mm}:${ss}`;
+
   const btn = document.getElementById('focusTopBtn');
-  if (btn) btn.classList.toggle('is-playing', focusState.running || focusState.soundMode !== 'off');
+  if (btn) btn.classList.toggle('is-playing', isPlaying);
+  const topLed = document.getElementById('focusTopLed');
+  if (topLed) { topLed.hidden = !isPlaying; topLed.classList.toggle('is-live', isPlaying); }
+  const topClock = document.getElementById('focusTopClock');
+  if (topClock) { topClock.hidden = !focusState.running; topClock.textContent = clockStr; }
+
+  const railBtn = document.getElementById('railFocusBtn');
+  if (railBtn) railBtn.classList.toggle('is-playing', isPlaying);
+  const railLed = document.getElementById('railFocusLed');
+  if (railLed) { railLed.hidden = !isPlaying; railLed.classList.toggle('is-live', isPlaying); }
+
+  // تحديث وحدة التركيز المدمجة مباشرة في شاشة اليوم (03 / مؤقت التركيز المباشر)
+  const v5Clock = document.getElementById('v5FocusClock');
+  if (v5Clock) v5Clock.textContent = clockStr;
+  const v5Led = document.getElementById('v5FocusLed');
+  if (v5Led) {
+    v5Led.classList.toggle('is-live', focusState.running);
+    v5Led.classList.toggle('is-idle', !focusState.running);
+  }
+  const v5Tog = document.getElementById('v5FocusToggle');
+  if (v5Tog) {
+    v5Tog.classList.toggle('btn-coral', focusState.running);
+    v5Tog.classList.toggle('btn-yellow', !focusState.running);
+    v5Tog.textContent = focusState.running ? '⏸ إيقاف' : '▶ تركيز';
+  }
+  const v5Snd = document.getElementById('v5FocusSound');
+  if (v5Snd) {
+    v5Snd.classList.toggle('btn-mint', focusState.soundMode !== 'off');
+    v5Snd.setAttribute('aria-pressed', focusState.soundMode !== 'off' ? 'true' : 'false');
+  }
+
   focusState.listeners.forEach(fn => { try { fn(focusState); } catch (e) {} });
 }
 

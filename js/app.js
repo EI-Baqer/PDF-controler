@@ -709,64 +709,19 @@ function parseHash() {
   return { name: 'home' };
 }
 const isMobileLayout = () => window.matchMedia('(max-width:960px)').matches;
-function isSidebarOpen() {
-  return isMobileLayout() ? $('#sidebar').classList.contains('open') : $('.app').classList.contains('sidebar-open');
-}
+function isSidebarOpen() { return false; }
 function closeSidebar() {
   const sb = $('#sidebar');
-  const hadFocusInside = sb.contains(document.activeElement);
-  sb.classList.remove('open');
-  $('#backdrop').classList.remove('show');
-  $('.app').classList.remove('sidebar-open');
-  if (!isMobileLayout()) prefSet('pdf-sidebar-desk', '0');
-  syncSidebarA11y();
-  if (hadFocusInside) { const mb = $('.menu-btn'); if (mb) { try { mb.focus(); } catch (e) {} } }
+  if (sb) sb.classList.remove('open');
+  const bd = $('#backdrop');
+  if (bd) bd.classList.remove('show');
+  const ap = $('.app');
+  if (ap) ap.classList.remove('sidebar-open');
 }
-function openSidebar() {
-  if (isMobileLayout()) {
-    $('#sidebar').classList.add('open');
-    $('#backdrop').classList.add('show');
-    $('.app').classList.remove('sidebar-open');
-  } else {
-    $('.app').classList.add('sidebar-open');
-    $('#sidebar').classList.remove('open');
-    $('#backdrop').classList.remove('show');
-    prefSet('pdf-sidebar-desk', '1');
-  }
-  syncSidebarA11y();
-  if (isMobileLayout()) {
-    const first = $('#sidebar a[href], #sidebar button');
-    if (first) setTimeout(() => { try { first.focus(); } catch (e) {} }, 60);
-  }
-}
-function initDesktopSidebar() {
-  if (isMobileLayout()) return;
-  const saved = prefGet('pdf-sidebar-desk');
-  if (saved !== '0' && window.innerWidth >= 1024) {
-    $('.app').classList.add('sidebar-open');
-  }
-  syncSidebarA11y();
-}
-function toggleSidebar() {
-  if (isSidebarOpen()) closeSidebar();
-  else openSidebar();
-}
-function syncSidebarA11y() {
-  const sb = $('#sidebar');
-  const mobile = isMobileLayout();
-  const open = isSidebarOpen();
-  if (!open) {
-    sb.setAttribute('inert', '');
-    sb.setAttribute('aria-hidden', 'true');
-  } else {
-    sb.removeAttribute('inert');
-    sb.removeAttribute('aria-hidden');
-  }
-  if (mobile && open) $('#backdrop').classList.add('show');
-  else $('#backdrop').classList.remove('show');
-  const mb = $('.menu-btn');
-  if (mb) mb.setAttribute('aria-expanded', open ? 'true' : 'false');
-}
+function openSidebar() { closeSidebar(); }
+function initDesktopSidebar() { closeSidebar(); }
+function toggleSidebar() { closeSidebar(); }
+function syncSidebarA11y() { closeSidebar(); }
 
 /* =====================================================================
    العرض (Rendering)
@@ -803,8 +758,20 @@ function renderSidebar() {
   const srb = $('#sideRevBadge');
   if (srb) { srb.textContent = String(dueCnt); srb.hidden = dueCnt === 0; }
 
-  // تحديث شريط التبويبات السفلي للموبايل وشاراته
+  // تحديث شريط الأيقونات الصناعي 68px (Plan A Hardware Rail)
   const activeTab = state.route.name === 'subject' ? 'library' : state.route.name;
+  $$('#hardwareRail .v5-rail-key[data-tab]').forEach(a => {
+    const on = a.dataset.tab === activeTab;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  const rSch = $('#railSchBadge');
+  if (rSch) { rSch.textContent = String(tCnt); rSch.hidden = tCnt === 0; }
+  const rRev = $('#railRevBadge');
+  if (rRev) { rRev.textContent = dueCnt > 99 ? '99+' : String(dueCnt); rRev.hidden = dueCnt === 0; }
+
+  // تحديث شريط التبويبات السفلي للموبايل وشاراته
   $$('#bottomNav .bnav-item').forEach(a => {
     const on = a.dataset.tab === activeTab;
     a.classList.toggle('active', on);
@@ -836,6 +803,8 @@ function updateTopbar() {
 function renderMain() {
   const el = $('#view');
   const q = state.query;
+  const isBroadsheet = !state.dbError && !q && state.route.name === 'home' && state.subjects.length > 0;
+  el.classList.toggle('is-v5-broadsheet', isBroadsheet);
   let html;
   if (state.dbError) html = dbErrorView();
   else if (q && (state.route.name !== 'subject' || state.scope === 'all')) html = searchView();
@@ -866,19 +835,45 @@ function dbErrorView() {
     <div class="acts"><button class="btn btn-lg btn-yellow" data-action="retry-db">${ic('refresh-cw')} إعادة المحاولة</button></div></div>`;
 }
 
+function v5SegBarHtml(pct, col, total = 10) {
+  const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  const filled = Math.round((safePct / 100) * total);
+  const styleCol = col ? `style="--seg-c:${col}"` : '';
+  let cells = '';
+  for (let i = 0; i < total; i++) cells += `<i class="${i < filled ? 'on' : ''}"></i>`;
+  return `<div class="v5-seg-bar" ${styleCol} role="progressbar" aria-valuenow="${safePct}" aria-valuemin="0" aria-valuemax="100">${cells}</div>`;
+}
+
+function v5AnalogDialSvg(pct, size = 86) {
+  const safePct = Math.max(0, Math.min(100, Math.round(Number(pct) || 0)));
+  const arcLen = 141.37; // 270 deg of r=30 circle (2*pi*30*0.75)
+  const fillLen = ((safePct / 100) * arcLen).toFixed(1);
+  const strokeCol = safePct >= 75 ? 'var(--yellow)' : (safePct >= 40 ? 'var(--accent)' : 'var(--coral)');
+  return `<div class="v5-dial" style="width:${size}px;height:${size}px" aria-label="الجاهزية ${safePct}%">
+    <svg viewBox="0 0 80 80" style="width:${size}px;height:${size}px" aria-hidden="true">
+      <circle cx="40" cy="40" r="30" fill="none" stroke="var(--surface-3)" stroke-width="10" stroke-dasharray="141.37 188.5" transform="rotate(135 40 40)"/>
+      <circle cx="40" cy="40" r="30" fill="none" stroke="${strokeCol}" stroke-width="10" stroke-dasharray="${fillLen} 188.5" transform="rotate(135 40 40)"/>
+    </svg>
+    <span class="v5-dial-val mono" style="font-size:${size < 70 ? '.9rem' : '1.15rem'}">${safePct}%</span>
+  </div>`;
+}
+
 function renderHeatmapHtml() {
   const days = getLast7DaysActivity();
-  const maxM = Math.max(15, ...days.map(d => d.mins));
+  const maxM = Math.max(20, ...days.map(d => d.mins));
   const weekTotal = days.reduce((a, d) => a + d.mins, 0);
+  const shortDay = lbl => ({ 'أحد': 'أح', 'إثنين': 'إث', 'ثلاثاء': 'ث', 'أربعاء': 'أر', 'خميس': 'خ', 'جمعة': 'ج', 'سبت': 'س' }[lbl] || lbl);
   const cols = days.map(d => {
-    const pct = d.mins > 0 ? Math.max(12, Math.round((d.mins / maxM) * 100)) : 6;
-    return `<div class="hm-col ${d.isToday ? 'is-today' : ''} ${d.mins ? '' : 'is-empty'}" title="${esc(d.label)}: ${d.mins} دقيقة">
-      <div class="hm-val mono">${d.mins ? d.mins : ''}</div>
-      <div class="hm-bar-wrap"><div class="hm-bar" style="height:${pct}%"></div></div>
-      <div class="hm-day">${d.label}</div>
+    const lit = d.mins > 0 ? Math.max(1, Math.min(8, Math.round((d.mins / maxM) * 8))) : 0;
+    let dots = '';
+    for (let k = 0; k < 8; k++) dots += `<i class="${k < lit ? 'on' : ''}"></i>`;
+    return `<div class="v5-mcol ${d.isToday ? 'is-today' : ''}" title="${esc(d.label)}: ${d.mins} دقيقة">
+      <span class="v5-mval mono">${d.mins ? d.mins : '·'}</span>
+      <div class="v5-mstack" aria-hidden="true">${dots}</div>
+      <span class="v5-mday">${d.isToday ? 'اليوم' : shortDay(d.label)}</span>
     </div>`;
   }).join('');
-  return { html: `<div class="hm-row">${cols}</div>`, weekTotal };
+  return { html: `<div class="v5-matrix">${cols}</div>`, weekTotal };
 }
 
 function subjectCardHtml(s, c) {
@@ -889,16 +884,28 @@ function subjectCardHtml(s, c) {
   const pct = total ? Math.round(read / total * 100) : 0;
   const ready = window.StudyEngine ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache) : { score: pct, level: pct >= 75 ? 'hi' : (pct >= 40 ? 'mid' : 'lo') };
   const exam = getExamCountdown(s.examDate, total - read);
-  const examHtml = exam ? `<span class="badge exam-badge ${exam.cls}" title="موعد الامتحان: ${esc(s.examDate)}">${ic('alarm-clock')} ${esc(exam.label)}${exam.pace ? ` • ${esc(exam.pace)}` : ''}</span>` : '';
-  const dueHtml = dueTapes > 0 ? `<span class="badge" style="background:var(--accent-soft)" title="شرائط حفظ مستحقة للمراجعة">${TAPE_ICON_SVG} <span class="mono">${dueTapes}</span></span>` : '';
-  const semHtml = s.semester ? `<span class="badge" style="background:var(--surface-2)">${esc(s.semester)}</span>` : '';
-  return `<a class="card hover subj-card" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)};text-decoration:none">
-    <div class="top" data-pat="${patternForColor(s.color)}"><div class="big" aria-hidden="true">${esc(s.icon || '📘')}</div><div style="min-width:0;flex:1"><h3>${esc(s.name)}</h3>${semHtml ? `<div style="margin-top:.2rem">${semHtml}</div>` : ''}</div></div>
-    <div class="bot">
-      <div class="row"><span class="badge">${ic('file-text')} <span class="mono">${total}</span> محاضرة</span><span class="ready-pill ${ready.level}" title="مؤشر الجاهزية للامتحان (القراءة + إتقان المراجعة)">جاهزية <span class="mono">${ready.score}%</span></span></div>
-      <div class="progress" role="progressbar" aria-label="تقدم مادة ${esc(s.name)}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      <div class="row" style="gap:.35rem;flex-wrap:wrap"><span style="font-size:.8rem;font-weight:700;color:var(--muted)">مقروءة <span class="mono">${read}/${total}</span></span>${dueHtml}${examHtml}</div>
-    </div></a>`;
+  const col = safeColor(s.color);
+  const tabLabel = (s.semester || '').trim() || 'مجلد مادة';
+  return `<a class="card subj-card v5-folder-wrap" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${col}" data-pat="${patternForColor(col)}">
+    <div class="v5-folder-tab"><span>${esc(tabLabel)}</span><span>•</span><span class="mono">${total} PDF</span></div>
+    <div class="v5-folder-body">
+      <div class="v5-folder-top">
+        <div style="display:flex;align-items:center;gap:.65rem;min-width:0;flex:1">
+          <span class="v5-folder-ic" aria-hidden="true">${esc(s.icon || '📘')}</span>
+          <div style="min-width:0;flex:1">
+            <h3 style="font-size:1rem;font-weight:900;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</h3>
+            <div style="font-size:.78rem;font-weight:700;color:var(--muted)">مقروءة <span class="mono">${read}/${total}</span> • ${dueTapes > 0 ? `${dueTapes} مستحق للمراجعة` : 'المراجعة منتظمة'}</div>
+          </div>
+        </div>
+        <span class="ready-pill ${ready.level} mono" title="مؤشر جاهزية الامتحان">${ready.score}%</span>
+      </div>
+      ${v5SegBarHtml(ready.score, col, 10)}
+      <div class="v5-folder-foot">
+        ${exam ? `<span class="badge exam-badge ${exam.cls}" title="موعد الامتحان: ${esc(s.examDate)}">${ic('alarm-clock')} ${esc(exam.label)}</span>` : `<span class="v5-chip">${pct === 100 && total > 0 ? 'مكتمل ✔' : `${total - read} متبقية`}</span>`}
+        <span style="color:var(--muted)">فتح المجلد ←</span>
+      </div>
+    </div>
+  </a>`;
 }
 
 function todayGreeting() {
@@ -916,27 +923,22 @@ function todayView() {
     catch (e) { return formatDate(Date.now()); }
   })();
 
-  const head = `
-    <div class="today-head">
-      <div>
-        <h1>${todayGreeting()}</h1>
-        <div class="today-sub">${esc(dateLabel)}</div>
-      </div>
-      <div class="today-pills">
-        <span class="streak-pill ${streak > 0 ? 'is-hot' : ''}" title="أيام المذاكرة المتتالية">
-          <span aria-hidden="true">🔥</span><span class="today-streak-num mono">${streak}</span><span>${streak === 1 ? 'يوم' : 'أيام'}</span>
-        </span>
-        <button type="button" class="btn btn-sm btn-yellow" data-action="open-focus">${ic('headphones')} غرفة التركيز</button>
-        <button type="button" class="btn btn-sm btn-accent" data-action="add-subject">${ic('plus')} مادة جديدة</button>
-      </div>
-    </div>`;
-
-  // شاشة الترحيب للمستخدم الجديد (Onboarding)
+  // شاشة الترحيب للمستخدم الجديد (Onboarding) — محافظة على كلاس .hero و .deco لتوافق ثيم الكرسمس
   if (!subjects.length) {
-    return head + `
+    return `
+      <div class="today-head">
+        <div>
+          <h1>${todayGreeting()}</h1>
+          <div class="today-sub">${esc(dateLabel)}</div>
+        </div>
+        <div class="today-pills">
+          <button type="button" class="btn btn-sm btn-yellow" data-action="open-focus">${ic('headphones')} غرفة التركيز</button>
+          <button type="button" class="btn btn-sm btn-accent" data-action="add-subject">${ic('plus')} مادة جديدة</button>
+        </div>
+      </div>
       <section class="card elev-l2 hero">
         <div class="deco" aria-hidden="true">📄</div>
-        <span class="sticker" style="align-self:flex-start">مكتبة المحاضرات V4 • Study Studio</span>
+        <span class="sticker" style="align-self:flex-start">مكتبة المحاضرات V5 • Swiss-Industrial Studio</span>
         <h1>استوديو المذاكرة الجامعية المتكامل 👋</h1>
         <p>نظّم محاضرات الـ PDF، ابحث داخل محتوى كل الملفات أوفلاين، راجع بالبطاقات المرئية، وخطّط لامتحاناتك بذكاء.</p>
         <div class="acts">
@@ -950,173 +952,229 @@ function todayView() {
           <div><h2 style="font-size:1.1rem;font-weight:900">ابدأ في 3 خطوات سريعة</h2><p class="today-sub">ملفاتك محفوظة محلياً ويمكنك مزامنتها بـ Google Drive بأي وقت.</p></div>
         </div>
         <div class="onboard-steps">
-          <div class="onboard-step"><span class="os-num">1</span><h3>أضف موادك الدراسية</h3><p>حدّد لوناً وأيقونة وموعد الامتحان لكل مادة ليحسب التطبيق وتيرة المذاكرة.</p></div>
-          <div class="onboard-step"><span class="os-num">2</span><h3>ارفع محاضراتك دفعة واحدة</h3><p>اسحب ملفات PDF أو شاركها من تلگرام/واتساب مباشرة إلى التطبيق.</p></div>
-          <div class="onboard-step"><span class="os-num">3</span><h3>ذاكر وتابع تقدمك</h3><p>ظلّل، أضف ملاحظات وشرائط حفظ، وراجعها يومياً من تبويب «المراجعة».</p></div>
+          <div class="onboard-step"><span class="os-num">01</span><h3>أضف موادك الدراسية</h3><p>حدّد لوناً وأيقونة وموعد الامتحان لكل مادة ليحسب التطبيق الجاهزية وخطة اليوم.</p></div>
+          <div class="onboard-step"><span class="os-num">02</span><h3>ارفع محاضراتك دفعة واحدة</h3><p>اسحب ملفات PDF أو شاركها من تلگرام/واتساب مباشرة إلى التطبيق.</p></div>
+          <div class="onboard-step"><span class="os-num">03</span><h3>ذاكر وراجع بذكاء</h3><p>استخدم استوديو القراءة الصافي، الدفتر المقسوم، وبطاقات Image Occlusion.</p></div>
         </div>
       </section>` + homeScheduleStripHtml();
   }
 
-  // بطاقة «تابع من حيث توقفت» (L2 Hero)
+  // حسابات لوحة القيادة السويسرية (The Swiss Study Broadsheet — Plan A)
+  const c = counts();
+  const dueCardsCount = getAllDueReviewCount();
+  const readinessAll = subjects.map(s => {
+    const total = c[s.id] || 0;
+    const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
+    const ready = window.StudyEngine
+      ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache)
+      : { score: total ? Math.round((read / total) * 100) : 0, readPct: total ? Math.round((read / total) * 100) : 0, masteryPct: 0, level: 'mid' };
+    const ex = getExamCountdown(s.examDate, total - read);
+    return { s, ready, ex, unread: total - read };
+  });
+  const avgReady = readinessAll.length ? Math.round(readinessAll.reduce((a, x) => a + x.ready.score, 0) / readinessAll.length) : 0;
+  const avgReadPct = readinessAll.length ? Math.round(readinessAll.reduce((a, x) => a + (x.ready.readPct || 0), 0) / readinessAll.length) : 0;
+  const avgMasteryPct = readinessAll.length ? Math.round(readinessAll.reduce((a, x) => a + (x.ready.masteryPct || 0), 0) / readinessAll.length) : 0;
+  const upcomingExams = readinessAll.filter(x => x.ex && !x.ex.expired).sort((a, b) => a.ex.days - b.ex.days);
+  const nearestExam = upcomingExams[0] || null;
+  const dialTarget = nearestExam ? nearestExam.ready : { score: avgReady, readPct: avgReadPct, masteryPct: avgMasteryPct };
+  const consistencyPct = Math.min(100, streak > 0 ? Math.min(100, 40 + streak * 12) : (getTotalStudyMinutes() > 0 ? 35 : 0));
+
+  // شريط التليميتري العلوي (Telemetry Ticker)
+  const tickerHtml = `
+    <div class="v5-ticker">
+      <div class="v5-ticker-grp">
+        <span style="display:inline-flex;align-items:center;gap:.45rem"><i class="v5-led is-live" aria-hidden="true"></i>${todayGreeting()} • ${esc(dateLabel)}</span>
+        <span class="v5-chip mono" title="سلسلة أيام المذاكرة المتتالية">STREAK: ${String(streak).padStart(2, '0')}d</span>
+      </div>
+      <div class="v5-ticker-grp">
+        <span class="mono" style="color:var(--muted)">READY AVG: <b style="color:var(--ink)">${avgReady}%</b></span>
+        <a href="#/review" class="v5-chip ${dueCardsCount > 0 ? 'is-lime' : ''}">${dueCardsCount > 0 ? `${dueCardsCount} بطاقة مستحقة` : 'المراجعة مكتملة ✔'}</a>
+        <button type="button" class="btn btn-sm btn-accent" data-action="add-subject">${ic('plus')} مادة</button>
+      </div>
+    </div>`;
+
+  // 01 / استكمل دراستك (8 أعمدة)
   const recentLec = state.lectures.slice().sort((a, b) =>
     ((Number(b.lastOpenedAt) || 0) - (Number(a.lastOpenedAt) || 0)) ||
     ((a.read ? 1 : 0) - (b.read ? 1 : 0)) ||
     ((Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))
   )[0] || null;
 
-  let resumeHtml = '';
+  let c01Html = '';
   if (recentLec) {
-    const rs = subjectById(recentLec.subjectId) || { name: 'مادة', color: '#FFDE00', icon: '📘' };
+    const rs = subjectById(recentLec.subjectId) || { id: '', name: 'مادة', color: '#FF90E8', icon: '📘', semester: '' };
     const lp = Math.max(1, parseInt(recentLec.lastPage, 10) || 1);
     const pg = Math.max(0, parseInt(recentLec.pages, 10) || 0);
     const rPct = pg > 0 ? Math.min(100, Math.round((lp / pg) * 100)) : (recentLec.read ? 100 : 0);
-    resumeHtml = `
-      <section class="today-hero" data-pat="${patternForColor(rs.color)}" style="--c:${safeColor(rs.color)}">
-        <div class="today-hero-thumb" data-action="view" data-id="${esc(recentLec.id)}" role="button" tabindex="0" aria-label="فتح ${esc(recentLec.name)}">
-          <img data-thumb-id="${esc(recentLec.id)}" alt="" hidden>
-          <div class="th-fallback"><span class="th-ic" aria-hidden="true">${esc(rs.icon || '📘')}</span><span>${esc(recentLec.tag || 'PDF')}</span></div>
+    const rCol = safeColor(rs.color);
+    c01Html = `
+      <section class="v5-cell v5-c01">
+        <div class="v5-sec-bar">
+          <span class="v5-sec-tag">01 / استكمل دراستك</span>
+          <a href="#/subject/${encodeURIComponent(rs.id)}" class="mono" style="font-size:.78rem;font-weight:900;color:var(--muted);text-decoration:none">${esc(rs.name)}${rs.semester ? ' • ' + esc(rs.semester) : ''}</a>
         </div>
-        <div class="today-hero-body">
-          <div class="today-eyebrow">${ic('book-open')}<span>تابع من حيث توقفت</span> · <a href="#/subject/${encodeURIComponent(rs.id)}" style="text-decoration:underline">${esc(rs.name)}</a></div>
-          <h2>${esc(recentLec.name)}${recentLec.tag ? ` <span class="badge mono">${esc(recentLec.tag)}</span>` : ''}</h2>
-          <div class="today-hero-prog">
-            <div class="progress" role="progressbar" aria-label="تقدم القراءة" aria-valuenow="${rPct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${rPct}%"></i></div>
-            <span class="badge mono">${pg ? `${lp}/${pg}` : (recentLec.read ? 'مقروءة ✔' : 'جديدة')}</span>
+        <div class="v5-hero-split">
+          <div class="v5-hero-copy">
+            <h1>${esc(recentLec.name)}</h1>
+            <div class="v5-seg-wrap">
+              <div class="v5-seg-meta">
+                <span>تقدم القراءة المقطّع</span>
+                <span class="mono">${pg ? `ص ${lp} / ${pg} (${rPct}%)` : (recentLec.read ? 'مقروءة ✔ 100%' : 'محاضرة جديدة')}</span>
+              </div>
+              ${v5SegBarHtml(rPct, 'var(--accent)', 12)}
+            </div>
+            <div style="display:flex;gap:.55rem;flex-wrap:wrap;padding-top:.2rem">
+              <button type="button" class="btn btn-lg btn-accent" data-action="view" data-id="${esc(recentLec.id)}">${ic('play')} ${lp > 1 ? 'افتح استوديو القراءة ←' : 'ابدأ القراءة ←'}</button>
+              <a class="btn btn-lg" href="#/subject/${encodeURIComponent(rs.id)}">فهرس المادة</a>
+            </div>
           </div>
-          <div class="today-hero-acts">
-            <button type="button" class="btn btn-lg btn-accent" data-action="view" data-id="${esc(recentLec.id)}">${ic('play')} ${lp > 1 ? 'متابعة القراءة' : 'ابدأ القراءة'}</button>
-            <a class="btn btn-lg" href="#/subject/${encodeURIComponent(rs.id)}">${ic('folder-open')} فتح المادة</a>
+          <div class="v5-cover-tilt" data-action="view" data-id="${esc(recentLec.id)}" role="button" tabindex="0" aria-label="فتح ${esc(recentLec.name)}" style="--c:${rCol}">
+            <span class="v5-cover-sticker mono">${esc(recentLec.tag || 'PDF')}</span>
+            <div class="v5-cover-inner">
+              <img data-thumb-id="${esc(recentLec.id)}" alt="" hidden>
+              <div class="th-fallback v5-cover-mock">
+                <div class="cm-hd">${esc(rs.name)}</div>
+                <div class="cm-l w80"></div>
+                <div class="cm-l"></div>
+                <div class="cm-box" aria-hidden="true">${esc(rs.icon || '📘')}</div>
+                <div class="cm-l"></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>`;
   } else {
-    resumeHtml = `
-      <section class="card elev-l2" style="padding:1.15rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">
-        <div><h2 style="font-size:1.15rem;font-weight:900">موادك جاهزة — ارفع أول محاضرة PDF</h2><p class="today-sub">افتح إحدى موادك واسحب الملفات أو اخترها من جهازك.</p></div>
-        <a class="btn btn-lg btn-accent" href="#/subject/${encodeURIComponent(subjects[0].id)}">${ic('upload')} رفع لأول مادة</a>
+    c01Html = `
+      <section class="v5-cell v5-c01">
+        <div class="v5-sec-bar">
+          <span class="v5-sec-tag">01 / ابدأ دراستك</span>
+          <span class="mono" style="font-size:.78rem;color:var(--muted)">${subjects.length} مادة جاهزة</span>
+        </div>
+        <div class="v5-hero-copy">
+          <h1>موادك جاهزة — ارفع أول محاضرة PDF</h1>
+          <p style="font-size:.9rem;font-weight:700;color:var(--muted)">افتح مجلد المادة واسحب ملفاتك لبدء التظليل، الدفتر المقسوم، والفهرسة التلقائية للبحث العميق.</p>
+          <div style="display:flex;gap:.55rem;flex-wrap:wrap">
+            <a class="btn btn-lg btn-accent" href="#/subject/${encodeURIComponent(subjects[0].id)}">${ic('upload')} رفع لأول مادة ←</a>
+            <button type="button" class="btn btn-lg btn-yellow" data-action="demo-subject">${ic('sparkles')} إضافة مادة تجريبية</button>
+          </div>
+        </div>
       </section>`;
   }
 
-  // بطاقة «خطة اليوم للامتحان» التلقائية (Auto Exam Study Planner)
+  // 02 / عداد الجاهزية التناظري + 03 / وحدة التركيز المدمجة الحية (4 أعمدة)
+  const fs = window.StudyEngine ? window.StudyEngine.focusState : { secLeft: 1500, running: false, soundMode: 'off' };
+  const fmm = String(Math.floor(Math.max(0, fs.secLeft) / 60)).padStart(2, '0');
+  const fss = String(Math.max(0, fs.secLeft) % 60).padStart(2, '0');
+  const asideHtml = `
+    <aside class="v5-aside-col">
+      <div class="v5-c02">
+        <div class="v5-sec-bar">
+          <span style="font-size:.78rem;font-weight:900"><span class="mono">02</span> / مؤشر الجاهزية</span>
+          ${nearestExam
+            ? `<a href="#/subject/${encodeURIComponent(nearestExam.s.id)}" class="v5-chip is-coral" title="${esc(nearestExam.s.name)}">${esc(nearestExam.ex.label)}</a>`
+            : `<button type="button" class="v5-chip" data-action="open-exam-plan" style="cursor:pointer">حدّد امتحاناً</button>`}
+        </div>
+        <div class="v5-dial-row">
+          ${v5AnalogDialSvg(dialTarget.score, 86)}
+          <div class="v5-dial-stats">
+            <div><span style="color:var(--muted)">القراءة</span><span class="mono">${dialTarget.readPct || 0}%</span></div>
+            <div><span style="color:var(--muted)">البطاقات</span><span class="mono">${dialTarget.masteryPct || 0}%</span></div>
+            <div><span style="color:var(--muted)">المواظبة</span><span class="mono" style="color:var(--mint)">${consistencyPct}%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="v5-c03">
+        <div class="v5-focus-readout">
+          <div class="v5-focus-lbl"><i id="v5FocusLed" class="v5-led ${fs.running ? 'is-live' : 'is-idle'}" aria-hidden="true"></i><span><span class="mono">03</span> / مؤقت التركيز المباشر</span></div>
+          <div id="v5FocusClock" class="v5-focus-num mono">${fmm}:${fss}</div>
+        </div>
+        <div class="v5-focus-ctrls">
+          <button type="button" id="v5FocusToggle" class="btn btn-sm ${fs.running ? 'btn-coral' : 'btn-yellow'}" data-action="v5-focus-toggle">${fs.running ? '⏸ إيقاف' : '▶ تركيز'}</button>
+          <button type="button" id="v5FocusSound" class="btn btn-sm btn-icon ${fs.soundMode !== 'off' ? 'btn-mint' : ''}" data-action="v5-focus-sound" aria-pressed="${fs.soundMode !== 'off' ? 'true' : 'false'}" title="تبديل أنغام لوفي الهادئة مباشرة" aria-label="تبديل صوت التركيز">🎹</button>
+          <button type="button" class="btn btn-sm btn-icon" data-action="open-focus" title="إعدادات غرفة التركيز والأصوات الـ 5" aria-label="غرفة التركيز">${ic('sliders-horizontal')}</button>
+        </div>
+      </div>
+    </aside>`;
+
+  // 04 / خطة اليوم للامتحان التفاعلية (7 أعمدة)
   const planTasks = window.StudyEngine ? window.StudyEngine.ensureAndGetTodayPlanTasks() : [];
-  const planCardHtml = planTasks.length ? `
-    <section class="card plan-card">
-      <div class="bento-head">
-        <h3>${ic('list-checks')} خطة اليوم للامتحان <span class="badge mono">${planTasks.filter(t => t.done).length}/${planTasks.length}</span></h3>
-        <div style="display:flex;gap:.4rem;flex-wrap:wrap">
-          <button type="button" class="btn btn-sm" data-action="rebalance-plan" title="إعادة توزيع المحاضرات المتبقية على الأيام">${ic('refresh-cw')} إعادة توزيع</button>
-          <button type="button" class="btn btn-sm btn-accent" data-action="open-exam-plan">${ic('calendar')} الخطة الكاملة</button>
-        </div>
-      </div>
-      <div class="plan-list">
+  const planDone = planTasks.filter(t => t.done).length;
+  let c04Inner = '';
+  if (planTasks.length) {
+    c04Inner = `
+      <div class="v5-task-box">
         ${planTasks.slice(0, 5).map(t => `
-          <div class="plan-row ${t.done ? 'is-done' : ''}">
-            <button type="button" class="btn btn-sm btn-icon ${t.done ? 'btn-yellow' : ''}" data-action="toggle-plan-task" data-sub="${esc(t.subjectId)}" data-id="${esc(t.id)}" data-lid="${esc(t.lectureId || '')}" aria-label="${t.done ? 'إلغاء الإنجاز' : 'تعليم كمنجز'}">${ic(t.done ? 'check' : 'circle')}</button>
-            <div class="pr-info">
-              <div class="pr-title">${esc(t.title)} ${t.overdue ? `<span class="badge exam-badge is-urgent">متأخرة</span>` : ''}</div>
-              <div class="pr-sub">${esc(t.subjectIcon + ' ' + t.subjectName)}${t.tag ? ' • ' + esc(t.tag) : ''}</div>
+          <div class="v5-task-row ${t.done ? 'is-done' : ''}">
+            <button type="button" class="v5-task-chk" data-action="toggle-plan-task" data-sub="${esc(t.subjectId)}" data-id="${esc(t.id)}" data-lid="${esc(t.lectureId || '')}" aria-label="${t.done ? 'إلغاء الإنجاز' : 'تعليم كمنجز'}">${t.done ? '✓' : ''}</button>
+            <div class="v5-task-info">
+              <div class="v5-task-title">${esc(t.title)} ${t.overdue ? `<span class="v5-chip is-coral">متأخرة</span>` : ''}</div>
+              <div class="v5-task-sub">${esc(t.subjectIcon + ' ' + t.subjectName)}${t.tag ? ' • ' + esc(t.tag) : ''}</div>
             </div>
-            ${t.lectureId ? `<button type="button" class="btn btn-sm btn-accent" data-action="view" data-id="${esc(t.lectureId)}">${ic('play')} اقرأ</button>`
-              : `<a class="btn btn-sm btn-mint" href="#/review">${ic('brain')} راجع</a>`}
+            ${t.done
+              ? `<span class="v5-chip is-mint mono">تم ✓</span>`
+              : (t.lectureId
+                ? `<button type="button" class="btn btn-sm btn-accent" data-action="view" data-id="${esc(t.lectureId)}">ابدأ ←</button>`
+                : `<a class="btn btn-sm btn-yellow" href="#/review">راجع ←</a>`)}
           </div>`).join('')}
-      </div>
-    </section>` : '';
-
-  // بطاقة مراجعة اليوم (البطاقات المرئية SM-2 + شرائط الحفظ)
-  const revList = getAllDueReviewLectures();
-  const dueCardsCount = getAllDueReviewCount();
-  const totalTapes = revList.reduce((a, x) => a + x.stats.total, 0) + (state.cardsCache || []).filter(c => c.kind !== 'occlusion').length;
-  const estMins = Math.max(1, Math.ceil(dueCardsCount * 0.4));
-  const reviewCard = `
-    <section class="card bento-card ${dueCardsCount > 0 ? 'rev-callout' : ''}">
-      <div class="bento-head">
-        <h3>${ic('brain')} استوديو المراجعة</h3>
-        <a class="bento-link" href="#/review">فتح الاستوديو</a>
-      </div>
-      ${dueCardsCount > 0 ? `
-        <div class="rev-big"><strong class="mono">${dueCardsCount}</strong><span>بطاقة/شريط مستحق (~${estMins} دقيقة)</span></div>
-        <p style="font-size:.84rem;font-weight:700;color:var(--muted)">بطاقات Image Occlusion و SM-2 جاهزة لمراجعة اليوم بدون إضاعة وقت.</p>
-        <div style="margin-top:auto;display:flex;gap:.5rem;flex-wrap:wrap">
-          <a class="btn btn-yellow" href="#/review">${ic('play')} ابدأ المراجعة</a>
-          <button type="button" class="btn" data-action="add-card">${ic('plus')} بطاقة جديدة</button>
+      </div>`;
+  } else {
+    c04Inner = `
+      <div class="v5-task-box">
+        <div class="v5-task-row">
+          <div class="v5-task-info">
+            <div class="v5-task-title">${dueCardsCount > 0 ? `لديك ${dueCardsCount} بطاقة وشريط مستحق للمراجعة اليوم` : 'لا توجد مهام امتحان مجدولة لليوم بعد'}</div>
+            <div class="v5-task-sub">${dueCardsCount > 0 ? 'ابدأ جلسة استذكار سريعة بنظام SM-2 لتثبيت معلوماتك.' : 'أضف موعد امتحان لأي مادة ليُنشئ التطبيق خطة يومية تلقائية هنا.'}</div>
+          </div>
+          ${dueCardsCount > 0
+            ? `<a class="btn btn-sm btn-yellow" href="#/review">ابدأ المراجعة ←</a>`
+            : `<a class="btn btn-sm btn-accent" href="#/library">تحديد موعد امتحان</a>`}
         </div>
-      ` : totalTapes > 0 ? `
-        <div class="rev-big"><strong>✔</strong><span>أنهيت كل مراجعات اليوم!</span></div>
-        <p style="font-size:.84rem;font-weight:700;color:var(--muted)">لديك ${totalTapes} بطاقة وشريط حفظ متقن ومجدول للمراجعة القادمة.</p>
-        <div style="margin-top:auto;display:flex;gap:.5rem;flex-wrap:wrap"><a class="btn btn-sm" href="#/review">استعراض البطاقات</a><button type="button" class="btn btn-sm btn-accent" data-action="add-card">${ic('plus')} بطاقة جديدة</button></div>
-      ` : `
-        <p style="font-size:.88rem;font-weight:700;color:var(--muted)">أنشئ بطاقات سؤال/جواب أو ارسم <b>شريط إخفاء</b> على أي PDF لتتحوّل تلقائياً لبطاقة مرئية (Image Occlusion).</p>
-        <div style="margin-top:auto;display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-accent" data-action="add-card">${ic('plus')} أنشئ أول بطاقة</button><a class="btn btn-sm" href="#/library">${ic('book-open')} افتح محاضرة</a></div>
-      `}
+      </div>`;
+  }
+  const c04Html = `
+    <section class="v5-cell v5-c04">
+      <div class="v5-sec-bar">
+        <span style="font-size:.8rem;font-weight:900"><span class="mono">04</span> / خطة اليوم للامتحان</span>
+        <div style="display:flex;align-items:center;gap:.4rem;flex-wrap:wrap">
+          ${planTasks.length ? `<span class="v5-chip mono">${planDone}/${planTasks.length} منجز</span>
+            <button type="button" class="btn btn-sm" data-action="rebalance-plan" title="إعادة توزيع الخطة">${ic('refresh-cw')}</button>` : ''}
+          <button type="button" class="btn btn-sm" data-action="open-exam-plan">الخطة الكاملة</button>
+        </div>
+      </div>
+      ${c04Inner}
     </section>`;
 
-  // بطاقة الامتحانات القادمة مع مؤشر الجاهزية
-  const c = counts();
-  const upcomingExams = subjects
-    .map(s => {
-      const total = c[s.id] || 0;
-      const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
-      const ex = getExamCountdown(s.examDate, total - read);
-      const ready = window.StudyEngine ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache) : { score: 0, level: 'lo' };
-      return ex && !ex.expired ? { s, ex, unread: total - read, ready } : null;
-    })
-    .filter(Boolean)
-    .sort((a, b) => a.ex.days - b.ex.days)
-    .slice(0, 4);
-
-  const examsCard = `
-    <section class="card bento-card">
-      <div class="bento-head">
-        <h3>${ic('alarm-clock')} الامتحانات والجاهزية</h3>
-        <button type="button" class="bento-link" data-action="open-exam-plan">مخطّط الامتحانات</button>
-      </div>
-      ${upcomingExams.length ? `
-        <div class="exam-list">
-          ${upcomingExams.map(({ s, ex, unread, ready }) => `
-            <a class="exam-row" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)}">
-              <span aria-hidden="true" style="font-size:1.25rem">${esc(s.icon || '📘')}</span>
-              <div class="er-info">
-                <div class="er-nm">${esc(s.name)}</div>
-                <div class="er-meta">${unread > 0 ? `متبقٍ ${unread} محاضرة` : 'كل المحاضرات مقروءة ✔'} • <span class="ready-pill ${ready.level}">جاهزية ${ready.score}%</span></div>
-              </div>
-              <span class="badge exam-badge ${ex.cls}">${esc(ex.label)}</span>
-            </a>`).join('')}
-        </div>
-      ` : `
-        <p style="font-size:.86rem;font-weight:700;color:var(--muted)">أضف تاريخ امتحان لأي مادة ليُنشئ لك التطبيق خطة مذاكرة يومية تلقائية ومؤشر جاهزية.</p>
-        <div style="margin-top:auto"><a class="btn btn-sm" href="#/library">${ic('calendar')} تحديد موعد امتحان</a></div>
-      `}
-    </section>`;
-
-  // خريطة نشاط الأسبوع
+  // 05 / نبض الأسبوع بنظام الماتريكس (5 أعمدة)
   const hm = renderHeatmapHtml();
-  const heatmapCard = `
-    <section class="card bento-card">
-      <div class="bento-head">
-        <h3>${ic('flame')} نشاط آخر 7 أيام</h3>
-        <span class="badge">${esc(fmtStudyTime(hm.weekTotal))} هذا الأسبوع</span>
+  const c05Html = `
+    <section class="v5-cell v5-c05">
+      <div class="v5-sec-bar">
+        <span style="font-size:.8rem;font-weight:900"><span class="mono">05</span> / نبض الأسبوع (Matrix)</span>
+        <span class="v5-chip mono">${esc(fmtStudyTime(hm.weekTotal))}</span>
       </div>
       ${hm.html}
     </section>`;
 
-  // وصول سريع للمواد (أعلى 4 مواد مع مؤشر الجاهزية)
-  const quickSubjects = subjects.slice(0, 4);
-  const quickCard = `
-    <section class="card bento-card">
-      <div class="bento-head">
-        <h3>${ic('layers')} موادك (${subjects.length})</h3>
-        <a class="bento-link" href="#/library">فتح المكتبة</a>
+  // أسفل الشبكة: شريط جدول اليوم + وصول سريع لأبرز 4 مواد
+  const schedStrip = homeScheduleStripHtml();
+  const quickSubsHtml = `
+    <section>
+      <div class="v5-sec-bar" style="margin-bottom:.65rem">
+        <span style="font-size:.8rem;font-weight:900"><span class="mono">06</span> / وصول سريع لمجلداتك (${subjects.length})</span>
+        <a href="#/library" class="bento-link">فتح خزانة المكتبة ←</a>
       </div>
-      <div class="exam-list">
-        ${quickSubjects.map(s => {
+      <div class="v5-quick-subs">
+        ${subjects.slice(0, 4).map(s => {
           const total = c[s.id] || 0;
           const read = state.lectures.filter(l => l.subjectId === s.id && l.read).length;
-          const ready = window.StudyEngine ? window.StudyEngine.computeSubjectReadiness(s.id, state.cardsCache) : { score: 0, level: 'lo' };
+          const rObj = readinessAll.find(x => x.s.id === s.id);
+          const ready = rObj ? rObj.ready : { score: 0, level: 'lo' };
           return `<a class="exam-row" href="#/subject/${encodeURIComponent(s.id)}" style="--c:${safeColor(s.color)}">
             <span aria-hidden="true" style="font-size:1.25rem">${esc(s.icon || '📘')}</span>
             <div class="er-info">
               <div class="er-nm">${esc(s.name)}</div>
-              <div class="er-meta">${read}/${total} محاضرة مقروءة</div>
+              <div class="er-meta">${read}/${total} مقروءة</div>
             </div>
             <span class="ready-pill ${ready.level} mono">${ready.score}%</span>
           </a>`;
@@ -1124,8 +1182,9 @@ function todayView() {
       </div>
     </section>`;
 
-  return head + resumeHtml + planCardHtml + homeScheduleStripHtml() +
-    `<div class="today-bento">${reviewCard}${examsCard}${heatmapCard}${quickCard}</div>`;
+  return tickerHtml +
+    `<div class="v5-grid">${c01Html}${asideHtml}${c04Html}${c05Html}</div>` +
+    `<div class="v5-below-pad">${schedStrip}${quickSubsHtml}</div>`;
 }
 
 function libraryView() {
@@ -1136,15 +1195,16 @@ function libraryView() {
   const c = counts();
   const readCount = state.lectures.filter(l => l.read).length;
   const header = `
-    <div class="today-head">
+    <div class="v5-lib-head">
       <div>
-        <h1>المكتبة الدراسية</h1>
-        <div class="today-sub">${allSubjects.length} مادة • ${state.lectures.length} محاضرة (${readCount} مقروءة) • ${esc(formatSize(totalSize()))}</div>
+        <span class="v5-eyebrow-mono">ARCHIVE / خزانة المواد الجامعية</span>
+        <h1 style="font-size:clamp(1.35rem,2.6vw,1.75rem);font-weight:900;line-height:1.2">مجلداتك الدراسية (${allSubjects.length} مادة)</h1>
+        <div class="today-sub">${state.lectures.length} محاضرة (${readCount} مقروءة) • ${esc(formatSize(totalSize()))}</div>
       </div>
       <div class="today-pills">
         <button type="button" class="btn btn-sm" data-action="index-pdfs" title="فهرسة نص جميع ملفات PDF للبحث العميق">${ic('search')} فهرسة البحث العميق</button>
         <button type="button" class="btn btn-sm" data-action="open-cmdk">${ic('sparkles')} بحث سريع</button>
-        <button type="button" class="btn btn-accent" data-action="add-subject">${ic('plus')} مادة جديدة</button>
+        <button type="button" class="btn btn-accent" data-action="add-subject">${ic('plus')} مجلد مادة جديد</button>
       </div>
     </div>`;
 
@@ -1157,13 +1217,13 @@ function libraryView() {
 
   if (!allSubjects.length) {
     return header + emptyView({
-      title: 'مكتبتك فارغة حالياً',
-      text: 'أنشئ أول مادة دراسية أو جرّب المادة التجريبية لاستكشاف كل المميزات.',
+      title: 'خزانة المواد فارغة حالياً',
+      text: 'أنشئ أول مجلد مادة دراسية أو جرّب المادة التجريبية لاستكشاف كل المميزات.',
       actions: `<button type="button" class="btn btn-lg btn-accent" data-action="add-subject">${ic('plus')} أنشئ أول مادة</button>
         <button type="button" class="btn btn-lg btn-yellow" data-action="demo-subject">${ic('sparkles')} مادة تجريبية</button>`
     });
   }
-  return header + semBar + `<div class="grid">${subjects.map(s => subjectCardHtml(s, c)).join('')}</div>`;
+  return header + semBar + `<div class="v5-folders-grid">${subjects.map(s => subjectCardHtml(s, c)).join('')}</div>`;
 }
 
 const fcImgUrls = new Map();
@@ -1236,43 +1296,50 @@ function reviewView() {
       const occ = card.kind === 'occlusion' && card.tapeRect;
       const r = card.tapeRect || { x: 0.2, y: 0.4, w: 0.4, h: 0.15 };
       stageHtml = `
-        <section class="fc-stage" id="fcStage">
-          <div class="fc-top">
-            <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">
-              <span class="badge mono">${sess.idx + 1} / ${sess.queue.length}</span>
-              ${sub ? `<span class="badge">${esc((sub.icon || '📘') + ' ' + sub.name)}</span>` : ''}
-              <span class="badge">${occ ? '🖼️ Image Occlusion' : '💬 سؤال وجواب'}</span>
-            </div>
-            <div style="display:flex;gap:.35rem">
-              ${card.lectureId ? `<button type="button" class="btn btn-sm" data-action="view-page" data-id="${esc(card.lectureId)}" data-page="${card.pageNum || 1}">${ic('book-open')} افتح ص ${card.pageNum || 1}</button>` : ''}
-              <button type="button" class="btn btn-sm btn-icon" data-action="delete-card" data-id="${esc(card.id)}" title="حذف البطاقة" aria-label="حذف البطاقة">${ic('trash-2')}</button>
-              <button type="button" class="btn btn-sm" data-action="end-fc-session">${ic('x')} إنهاء</button>
-            </div>
-          </div>
-          <div class="fc-box">
-            ${occ ? `
-              <div class="fc-occ-wrap">
-                <img data-fc-id="${esc(card.id)}" alt="بطاقة إخفاء مرئية">
-                <div class="fc-occ-mask ${sess.revealed ? 'is-revealed' : ''}" style="left:${(r.x * 100).toFixed(2)}%;top:${(r.y * 100).toFixed(2)}%;width:${(r.w * 100).toFixed(2)}%;height:${(r.h * 100).toFixed(2)}%">${sess.revealed ? '' : '؟'}</div>
+        <div class="v5-stack-wrap">
+          <div class="v5-stack-l2" aria-hidden="true"></div>
+          <div class="v5-stack-l1" aria-hidden="true"></div>
+          <section class="fc-stage" id="fcStage">
+            <div class="v5-index-head">
+              <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap">
+                <span class="mono" style="font-size:.78rem;font-weight:900">INDEX CARD #${String(sess.idx + 1).padStart(2, '0')} / ${String(sess.queue.length).padStart(2, '0')}</span>
+                ${sub ? `<span class="v5-chip">${esc((sub.icon || '📘') + ' ' + sub.name)}</span>` : ''}
+                <span class="v5-chip is-accent">${occ ? 'Image Occlusion' : 'سؤال وجواب'}</span>
               </div>
-              <div class="today-sub">${sess.revealed ? 'قارن إجابتك مع النص المكشوف وقيّم مدى تذكّرك:' : 'حاول تذكّر النص المخفي تحت الشريط ثم اضغط كشف الإجابة'}</div>
-            ` : `
-              <div class="fc-q">${esc(card.front)}</div>
-              ${card.imageBlob ? `<div class="fc-occ-wrap"><img data-fc-id="${esc(card.id)}" alt="صورة مرفقة للبطاقة"></div>` : ''}
-              ${sess.revealed ? `<div class="fc-a">${esc(card.back || '—')}</div>` : ''}
-            `}
-          </div>
-          ${!sess.revealed ? `
-            <button type="button" class="btn btn-lg btn-accent btn-block" data-action="fc-reveal">${ic('eye')} اكشف الإجابة (Space)</button>
-          ` : `
-            <div class="fc-rate-row">
-              <button type="button" class="btn btn-coral fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="1"><span>1 • أعده</span><small>${esc(ivs.again)}</small></button>
-              <button type="button" class="btn fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="2"><span>2 • صعب</span><small>${esc(ivs.hard)}</small></button>
-              <button type="button" class="btn btn-mint fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="3"><span>3 • جيد</span><small>${esc(ivs.good)}</small></button>
-              <button type="button" class="btn btn-yellow fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="4"><span>4 • سهل</span><small>${esc(ivs.easy)}</small></button>
+              <div style="display:flex;gap:.35rem;align-items:center">
+                <span class="mono" style="font-size:.7rem;color:var(--muted)">SM-2 ACTIVE</span>
+                ${card.lectureId ? `<button type="button" class="btn btn-sm" data-action="view-page" data-id="${esc(card.lectureId)}" data-page="${card.pageNum || 1}">${ic('book-open')} ص ${card.pageNum || 1}</button>` : ''}
+                <button type="button" class="btn btn-sm btn-icon" data-action="delete-card" data-id="${esc(card.id)}" title="حذف البطاقة" aria-label="حذف البطاقة">${ic('trash-2')}</button>
+                <button type="button" class="btn btn-sm" data-action="end-fc-session">${ic('x')} إنهاء</button>
+              </div>
             </div>
-          `}
-        </section>`;
+            <div class="v5-stack-body">
+              <div class="fc-box">
+                ${occ ? `
+                  <div class="fc-occ-wrap">
+                    <img data-fc-id="${esc(card.id)}" alt="بطاقة إخفاء مرئية">
+                    <div class="fc-occ-mask ${sess.revealed ? 'is-revealed' : ''}" style="left:${(r.x * 100).toFixed(2)}%;top:${(r.y * 100).toFixed(2)}%;width:${(r.w * 100).toFixed(2)}%;height:${(r.h * 100).toFixed(2)}%">${sess.revealed ? '' : '؟'}</div>
+                  </div>
+                  <div class="today-sub">${sess.revealed ? 'قارن إجابتك مع النص المكشوف وقيّم مدى تذكّرك:' : 'تذكّر النص المخفي تحت الشريط ثم اضغط المفتاح أدناه'}</div>
+                ` : `
+                  <div class="fc-q">${esc(card.front)}</div>
+                  ${card.imageBlob ? `<div class="fc-occ-wrap"><img data-fc-id="${esc(card.id)}" alt="صورة مرفقة للبطاقة"></div>` : ''}
+                  ${sess.revealed ? `<div class="fc-a">${esc(card.back || '—')}</div>` : `<div class="today-sub">تذكّر الإجابة في ذهنك ثم اضغط المفتاح أدناه</div>`}
+                `}
+              </div>
+              ${!sess.revealed ? `
+                <button type="button" class="btn btn-lg btn-accent btn-block" data-action="fc-reveal">${ic('eye')} اكشف الإجابة <span class="v5-chip mono" style="font-size:.7rem">SPACE</span></button>
+              ` : `
+                <div class="fc-rate-row">
+                  <button type="button" class="btn btn-coral fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="1"><span>[1] أعده</span><small class="mono">${esc(ivs.again)}</small></button>
+                  <button type="button" class="btn fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="2"><span>[2] صعب</span><small class="mono">${esc(ivs.hard)}</small></button>
+                  <button type="button" class="btn btn-mint fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="3"><span>[3] جيد</span><small class="mono">${esc(ivs.good)}</small></button>
+                  <button type="button" class="btn btn-yellow fc-rate-btn" data-action="fc-rate" data-id="${esc(card.id)}" data-q="4"><span>[4] سهل</span><small class="mono">${esc(ivs.easy)}</small></button>
+                </div>
+              `}
+            </div>
+          </section>
+        </div>`;
     }
   } else if (filteredCards.length) {
     stageHtml = `
@@ -1339,8 +1406,8 @@ function meView() {
   const dailyGoal = window.StudyEngine ? window.StudyEngine.getDailyFocusGoal() : 90;
 
   return `
-    <div class="today-head">
-      <div><h1>أنا والإعدادات</h1><div class="today-sub">المظهر (البوب العصري × بنفسجي دخاني)، التركيز، البحث العميق، والمزامنة</div></div>
+    <div class="v5-lib-head">
+      <div><span class="v5-eyebrow-mono">SYSTEM / الإعدادات والمظهر</span><h1 style="font-size:clamp(1.35rem,2.6vw,1.75rem);font-weight:900">أنا والإعدادات</h1><div class="today-sub">V5 • Swiss-Industrial Neo-Brutalism (البوب العصري × بنفسجي دخاني)</div></div>
     </div>
     <div class="me-grid">
       <section class="card me-card">
@@ -1379,7 +1446,7 @@ function meView() {
         <h2>${ic('palette')} المظهر والألوان (Neo-Brutalism)</h2>
         <div class="me-pref-row">
           <div><div style="font-weight:900">الوضع الليلي (بنفسجي دخاني)</div><div style="font-size:.78rem;color:var(--muted)">${dark ? 'مفعّل — خلفية بنفسجية دخانية مريحة للعين' : 'الوضع الفاتح — البوب العصري'}</div></div>
-          <button type="button" class="btn btn-sm ${dark ? 'btn-accent' : ''}" data-action="toggle-theme">${ic(dark ? 'sun' : 'moon')} ${dark ? 'تبديل للفاتح' : 'تفعيل الليلي'}</button>
+          <button type="button" class="v5-rocker ${dark ? 'is-dark' : ''}" data-action="toggle-theme" role="switch" aria-checked="${dark ? 'true' : 'false'}" aria-label="تبديل الوضع الليلي والفاتح"><span class="v5-rocker-track">${ic('sun', 'r-sun')}${ic('moon', 'r-moon')}</span><span class="v5-rocker-thumb" aria-hidden="true"></span></button>
         </div>
         <div>
           <div style="font-weight:900;font-size:.88rem;margin-bottom:.45rem">لون التمييز الرئيسي</div>
@@ -1395,6 +1462,10 @@ function meView() {
           <span>المساحة المستخدمة</span>
           <span class="badge mono">${esc(usedStr)}</span>
         </div>
+        ${(() => {
+          const uc = parseInt(prefGet('pdf-users-count-v1') || '0', 10) || 0;
+          return `<button type="button" class="btn btn-sm btn-block users-badge" id="meUsersBadge" data-action="users-info" ${uc > 0 ? '' : 'hidden'}><span class="u-dot" aria-hidden="true"></span>${ic('users')}<span>عدد مستخدمي التطبيق:</span><span class="mono" id="meUsersCount">${esc(formatUsersCount(uc))}</span></button>`;
+        })()}
         <button type="button" class="btn btn-accent btn-block" data-action="index-pdfs">${ic('search')} فهرسة نص كل ملفات الـ PDF للبحث العميق</button>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap">
           <button type="button" class="btn btn-mint grow" data-action="export">${ic('download')} تصدير نسخة كاملة</button>
@@ -1635,7 +1706,8 @@ function subjectView() {
       <div class="sh-main">
         <div class="sh-ic" aria-hidden="true">${esc(s.icon || '📘')}</div>
         <div style="min-width:0;flex:1">
-          <h1>${esc(s.name)}${s.semester ? ` <span class="badge" style="font-size:.76rem">${esc(s.semester)}</span>` : ''}</h1>
+          <span class="v5-eyebrow-mono">SUBJECT / ${esc((s.semester || 'مادة دراسية').trim())} • جاهزية ${ready.score}%</span>
+          <h1>${esc(s.name)}</h1>
           <div class="sh-meta">
             <span><span class="mono">${all.length}</span> محاضرة</span>
             <span>•</span>
@@ -1648,14 +1720,9 @@ function subjectView() {
         </div>
       </div>
       <div class="sh-right">
-        <div class="ring-wrap" title="مؤشر جاهزية الامتحان ${ready.score}% (القراءة + إتقان المراجعة)" aria-label="جاهزية الامتحان ${ready.score}%">
-          <svg viewBox="0 0 54 54" aria-hidden="true">
-            <circle class="ring-bg" cx="27" cy="27" r="22"></circle>
-            <circle class="ring-fg is-${ready.level}" cx="27" cy="27" r="22" stroke-dasharray="${ringC}" stroke-dashoffset="${ringOff}"></circle>
-          </svg>
-          <span class="ring-pct mono">${ready.score}%<span class="ring-sub">جاهزية</span></span>
-        </div>
-        <button type="button" class="btn btn-accent" data-action="pick-files">${ic('upload')} رفع محاضرات</button>
+        ${v5AnalogDialSvg(ready.score, 62)}
+        <button type="button" class="btn btn-accent" data-action="pick-files">${ic('upload')} رفع PDF</button>
+        <button type="button" class="btn btn-sm" data-action="exam-sheet" data-id="${esc(s.id)}" title="توليد ملزمة مراجعة ليلة الامتحان">${ic('printer')} ملزمة الامتحان</button>
         <div class="more-wrap">
           <button type="button" class="btn btn-icon" data-more-toggle aria-haspopup="menu" aria-expanded="false" aria-label="خيارات المادة" title="خيارات المادة">${ic('ellipsis')}</button>
           <div class="more-menu" role="menu" hidden>
@@ -1687,13 +1754,27 @@ function subjectView() {
             <option value="tag" ${state.sort === 'tag' ? 'selected' : ''}>رقم/وسم المحاضرة</option>
           </select>
         </label>
-        <div class="view-toggle" role="group" aria-label="طريقة العرض">
-          <button type="button" class="${state.viewMode === 'grid' ? 'on' : ''}" data-action="set-view-mode" data-value="grid" aria-pressed="${state.viewMode === 'grid'}" aria-label="عرض شبكي" title="عرض شبكي">${ic('layout-grid')}</button>
-          <button type="button" class="${state.viewMode === 'list' ? 'on' : ''}" data-action="set-view-mode" data-value="list" aria-pressed="${state.viewMode === 'list'}" aria-label="عرض قائمة" title="عرض قائمة مضغوطة">${ic('list')}</button>
-        </div>
+        <button type="button" class="btn btn-sm btn-yellow" data-action="set-view-mode" data-value="${state.viewMode === 'list' ? 'grid' : 'list'}" title="التبديل بين الجدول السويسري وعرض الأغلفة">${ic(state.viewMode === 'list' ? 'layout-grid' : 'list')} ${state.viewMode === 'list' ? 'عرض أغلفة' : 'جدول سويسري'}</button>
         <button type="button" class="btn btn-sm ${state.selectMode ? 'btn-accent' : ''}" data-action="toggle-select-mode" aria-pressed="${state.selectMode ? 'true' : 'false'}">${ic('check-square')} تحديد</button>
       </div>
     </div>` : '';
+
+  const renderLecturesBlock = arr => {
+    if (state.viewMode === 'list') {
+      return `
+        <div class="v5-ledger">
+          <div class="v5-ledger-head">
+            <span class="mono">#</span>
+            <span>المحاضرة</span>
+            <span class="v5-ledger-chap">القسم / الوسم</span>
+            <span class="v5-ledger-prog">التقدم</span>
+            <span style="text-align:end">إجراء</span>
+          </div>
+          ${arr.map((l, i) => lectureLedgerRow(l, i)).join('')}
+        </div>`;
+    }
+    return `<div class="grid">${arr.map((l, i) => lectureCard(l, false, i)).join('')}</div>`;
+  };
 
   const ftsSlot = state.query ? `<div id="ftsResultsSlot"></div>` : '';
   let body;
@@ -1726,11 +1807,11 @@ function subjectView() {
               <span class="ch-l">${ic('chevron-down', 'ch-chev')}<span>${esc(ch)}</span></span>
               <span class="badge mono">${chRead}/${arr.length}</span>
             </button>
-            <div class="chap-body"><div class="grid ${state.viewMode === 'list' ? 'is-list' : ''}">${arr.map(l => lectureCard(l, false)).join('')}</div></div>
+            <div class="chap-body">${renderLecturesBlock(arr)}</div>
           </section>`;
       }).join('');
     } else {
-      body = ftsSlot + `<div class="grid ${state.viewMode === 'list' ? 'is-list' : ''}">${list.map(l => lectureCard(l, false)).join('')}</div>`;
+      body = ftsSlot + renderLecturesBlock(list);
     }
   }
   return head + tools + body + (state.selectMode && all.length ? bulkBarHtml() : '');
@@ -1784,7 +1865,53 @@ function searchView() {
   return title + `<div class="grid">${list.map(l => lectureCard(l, true)).join('')}</div>` + ftsSlot;
 }
 
-function lectureCard(l, showSubject) {
+function lectureLedgerRow(l, idx = 0) {
+  const selectable = state.selectMode;
+  const lpNum = Math.max(0, parseInt(l.lastPage, 10) || 0);
+  const pgNum = Math.max(0, parseInt(l.pages, 10) || 0);
+  const readPct = l.read ? 100 : (pgNum > 0 ? Math.min(99, Math.round((Math.max(1, lpNum) / pgNum) * 100)) : 0);
+  const annCount = countLectureAnnotations(l.annotations);
+  const tapeStats = getLectureTapeStats(l);
+  const numStr = String(idx + 1).padStart(2, '0');
+  const chapLbl = (l.chapter || l.tag || 'محاضرة').trim();
+  return `
+    <div class="v5-ledger-row lec ${l.read ? 'is-read' : ''} ${selectable ? 'selectable' : ''} ${selectable && state.selected.has(l.id) ? 'is-selected' : ''}" data-id="${esc(l.id)}">
+      <div style="display:flex;align-items:center;gap:.35rem">
+        ${selectable ? `<input type="checkbox" class="sel-cb" ${state.selected.has(l.id) ? 'checked' : ''} aria-label="تحديد ${esc(l.name)}">` : ''}
+        <span class="v5-ledger-num mono">${numStr}</span>
+      </div>
+      <div style="min-width:0">
+        <div class="v5-ledger-title" data-action="view" data-id="${esc(l.id)}">${esc(l.name)}</div>
+        <div class="v5-ledger-sub">
+          <span class="mono">${esc(formatSize(l.size))}</span>
+          ${pgNum ? `<span>• <span class="mono">${lpNum > 1 ? `${lpNum}/${pgNum}` : `${pgNum} ص`}</span></span>` : ''}
+          ${annCount ? `<span>• ${annCount} تعديل</span>` : ''}
+          ${tapeStats.total ? `<span>• ${tapeStats.total} شريط حفظ</span>` : ''}
+        </div>
+      </div>
+      <div class="v5-ledger-chap"><span class="v5-chip">${esc(chapLbl)}</span></div>
+      <div class="v5-ledger-prog">
+        <div class="mono" style="font-size:.82rem;font-weight:900;color:${l.read ? 'var(--mint)' : 'var(--accent)'};margin-bottom:3px">${l.read ? '✓ 100%' : readPct + '%'}</div>
+        ${v5SegBarHtml(readPct, l.read ? 'var(--mint)' : 'var(--accent)', 6)}
+      </div>
+      <div class="v5-ledger-acts">
+        <button type="button" class="btn btn-sm ${l.read ? '' : 'btn-accent'}" data-action="view" data-id="${esc(l.id)}">${lpNum > 1 ? 'متابعة' : 'اقرأ'}</button>
+        <button type="button" class="btn btn-sm btn-icon ${l.read ? 'btn-mint' : ''}" data-action="toggle-read" data-id="${esc(l.id)}" aria-pressed="${l.read ? 'true' : 'false'}" title="${l.read ? 'تمت القراءة' : 'تعليم كمقروءة'}" aria-label="${l.read ? 'إلغاء المقروءة' : 'تعليم كمقروءة'}">${ic(l.read ? 'check-circle-2' : 'circle')}</button>
+        <div class="more-wrap">
+          <button type="button" class="btn btn-sm btn-icon" data-more-toggle aria-haspopup="menu" aria-expanded="false" aria-label="خيارات المحاضرة">${ic('ellipsis')}</button>
+          <div class="more-menu" role="menu" hidden>
+            <button type="button" class="more-item" role="menuitem" data-action="rename" data-id="${esc(l.id)}">${ic('pencil')} تعديل / نقل</button>
+            ${tapeStats.total ? `<button type="button" class="more-item" role="menuitem" data-action="review-lecture" data-id="${esc(l.id)}">${ic('brain')} اختبار الحفظ (${tapeStats.total})</button>` : ''}
+            <button type="button" class="more-item" role="menuitem" data-action="download" data-id="${esc(l.id)}">${ic('download')} تحميل PDF</button>
+            <div class="more-sep" role="separator"></div>
+            <button type="button" class="more-item is-danger" role="menuitem" data-action="delete" data-id="${esc(l.id)}">${ic('trash-2')} حذف المحاضرة</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function lectureCard(l, showSubject, idx = -1) {
   const selectable = state.selectMode && !showSubject;
   const s = subjectById(l.subjectId) || { color: '#FFFFFF', icon: '📄', name: 'بدون مادة' };
   const col = safeColor(s.color);
@@ -1808,6 +1935,7 @@ function lectureCard(l, showSubject) {
           ${l.tag ? `<span class="badge mono">${esc(l.tag)}</span>` : '<span></span>'}
           ${l.read ? `<span class="badge is-read-pill">✔ مقروءة</span>` : ''}
         </div>
+        ${idx >= 0 ? `<span class="v5-lec-idx mono">${String(idx + 1).padStart(2, '0')}</span>` : ''}
         ${readPct > 0 ? `<div class="lec-thumb-prog" aria-hidden="true"><i style="width:${readPct}%"></i></div>` : ''}
       </div>
       <div class="body">
@@ -4382,35 +4510,57 @@ function openPdfViewer(l, blob, opts = {}) {
     cls: 'modal-viewer', overlayCls: 'viewer-overlay', onClose: cleanup,
     html: `
       <div class="modal-head viewer-head" data-pat="${patternForColor(s ? s.color : '#FFDE00')}" style="--c:${safeColor(s ? s.color : '#FFDE00')}">
-        ${ic('file-text')}<h2>${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
+        <button class="btn btn-sm" data-close aria-label="إغلاق العارض" title="خروج">${ic('arrow-right')}<span class="vlbl"> خروج</span></button>
+        <h2 title="${esc(l.name)}">${esc(l.name)}${l.tag ? ` <span class="badge mono">${esc(l.tag)}</span>` : ''}</h2>
+        <span class="v5-chip is-mint mono desk-only-vbtn" id="v5SaveStatus" hidden>✔ محفوظ</span>
+        <div class="v5-pg-capsule desk-only-vbtn" role="group" aria-label="التنقل بين الصفحات">
+          <button type="button" data-v="prev" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled>${ic('chevron-right')}</button>
+          <input id="pgInput" inputmode="numeric" pattern="[0-9]*" value="${curPage}" aria-label="رقم الصفحة" autocomplete="off">
+          <span style="color:var(--muted)">/</span>
+          <span class="mono" id="pgTotal">…</span>
+          <button type="button" data-v="next" aria-label="الصفحة التالية" title="الصفحة التالية" disabled>${ic('chevron-left')}</button>
+        </div>
         <div class="vacts">
-          <button class="btn btn-sm btn-icon" data-v="search" id="pdfSearchBtn" aria-label="بحث داخل المحاضرة" title="بحث داخل المحاضرة (Ctrl+F)" aria-pressed="false">${ic('search')}</button>
           <button class="btn btn-sm desk-only-vbtn" data-v="split-nb" id="pdfNbBtn" aria-label="دفتر الملاحظات بشاشة مقسومة" title="دفتر الملاحظات المربوط بالصفحات (شاشة مقسومة)" aria-pressed="false">${ic('notebook-pen')}<span class="vlbl"> الدفتر</span></button>
-          <button class="btn btn-sm btn-icon desk-only-vbtn" data-v="bookmark" id="pdfBmBtn" aria-label="إضافة إشارة مرجعية للصفحة" title="حفظ الصفحة بالإشارات المرجعية" aria-pressed="false">${ic('bookmark')}</button>
           <button class="btn btn-sm desk-only-vbtn" data-v="index" id="pdfIndexBtn" aria-label="فهرس الملاحظات والإشارات" title="فهرس الملاحظات والصفحات والصوتيات" aria-pressed="false">${ic('layers')}<span class="vlbl"> الفهرس</span><span class="mono idx-cnt" id="pdfIdxCnt" hidden>0</span></button>
-          <button class="btn btn-sm btn-blue desk-only-vbtn" data-v="dl" aria-label="تحميل" title="تحميل المحاضرة">${ic('download')}<span class="vlbl"> تحميل</span></button>
-          <button class="btn btn-sm btn-icon desk-only-vbtn" data-v="tab" aria-label="فتح الملف الأصلي في تبويب جديد" title="فتح الملف الأصلي بدون تعديلات في تبويب جديد">${ic('external-link')}</button>
+          <button class="btn btn-sm desk-only-vbtn" data-v="view-pop" id="pdfViewPopBtn" aria-label="إعدادات العرض والورق" title="أوضاع ورق القراءة والتكبير والخيارات" aria-expanded="false">${ic('sliders-horizontal')}<span class="vlbl"> العرض</span></button>
+          <button class="btn btn-sm btn-icon mob-only-btn" data-v="search" id="pdfSearchBtn" aria-label="بحث داخل المحاضرة" title="بحث داخل المحاضرة (Ctrl+F)" aria-pressed="false">${ic('search')}</button>
           <button class="btn btn-sm btn-icon mob-only-btn" data-mob="more" id="pdfMoreBtn" aria-label="خيارات إضافية" title="خيارات المحاضرة"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></svg></button>
-          <button class="btn btn-sm btn-icon btn-coral" data-close aria-label="إغلاق العارض" title="إغلاق">${ic('x')}</button>
         </div>
       </div>
-      <div class="pdfbar">
-        <div class="grp">
-          <button class="btn btn-sm btn-icon" data-v="prev" aria-label="الصفحة السابقة" title="الصفحة السابقة" disabled>${ic('chevron-up')}</button>
-          <label class="pageind">صفحة <input id="pgInput" inputmode="numeric" pattern="[0-9]*" value="${curPage}" aria-label="رقم الصفحة" autocomplete="off"> من <span class="mono" id="pgTotal">…</span></label>
-          <button class="btn btn-sm btn-icon" data-v="next" aria-label="الصفحة التالية" title="الصفحة التالية" disabled>${ic('chevron-down')}</button>
+      <div class="v5-pdf-prog" aria-hidden="true"><i id="pdfReadProg"></i></div>
+      <div class="v5-view-pop" id="pdfViewPop" hidden role="region" aria-label="إعدادات عرض المحاضرة">
+        <div style="font-size:.78rem;font-weight:900">وضع ورق القراءة (لمسة واحدة):</div>
+        <div class="v5-paper-grid">
+          <button type="button" class="v5-paper-card" data-set-paper="light" style="background:#FFFFFF;color:#141414">أبيض نقي</button>
+          <button type="button" class="v5-paper-card" data-set-paper="sepia" style="background:#F4ECD8;color:#141414">ورق دافئ</button>
+          <button type="button" class="v5-paper-card" data-set-paper="slate" style="background:#DFE3EA;color:#141414">رمادي مريح</button>
+          <button type="button" class="v5-paper-card" data-set-paper="dark" style="background:#1C1924;color:#F3F1F8">ليلي عميق</button>
         </div>
-        <div class="annbar" role="toolbar" aria-label="أدوات التحديد والتلوين والملاحظات">
-          <button class="ann-btn on" data-tool="pan" aria-label="وضع القراءة ونسخ النص" title="وضع القراءة ونسخ النص">${ic('hand')}</button>
-          <button class="ann-btn" data-tool="hl" aria-label="قلم تظليل (هايلايتر)" title="تظليل (هايلايتر) — اضغط Shift لخط مستقيم">${ic('highlighter')}</button>
-          <button class="ann-btn" data-tool="tape" aria-label="شريط إخفاء للحفظ والاختبار الذاتي" title="شريط إخفاء (اسحب فوق أي تعريف أو قانون لتغطيته واختبار نفسك)">${TAPE_ICON_SVG}</button>
-          <button class="ann-btn" data-tool="note" aria-label="إضافة ملاحظة نصية" title="إضافة ملاحظة نصية">${ic('sticky-note')}</button>
-          <button class="ann-btn" data-tool="eraser" aria-label="ممحاة" title="ممحاة (اضغط أو مرّر على التحديد لمسحه)">${ic('eraser')}</button>
-          <button class="ann-btn" data-tool="pen" aria-label="قلم كتابة ورسم حر" title="قلم حر">${ic('pencil')}</button>
-          <button class="ann-btn" data-tool="line" aria-label="تسطير بخط مستقيم" title="تسطير / خط مستقيم">${ic('underline')}</button>
-          <button class="ann-btn" data-tool="rect" aria-label="تحديد مربع" title="تحديد مربع">${ic('square')}</button>
-          <button class="ann-btn" data-tool="crop" aria-label="قص لقطة من السلايد" title="قص لقطة من السلايد للدفتر أو لبطاقة استذكار">${ic('scissors')}</button>
-          <span class="ann-sep" aria-hidden="true"></span>
+        <div style="height:1.5px;background:var(--border-soft)"></div>
+        <div class="v5-pop-row" style="justify-content:space-between">
+          <div style="display:flex;align-items:center;gap:.3rem">
+            <button class="btn btn-sm btn-icon" data-v="zout" aria-label="تصغير" title="تصغير (-)">${ic('zoom-out')}</button>
+            <span class="badge mono zoomlbl" id="zoomLbl" aria-live="polite">100%</span>
+            <button class="btn btn-sm btn-icon" data-v="zin" aria-label="تكبير" title="تكبير (+)">${ic('zoom-in')}</button>
+          </div>
+          <button class="btn btn-sm btn-yellow" data-v="fit" aria-label="ملاءمة العرض" title="ملاءمة العرض (0)">${ic('move-horizontal')} ملاءمة</button>
+        </div>
+        <div class="v5-pop-grid">
+          <button class="btn btn-sm" data-v="autocrop" id="pdfCropMarginBtn" aria-pressed="false">${ic('crop')} قص الهامش</button>
+          <button class="btn btn-sm" data-v="rotate" id="pdfRotBtn">${ic('rotate-cw')} تدوير 90°</button>
+          <button class="btn btn-sm" data-v="pomodoro" id="pdfPomoBtn" aria-pressed="false">${ic('timer')} بومودورو</button>
+          <button class="btn btn-sm" data-v="bookmark" id="pdfBmBtn" aria-pressed="false">${ic('bookmark')} إشارة</button>
+          <button class="btn btn-sm" data-v="search">${ic('search')} بحث بالملف</button>
+          <button class="btn btn-sm btn-blue" data-v="dl">${ic('download')} تحميل</button>
+        </div>
+        <div style="display:flex;gap:.35rem">
+          <button class="btn btn-sm grow" data-v="tab">${ic('external-link')} تبويب جديد</button>
+          <button class="btn btn-sm btn-icon" data-v="night-pdf" id="pdfNightBtn" aria-label="تبديل الورق السريع" aria-pressed="false" hidden>${ic('contrast')}</button>
+        </div>
+      </div>
+      <div class="pdfbar is-pan" id="pdfBar">
+        <div class="v5-ctx-bar" id="v5CtxBar" role="toolbar" aria-label="خيارات أداة التحديد">
           <div class="ann-colors" role="radiogroup" aria-label="لون التحديد">
             ${ANN_COLORS.map(c => `<button type="button" class="ann-col ${c.hex.toUpperCase() === annColor.toUpperCase() ? 'on' : ''}" role="radio" aria-checked="${c.hex.toUpperCase() === annColor.toUpperCase() ? 'true' : 'false'}" data-ann-color="${c.hex}" style="--ac:${c.hex}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}
           </div>
@@ -4420,17 +4570,18 @@ function openPdfViewer(l, blob, opts = {}) {
           <button class="ann-btn" data-v="redo" id="annRedoBtn" aria-label="إعادة" title="إعادة (Ctrl+Y)" disabled>${ic('redo-2')}</button>
           <button class="ann-btn" data-v="clear-page" id="annClearBtn" aria-label="مسح تعديلات الصفحة الحالية" title="مسح تعديلات هذه الصفحة">${ic('trash-2')}</button>
           <button class="ann-btn ann-save" data-v="save-ann" id="annSaveBtn" aria-label="حفظ التعديلات" title="حفظ التعديلات (Ctrl+S)">${ic('save')}</button>
-          <button class="ann-btn ann-recall" data-v="recall" id="annRecallBtn" aria-label="وضع الاختبار الذاتي لشرائط الحفظ" title="وضع الاختبار الذاتي (Active Recall)" aria-pressed="false" hidden>${RECALL_ICON_SVG}<span class="rc-cnt" id="annRecallCnt">0</span></button>
         </div>
-        <div class="grp">
-          <button class="btn btn-sm btn-icon" data-v="zout" aria-label="تصغير" title="تصغير (-)">${ic('zoom-out')}</button>
-          <span class="badge mono zoomlbl" id="zoomLbl" aria-live="polite">100%</span>
-          <button class="btn btn-sm btn-icon" data-v="zin" aria-label="تكبير" title="تكبير (+)">${ic('zoom-in')}</button>
-          <button class="btn btn-sm btn-yellow" data-v="fit" aria-label="ملاءمة العرض" title="ملاءمة العرض (0)">${ic('move-horizontal')}<span class="fitlbl"> ملاءمة العرض</span></button>
-          <button class="btn btn-sm btn-icon" data-v="autocrop" id="pdfCropMarginBtn" aria-label="قص الهوامش البيضاء تلقائياً" title="قص الهوامش البيضاء لتكبير النص" aria-pressed="false">${ic('crop')}</button>
-          <button class="btn btn-sm btn-icon" data-v="rotate" id="pdfRotBtn" aria-label="تدوير الصفحات 90°" title="تدوير الصفحات 90° (R)">${ic('rotate-cw')}</button>
-          <button class="btn btn-sm btn-icon" data-v="pomodoro" id="pdfPomoBtn" aria-label="مؤقت المذاكرة (بومودورو)" title="مؤقت المذاكرة (بومودورو)" aria-pressed="false">${ic('timer')}</button>
-          <button class="btn btn-sm btn-icon" data-v="night-pdf" id="pdfNightBtn" aria-label="تبديل وضع ورق القراءة" title="تبديل وضع الورق (أبيض / دافئ Sepia / رمادي / ليلي)" aria-pressed="false">${ic('contrast')}</button>
+        <div class="v5-hw-dock annbar" role="toolbar" aria-label="أدوات القراءة والتحديد">
+          <button class="ann-btn on" data-tool="pan" aria-label="وضع القراءة ونسخ النص" title="وضع القراءة ونسخ النص">${ic('hand')}<span>قراءة</span></button>
+          <button class="ann-btn" data-tool="hl" aria-label="قلم تظليل (هايلايتر)" title="تظليل (هايلايتر) — اضغط Shift لخط مستقيم">${ic('highlighter')}<span>تظليل</span></button>
+          <button class="ann-btn" data-tool="tape" aria-label="شريط إخفاء للحفظ والاختبار الذاتي" title="شريط إخفاء للحفظ والاختبار الذاتي">${TAPE_ICON_SVG}<span>إخفاء</span></button>
+          <button class="ann-btn" data-tool="note" aria-label="إضافة ملاحظة نصية" title="إضافة ملاحظة نصية">${ic('sticky-note')}<span>ملاحظة</span></button>
+          <button class="ann-btn" data-tool="crop" aria-label="قص لقطة من السلايد" title="قص لقطة من السلايد للدفتر أو بطاقة استذكار">${ic('scissors')}<span>قص</span></button>
+          <button class="ann-btn" data-tool="pen" aria-label="قلم كتابة ورسم حر" title="قلم حر">${ic('pencil')}</button>
+          <button class="ann-btn" data-tool="line" aria-label="تسطير بخط مستقيم" title="تسطير / خط مستقيم">${ic('underline')}</button>
+          <button class="ann-btn" data-tool="rect" aria-label="تحديد مربع" title="تحديد مربع">${ic('square')}</button>
+          <button class="ann-btn" data-tool="eraser" aria-label="ممحاة" title="ممحاة">${ic('eraser')}</button>
+          <button class="ann-btn ann-recall" data-v="recall" id="annRecallBtn" aria-label="وضع الاختبار الذاتي لشرائط الحفظ" title="وضع الاختبار الذاتي (Active Recall)" aria-pressed="false" hidden>${RECALL_ICON_SVG}<span class="rc-cnt" id="annRecallCnt">0</span></button>
         </div>
       </div>
       <div class="pdf-searchbar" id="pdfSearchBar" hidden role="search" aria-label="بحث داخل المحاضرة">
@@ -4466,6 +4617,10 @@ function openPdfViewer(l, blob, opts = {}) {
   current.handleEscape = () => {
     if (mobSheetMode) {
       closeMobSheet();
+      return true;
+    }
+    if (pdfViewPop && !pdfViewPop.hidden) {
+      toggleViewPop(false);
       return true;
     }
     if (dialogOpen) {
@@ -4507,7 +4662,22 @@ function openPdfViewer(l, blob, opts = {}) {
   try { history.pushState({ viewer: 1 }, ''); viewerHist = true; } catch (e) { viewerHist = false; }
 
   const pdfWrap = m.querySelector('#pdfWrap');
+  const pdfBar = m.querySelector('#pdfBar');
+  const v5CtxBar = m.querySelector('#v5CtxBar');
+  const v5SaveStatus = m.querySelector('#v5SaveStatus');
+  const pdfViewPop = m.querySelector('#pdfViewPop');
+  const pdfViewPopBtn = m.querySelector('#pdfViewPopBtn');
+  const pdfReadProg = m.querySelector('#pdfReadProg');
   const pdfNotebook = m.querySelector('#pdfNotebook');
+  function toggleViewPop(force) {
+    if (!pdfViewPop) return;
+    const open = typeof force === 'boolean' ? force : pdfViewPop.hidden;
+    pdfViewPop.hidden = !open;
+    if (pdfViewPopBtn) {
+      pdfViewPopBtn.classList.toggle('btn-accent', open);
+      pdfViewPopBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+  }
   const pdfNbBtn = m.querySelector('#pdfNbBtn');
   const pdfCropMarginBtn = m.querySelector('#pdfCropMarginBtn');
   const scrollEl = m.querySelector('.pdf-scroll');
@@ -4895,6 +5065,7 @@ function openPdfViewer(l, blob, opts = {}) {
       mobBtnNight.classList.toggle('night-on', isOn);
       mobBtnNight.setAttribute('aria-pressed', isOn ? 'true' : 'false');
     }
+    $$('[data-set-paper]', m).forEach(b => b.classList.toggle('on', b.dataset.setPaper === mode));
     if (notify) {
       const curObj = PAPER_THEMES.find(x => x.id === mode) || PAPER_THEMES[0];
       toast(`وضع القراءة: ${curObj.label}`, 'info', 1800);
@@ -5023,6 +5194,7 @@ function openPdfViewer(l, blob, opts = {}) {
     }
     if (pdfNotebook) pdfNotebook.hidden = !nbOpen;
     if (pdfWrap) pdfWrap.classList.toggle('is-split', nbOpen);
+    if (pdfBar) pdfBar.classList.toggle('has-split', nbOpen);
     if (pdfNbBtn) {
       pdfNbBtn.classList.toggle('btn-yellow', nbOpen);
       pdfNbBtn.setAttribute('aria-pressed', nbOpen ? 'true' : 'false');
@@ -5163,6 +5335,15 @@ function openPdfViewer(l, blob, opts = {}) {
     annSaveBtn.classList.toggle('dirty', dirtyAnn);
     annSaveBtn.classList.toggle('saved', !dirtyAnn && countLectureAnnotations(annotations) > 0);
     annSaveBtn.title = dirtyAnn ? 'توجد تعديلات غير محفوظة — اضغط للحفظ (Ctrl+S)' : 'تم حفظ التعديلات (Ctrl+S)';
+    if (pdfBar) pdfBar.classList.toggle('is-pan', tool === 'pan');
+    if (v5CtxBar) v5CtxBar.classList.toggle('has-dirty', dirtyAnn);
+    if (v5SaveStatus) {
+      const hasAnns = countLectureAnnotations(annotations) > 0 || dirtyAnn;
+      v5SaveStatus.hidden = !hasAnns;
+      v5SaveStatus.classList.toggle('is-coral', dirtyAnn);
+      v5SaveStatus.classList.toggle('is-mint', !dirtyAnn);
+      v5SaveStatus.textContent = dirtyAnn ? '● تعديل غير محفوظ' : '✔ محفوظ';
+    }
     scrollEl.classList.toggle('ann-mode-draw', tool === 'hl' || tool === 'tape' || tool === 'pen' || tool === 'line' || tool === 'rect' || tool === 'crop');
     scrollEl.classList.toggle('ann-mode-eraser', tool === 'eraser');
     scrollEl.classList.toggle('ann-mode-note', tool === 'note');
@@ -6702,6 +6883,10 @@ function openPdfViewer(l, blob, opts = {}) {
   function updateNav() {
     prevBtn.disabled = !numPages || curPage <= 1;
     nextBtn.disabled = !numPages || curPage >= numPages;
+    if (pdfReadProg) {
+      const pct = numPages ? Math.min(100, Math.round((curPage / numPages) * 100)) : 0;
+      pdfReadProg.style.width = pct + '%';
+    }
     updateBookmarkBtn();
   }
   function setPage(n) {
@@ -7412,6 +7597,17 @@ function openPdfViewer(l, blob, opts = {}) {
       }
       return;
     }
+    const spBtn = e.target.closest('[data-set-paper]');
+    if (spBtn) {
+      const next = spBtn.dataset.setPaper;
+      prefSet('pdf-paper-theme-v1', next);
+      prefSet('pdf-night-pages', next === 'dark' ? '1' : '0');
+      applyPdfPaperTheme(next, true);
+      return;
+    }
+    if (pdfViewPop && !pdfViewPop.hidden && !e.target.closest('#pdfViewPop') && !e.target.closest('#pdfViewPopBtn')) {
+      toggleViewPop(false);
+    }
     const tb = e.target.closest('[data-tool]');
     if (tb) { setTool(tb.dataset.tool); return; }
     const cb = e.target.closest('[data-ann-color]');
@@ -7433,7 +7629,8 @@ function openPdfViewer(l, blob, opts = {}) {
         if (pdfCropMarginBtn) { pdfCropMarginBtn.classList.remove('btn-yellow'); pdfCropMarginBtn.setAttribute('aria-pressed', 'false'); }
         fitWidth();
         break;
-      case 'split-nb': toggleNotebook(); break;
+      case 'split-nb': toggleViewPop(false); toggleNotebook(); break;
+      case 'view-pop': toggleViewPop(); break;
       case 'autocrop': toggleAutoCropMargins(); break;
       case 'rotate': rotatePdf(); break;
       case 'pomodoro': togglePomodoro(); break;
@@ -7448,14 +7645,14 @@ function openPdfViewer(l, blob, opts = {}) {
       case 'clear-page': openClearPageDialog(); break;
       case 'save-ann': flush(true); break;
       case 'recall': setRecallMode(!recallMode); break;
-      case 'search': toggleSearch(); break;
+      case 'search': toggleViewPop(false); toggleSearch(); break;
       case 'search-close': toggleSearch(false); break;
       case 'find-prev': focusSearchMatch(searchIdx - 1); break;
       case 'find-next': focusSearchMatch(searchIdx + 1); break;
       case 'bookmark': toggleBookmarkPage(curPage); break;
-      case 'index': toggleDrawer(); break;
-      case 'tab': openTab(); break;
-      case 'dl': openDownloadDialog(); break;
+      case 'index': toggleViewPop(false); toggleDrawer(); break;
+      case 'tab': toggleViewPop(false); openTab(); break;
+      case 'dl': toggleViewPop(false); openDownloadDialog(); break;
       case 'dl-orig': downloadLecture(id); break;
       case 'iframe': viewerHist = false; closeModal(); viewLectureIframe(id); break;
     }
@@ -8111,6 +8308,21 @@ function bindEvents() {
       case 'open-sidebar': toggleSidebar(); break;
       case 'open-cmdk': openCommandPalette(); break;
       case 'open-focus': openFocusStudioModal(); break;
+      case 'v5-focus-toggle':
+        if (window.StudyEngine) {
+          if (window.StudyEngine.focusState.running) window.StudyEngine.pauseFocusTimer();
+          else window.StudyEngine.startFocusTimer();
+        }
+        break;
+      case 'v5-focus-sound':
+        if (window.StudyEngine) {
+          if (window.StudyEngine.focusState.soundMode !== 'off') window.StudyEngine.stopAmbientSound();
+          else {
+            window.StudyEngine.startAmbientSound('lofi_pad');
+            toast('🎹 تشغيل أنغام لوفي الهادئة للتركيز', 'info', 2200);
+          }
+        }
+        break;
       case 'open-exam-plan': openExamPlannerModal(id || ''); break;
       case 'rebalance-plan':
         if (window.StudyEngine) {
@@ -8291,7 +8503,7 @@ function bindEvents() {
       }
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target.id === 'dropzone') { e.preventDefault(); fileInput.click(); }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && (e.target.classList.contains('sch-ticket') || e.target.classList.contains('lec-thumb') || e.target.classList.contains('today-hero-thumb'))) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && (e.target.classList.contains('sch-ticket') || e.target.classList.contains('lec-thumb') || e.target.classList.contains('today-hero-thumb') || e.target.classList.contains('v5-cover-tilt'))) {
       e.preventDefault(); e.target.click();
     }
     if (e.key === 'Escape') {
@@ -8399,19 +8611,7 @@ function bindEvents() {
     window.scrollTo(0, 0);
   });
   window.addEventListener('resize', () => {
-    if (isMobileLayout()) {
-      $('.app').classList.remove('sidebar-open');
-      $('#sidebar').classList.remove('open');
-      $('#backdrop').classList.remove('show');
-    } else {
-      const wasMobOpen = $('#sidebar').classList.contains('open');
-      $('#sidebar').classList.remove('open');
-      $('#backdrop').classList.remove('show');
-      if (wasMobOpen || (prefGet('pdf-sidebar-desk') !== '0' && window.innerWidth >= 1024)) {
-        $('.app').classList.add('sidebar-open');
-      }
-    }
-    syncSidebarA11y();
+    closeSidebar();
   });
 
   // سحب القائمة الجانبية نحو اليمين لإغلاقها في الموبايل
@@ -8563,21 +8763,21 @@ function applyAccent(accentId, persist) {
 
 function applyTheme(theme, persist) {
   const dark = theme === 'dark';
+  document.documentElement.classList.add('v5-switching-theme');
   if (dark) document.documentElement.dataset.theme = 'dark';
   else delete document.documentElement.dataset.theme;
+  requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove('v5-switching-theme')));
   if (persist) prefSet('pdf-theme', dark ? 'dark' : 'light');
   const curAcc = ACCENT_THEMES.find(a => a.id === (document.documentElement.dataset.accent || 'pink')) || ACCENT_THEMES[0];
   const meta = $('#metaThemeColor');
   if (meta) meta.setAttribute('content', dark ? '#262130' : curAcc.hex);
   const btn = $('#themeBtn');
   if (btn) {
-    btn.classList.toggle('btn-accent', dark);
-    btn.setAttribute('aria-pressed', dark ? 'true' : 'false');
-    const lbl = dark ? 'التبديل إلى الوضع الفاتح' : 'تفعيل الوضع الليلي (بنفسجي دخاني)';
+    btn.classList.toggle('is-dark', dark);
+    btn.setAttribute('aria-checked', dark ? 'true' : 'false');
+    const lbl = dark ? 'التبديل إلى الوضع الفاتح (البوب العصري)' : 'تفعيل الوضع الليلي (بنفسجي دخاني)';
     btn.setAttribute('aria-label', lbl);
     btn.title = lbl;
-    btn.innerHTML = ic(dark ? 'sun' : 'moon');
-    refreshIcons();
   }
   if (state.route && state.route.name === 'me') renderMain();
 }
@@ -8625,14 +8825,18 @@ function formatUsersCount(n) {
   try { return n.toLocaleString('en-US'); } catch (e) { return String(n); }
 }
 function renderUsersBadge(count) {
-  const badge = $('#usersBadge');
-  const numEl = $('#usersCount');
-  if (!badge || !numEl) return;
   const n = Math.max(0, Math.floor(Number(count) || 0));
-  if (n <= 0) { badge.hidden = true; return; }
-  numEl.textContent = formatUsersCount(n);
-  badge.title = `إجمالي مستخدمي التطبيق: ${formatUsersCount(n)} مستخدم — اضغط للتحديث`;
-  badge.hidden = false;
+  const fmt = formatUsersCount(n);
+  const badge = $('#usersBadge'), numEl = $('#usersCount');
+  if (badge && numEl) {
+    if (n <= 0) badge.hidden = true;
+    else { numEl.textContent = fmt; badge.hidden = false; }
+  }
+  const mb = $('#meUsersBadge'), mn = $('#meUsersCount');
+  if (mb && mn) {
+    if (n <= 0) mb.hidden = true;
+    else { mn.textContent = fmt; mb.hidden = false; }
+  }
 }
 let usersSyncing = false;
 async function syncUsersCounter(manual) {

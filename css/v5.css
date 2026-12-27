@@ -1,0 +1,1425 @@
+/* =====================================================================
+   مكتبة المحاضرات V5 — Plan A: Swiss-Industrial Hardware Neo-Brutalism
+   باليت: البوب العصري (#F2F0EC Light) × بنفسجي دخاني (#262130 Lifted Dark)
+   ===================================================================== */
+
+:root {
+  --rail-bg: #EAE5DC;
+  --rail-ink: #141414;
+  --rail-muted: #52525B;
+  --rail-key-bg: #FFFFFF;
+  --rail-key-border: #141414;
+  --rail-key-shadow: #141414;
+  --rail-key-hover: var(--accent-soft);
+  --rail-sep: rgba(20, 20, 20, .2);
+  --rail-active: var(--accent);
+  --rail-active-ink: var(--accent-ink);
+  --v5-line: #141414;
+  --v5-border-w: 2px;
+}
+
+:root[data-theme="dark"] {
+  --bg: #262130;
+  --surface: #312B3F;
+  --surface-2: #3D354F;
+  --surface-3: #4A4060;
+  --ink: #F5F3FA;
+  --muted: #BFB6D1;
+  --border: #6A6082;
+  --shadow: #120E19;
+  --v5-line: #6A6082;
+  --rail-bg: #1E1929;
+  --rail-ink: #ECE7F7;
+  --rail-muted: #A69BC0;
+  --rail-key-bg: #2E273D;
+  --rail-key-border: #6A6082;
+  --rail-key-shadow: #110D18;
+  --rail-key-hover: #3B334E;
+  --rail-sep: rgba(191, 182, 209, .24);
+}
+
+/* خلفية معمارية نقية بدون نقاط عشوائية حتى تبرز خطوط الشبكة السويسرية */
+body {
+  background-color: var(--bg);
+  background-image: none;
+}
+
+/* =====================================================================
+   1) المفاتيح الميكانيكية، مفتاح الروكر الفيزيائي، ومؤشر الـ LED النابض
+   ===================================================================== */
+/* المفاتيح الميكانيكية (انتقال فوري للخلفية لمنع أي وميض عند تبديل الثيم) */
+.btn {
+  border-style: solid;
+  border-width: 2px;
+  border-radius: 6px;
+  font-weight: 900;
+  box-shadow: 0 3.5px 0 var(--shadow);
+  transition: transform .07s ease, box-shadow .07s ease, filter .12s ease;
+}
+html.v5-switching-theme *,
+html.v5-switching-theme *::before,
+html.v5-switching-theme *::after {
+  transition: none !important;
+}
+.v5-ledger-row,
+.lec,
+.v5-folder-wrap {
+  content-visibility: visible !important;
+  contain: none !important;
+}
+.btn:hover {
+  transform: none;
+  box-shadow: 0 3.5px 0 var(--shadow);
+  filter: brightness(1.04);
+}
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 0.5px 0 var(--shadow);
+}
+.btn-lg {
+  border-width: 2px;
+  box-shadow: 0 4.5px 0 var(--shadow);
+}
+.btn-lg:hover {
+  box-shadow: 0 4.5px 0 var(--shadow);
+}
+.btn-lg:active {
+  transform: translateY(3.5px);
+  box-shadow: 0 1px 0 var(--shadow);
+}
+.btn-sm {
+  box-shadow: 0 2.5px 0 var(--shadow);
+}
+.btn-sm:hover {
+  box-shadow: 0 2.5px 0 var(--shadow);
+}
+.btn-sm:active {
+  transform: translateY(2px);
+  box-shadow: 0 0.5px 0 var(--shadow);
+}
+.btn-ghost {
+  border-width: 1.5px;
+  box-shadow: none;
+}
+.btn-ghost:hover, .btn-ghost:active {
+  box-shadow: none;
+  transform: none;
+}
+
+/* نبضة LED حية */
+@keyframes v5LedPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .35; transform: scale(.86); }
+}
+.v5-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  background: var(--mint);
+  border: 1.5px solid #141414;
+}
+.v5-led.is-live {
+  animation: v5LedPulse 1.4s infinite;
+}
+.v5-led.is-idle {
+  background: var(--muted);
+  opacity: .6;
+}
+
+/* مفتاح التبديل الفيزيائي (Physical Rocker Switch) */
+.v5-rocker {
+  position: relative;
+  width: 56px;
+  height: 32px;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-radius: 6px;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  box-shadow: 0 3px 0 var(--shadow);
+  cursor: pointer;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  transition: transform .07s ease, box-shadow .07s ease;
+}
+.v5-rocker:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--shadow);
+}
+.v5-rocker-track {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  pointer-events: none;
+}
+.v5-rocker-track .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.v5-rocker-thumb {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 3px;
+  background: var(--accent);
+  border: 2px solid #141414;
+  box-shadow: 1.5px 1.5px 0 rgba(0, 0, 0, .35);
+  transition: transform .16s cubic-bezier(.22, 1, .36, 1);
+  z-index: 2;
+}
+.v5-rocker.is-dark {
+  background: var(--accent-soft);
+}
+.v5-rocker.is-dark .v5-rocker-thumb {
+  transform: translateX(24px);
+}
+
+/* =====================================================================
+   2) الهيكل المعماري: شريط الأيقونات الصناعي 68px + شريط الأوامر 52px
+   ===================================================================== */
+.app.v5-app,
+.app.v5-app.sidebar-open {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.app.v5-app #sidebar,
+.app.v5-app #backdrop {
+  display: none !important;
+}
+.app.v5-app .main {
+  overflow-x: clip;
+}
+
+/* الشريط العمودي الصناعي المتناسق مع الفاتح والبنفسجي الدخاني (68px Hardware Rail) */
+.v5-rail {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 68px;
+  background: var(--rail-bg);
+  color: var(--rail-ink);
+  border-inline-end: 2.5px solid var(--v5-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: .75rem .45rem .65rem;
+  z-index: 44;
+  overflow-y: auto;
+  overflow-x: visible;
+  scrollbar-width: none;
+}
+.v5-rail::-webkit-scrollbar { display: none; }
+.v5-rail-top, .v5-rail-bot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .45rem;
+  width: 100%;
+}
+.v5-rail-brand {
+  width: 46px;
+  height: 46px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 2px solid var(--accent-border);
+  box-shadow: 0 3px 0 var(--rail-key-shadow);
+  display: grid;
+  place-items: center;
+  font-size: 1.35rem;
+  text-decoration: none;
+  position: relative;
+  overflow: visible;
+  transition: transform .08s ease;
+}
+.v5-rail-brand:active { transform: translateY(2px); }
+.v5-rail-sep {
+  width: 34px;
+  height: 2px;
+  background: var(--rail-sep);
+  margin: .1rem 0;
+}
+.v5-rail-key {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  border: 2px solid var(--rail-key-border);
+  box-shadow: 0 3px 0 var(--rail-key-shadow);
+  background: var(--rail-key-bg);
+  color: var(--rail-ink);
+  text-decoration: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 2px;
+  transition: transform .08s ease, box-shadow .08s ease, border-color .12s ease;
+}
+.v5-rail-key .ic {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.5;
+}
+.v5-rlbl {
+  font-size: .58rem;
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.v5-rail-key:hover {
+  background: var(--rail-key-hover);
+}
+.v5-rail-key:active {
+  transform: translateY(2.5px);
+  box-shadow: 0 .5px 0 var(--rail-key-shadow);
+}
+.v5-rail-key.active {
+  background: var(--rail-active);
+  color: var(--rail-active-ink);
+  border-color: var(--accent-border);
+  box-shadow: 0 3px 0 var(--rail-key-shadow);
+}
+.v5-rail-key.is-add {
+  background: var(--yellow);
+  color: #141414;
+  border-color: var(--accent-border);
+  box-shadow: 0 3px 0 var(--rail-key-shadow);
+  height: 42px;
+}
+.v5-rail-key.is-playing {
+  border-color: var(--yellow);
+}
+.v5-rbadge {
+  position: absolute;
+  top: -5px;
+  inset-inline-start: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--yellow);
+  color: #141414;
+  border: 1.5px solid #000;
+  font-size: .64rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.v5-rbadge.is-due {
+  background: var(--coral);
+  color: #141414;
+}
+.v5-rail-led {
+  position: absolute;
+  top: 4px;
+  inset-inline-start: 4px;
+  width: 7px;
+  height: 7px;
+  background: var(--yellow);
+  border-color: #000;
+}
+
+/* شريط الأوامر العلوي الموحّد (52px Swiss Command Strip) */
+.topbar.v5-topbar {
+  min-height: 54px;
+  padding: .45rem 1rem;
+  background: var(--surface);
+  border-bottom: 2px solid var(--v5-line);
+  gap: .65rem;
+}
+.v5-tb-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  flex: none;
+}
+.v5-tb-title {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-weight: 900;
+  font-size: .95rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.v5-ver {
+  padding: .08rem .4rem;
+  font-size: .7rem;
+  font-weight: 900;
+  border-radius: 3px;
+  background: var(--yellow);
+  color: #141414;
+  border: 1.5px solid #141414;
+}
+.topbar.v5-topbar .menu-btn {
+  display: none;
+}
+.topbar.v5-topbar .search {
+  max-width: 440px;
+  margin-inline: auto;
+}
+.topbar.v5-topbar .search input {
+  min-height: 36px;
+  padding-top: .32rem;
+  padding-bottom: .32rem;
+  background: var(--surface-2);
+  border-width: 2px;
+  box-shadow: none;
+  font-size: .88rem;
+}
+.topbar.v5-topbar .search input:focus {
+  background: var(--surface);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+.topbar.v5-topbar .focus-top-btn {
+  width: auto;
+  min-width: 38px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 .55rem;
+  font-size: .8rem;
+  gap: .35rem;
+}
+.topbar.v5-topbar .focus-top-btn.is-playing {
+  background: var(--yellow);
+  color: #141414;
+  border-color: #141414;
+}
+.topbar.v5-topbar .cloud-btn,
+.topbar.v5-topbar .install-btn {
+  min-height: 36px;
+  padding: .25rem .65rem;
+  font-size: .82rem;
+}
+
+/* مساحة المحتوى المعمارية */
+.content {
+  padding: 1.25rem 1.25rem 3rem;
+  max-width: 1320px;
+  width: 100%;
+  margin: 0 auto;
+}
+.content.is-v5-broadsheet {
+  padding: 0 0 2.5rem;
+  max-width: none;
+}
+
+/* =====================================================================
+   3) لوحة «اليوم» السويسرية الكاملة الحواف (Full-Bleed Divided Broadsheet)
+   ===================================================================== */
+.v5-ticker {
+  padding: .5rem 1.15rem;
+  background: var(--surface-2);
+  border-bottom: 2px solid var(--v5-line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem 1rem;
+  flex-wrap: wrap;
+  font-size: .8rem;
+  font-weight: 900;
+}
+.v5-ticker-grp {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+.v5-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .14rem .5rem;
+  border-radius: 3px;
+  border: 1.5px solid var(--v5-line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .76rem;
+  font-weight: 900;
+  text-decoration: none;
+}
+.v5-chip.is-lime { background: var(--yellow); color: #141414; border-color: #141414; }
+.v5-chip.is-accent { background: var(--accent-soft); color: var(--ink); }
+.v5-chip.is-coral { background: var(--coral); color: #141414; border-color: #141414; }
+.v5-chip.is-mint { background: var(--mint); color: #141414; border-color: #141414; }
+
+/* الشبكة السويسرية الـ 12 عمود (Full-Bleed Zero-Gap Divided Grid) */
+.v5-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  border-bottom: 2px solid var(--v5-line);
+}
+.v5-cell {
+  min-width: 0;
+  background: var(--surface);
+}
+.v5-cell.is-alt {
+  background: var(--surface-2);
+}
+
+/* 01 / استكمل دراستك (8 أعمدة) */
+.v5-c01 {
+  grid-column: span 8;
+  padding: 1.35rem 1.45rem;
+  border-inline-end: 2px solid var(--v5-line);
+  border-bottom: 2px solid var(--v5-line);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.v5-sec-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.v5-sec-tag {
+  font-family: 'JetBrains Mono', 'Cairo', monospace;
+  font-size: .76rem;
+  font-weight: 900;
+  padding: .16rem .55rem;
+  border-radius: 3px;
+  background: var(--accent-soft);
+  border: 1.5px solid var(--v5-line);
+  color: var(--ink);
+}
+.v5-hero-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  gap: 1.35rem;
+  align-items: center;
+}
+.v5-hero-copy {
+  display: flex;
+  flex-direction: column;
+  gap: .85rem;
+  min-width: 0;
+}
+.v5-hero-copy h1 {
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 900;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+.v5-seg-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+}
+.v5-seg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: .78rem;
+  font-weight: 900;
+  color: var(--muted);
+}
+.v5-seg-bar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  width: 100%;
+}
+.v5-seg-bar i {
+  display: block;
+  flex: 1;
+  height: 13px;
+  border-radius: 2px;
+  border: 1.5px solid var(--v5-line);
+  background: var(--surface-2);
+}
+.v5-seg-bar i.on {
+  background: var(--seg-c, var(--accent));
+}
+
+/* غلاف PDF المصغّر المائل بظل لوني حاد */
+.v5-cover-tilt {
+  position: relative;
+  width: 146px;
+  height: 194px;
+  margin-inline: auto;
+  background: #FFFDF7;
+  color: #141414;
+  border: 2.5px solid #141414;
+  box-shadow: 6px 6px 0 var(--c, var(--accent));
+  transform: rotate(-2deg);
+  cursor: pointer;
+  overflow: visible;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.v5-cover-tilt:hover {
+  transform: rotate(0deg) translateY(-4px);
+  box-shadow: 8px 8px 0 var(--c, var(--accent));
+}
+.v5-cover-inner {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.v5-cover-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  display: block;
+}
+.v5-cover-sticker {
+  position: absolute;
+  top: -11px;
+  inset-inline-end: -11px;
+  padding: .15rem .5rem;
+  background: var(--yellow);
+  color: #141414;
+  border: 2px solid #141414;
+  font-size: .74rem;
+  font-weight: 900;
+  transform: rotate(6deg);
+  z-index: 3;
+}
+.v5-cover-mock {
+  width: 100%;
+  height: 100%;
+  padding: .75rem;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+}
+.v5-cover-mock .cm-hd {
+  font-size: .72rem;
+  font-weight: 900;
+  border-bottom: 2px solid #141414;
+  padding-bottom: .3rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v5-cover-mock .cm-l { height: 6px; background: rgba(20, 20, 20, .2); width: 100%; }
+.v5-cover-mock .cm-l.w80 { width: 80%; background: rgba(20, 20, 20, .75); height: 8px; }
+.v5-cover-mock .cm-box { flex: 1; border: 2px solid #141414; background: var(--c, var(--accent)); display: grid; place-items: center; font-size: 2rem; }
+
+/* عمود الأجهزة التناظرية (02 الجاهزية + 03 مؤقت التركيز المباشر — 4 أعمدة) */
+.v5-aside-col {
+  grid-column: span 4;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 2px solid var(--v5-line);
+}
+.v5-c02 {
+  flex: 1;
+  padding: 1.15rem 1.2rem;
+  background: var(--surface-2);
+  border-bottom: 2px solid var(--v5-line);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.v5-dial-row {
+  display: flex;
+  align-items: center;
+  gap: .95rem;
+}
+.v5-dial {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.v5-dial svg {
+  width: 86px;
+  height: 86px;
+  display: block;
+}
+.v5-dial-val {
+  position: absolute;
+  font-size: 1.15rem;
+  font-weight: 900;
+}
+.v5-dial-stats {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  font-size: .8rem;
+  font-weight: 900;
+}
+.v5-dial-stats > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 03 / وحدة التركيز المدمجة الحية (Teenage Engineering Instrument) */
+.v5-c03 {
+  padding: .95rem 1.2rem;
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+.v5-focus-readout {
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+}
+.v5-focus-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .72rem;
+  font-weight: 900;
+  color: var(--muted);
+}
+.v5-focus-num {
+  font-size: 1.75rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -.02em;
+}
+.v5-focus-ctrls {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+/* 04 / خطة اليوم التفاعلية (7 أعمدة) */
+.v5-c04 {
+  grid-column: span 7;
+  padding: 1.2rem 1.45rem;
+  background: var(--surface);
+  border-inline-end: 2px solid var(--v5-line);
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.v5-task-box {
+  border: 2px solid var(--v5-line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.v5-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .7rem;
+  padding: .62rem .8rem;
+  border-bottom: 1.5px solid var(--v5-line);
+  transition: background-color .1s ease;
+}
+.v5-task-row:last-child { border-bottom: 0; }
+.v5-task-row.is-done { background: var(--surface-2); }
+.v5-task-chk {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 2px solid var(--v5-line);
+  background: var(--surface);
+  color: #141414;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  cursor: pointer;
+  flex: none;
+}
+.v5-task-row.is-done .v5-task-chk {
+  background: var(--yellow);
+  border-color: #141414;
+}
+.v5-task-info {
+  flex: 1;
+  min-width: 0;
+}
+.v5-task-title {
+  font-size: .88rem;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.v5-task-row.is-done .v5-task-title {
+  text-decoration: line-through;
+  opacity: .62;
+}
+.v5-task-sub {
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* 05 / نبض الأسبوع بنظام الماتريكس (LED Dot-Matrix Bar Chart — 5 أعمدة) */
+.v5-c05 {
+  grid-column: span 5;
+  padding: 1.2rem 1.2rem;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: .75rem;
+}
+.v5-matrix {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: .45rem;
+  align-items: end;
+  padding: .75rem .65rem;
+  background: var(--surface);
+  border: 2px solid var(--v5-line);
+  border-radius: 6px;
+}
+.v5-mcol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .28rem;
+}
+.v5-mval {
+  font-size: .68rem;
+  font-weight: 900;
+  color: var(--muted);
+  min-height: 1em;
+}
+.v5-mcol.is-today .v5-mval,
+.v5-mcol.is-today .v5-mday {
+  color: var(--ink);
+}
+.v5-mstack {
+  width: 100%;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 3px;
+}
+.v5-mstack i {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 1.5px;
+  border: 1px solid var(--v5-line);
+  background: var(--surface-2);
+  opacity: .42;
+}
+.v5-mstack i.on {
+  opacity: 1;
+  background: var(--accent);
+  border-color: #141414;
+}
+.v5-mcol.is-today .v5-mstack i.on {
+  background: var(--yellow);
+}
+.v5-mday {
+  font-size: .7rem;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+/* شريط مواد اليوم السريع + الجدول أسفل الشبكة */
+.v5-below-pad {
+  padding: 1.15rem 1.45rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+.v5-quick-subs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: .75rem;
+}
+
+/* =====================================================================
+   4) المكتبة — مجلدات الأرشيف الفيزيائية (Physical Manilla Folder Cards)
+   ===================================================================== */
+.v5-lib-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: .8rem;
+  flex-wrap: wrap;
+  padding-bottom: .9rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 2px solid var(--v5-line);
+}
+.v5-eyebrow-mono {
+  display: block;
+  font-family: 'JetBrains Mono', 'Cairo', monospace;
+  font-size: .74rem;
+  font-weight: 900;
+  color: var(--muted);
+  margin-bottom: .15rem;
+}
+.v5-folders-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1.15rem;
+}
+.v5-folder-wrap {
+  position: relative;
+  padding-top: 24px;
+  display: block;
+  text-decoration: none;
+  color: var(--ink);
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  transition: transform .14s ease;
+}
+.v5-folder-wrap:hover {
+  transform: translateY(-4px) !important;
+}
+.v5-folder-tab {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  height: 26px;
+  padding: 0 .75rem;
+  background: var(--c, var(--accent));
+  color: #141414;
+  border: 2px solid #141414;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  font-size: .74rem;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  z-index: 2;
+}
+.v5-folder-body {
+  position: relative;
+  background: var(--surface);
+  border: 2px solid var(--v5-line);
+  border-radius: 6px 0 6px 6px;
+  box-shadow: 5px 5px 0 var(--shadow);
+  padding: 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  transition: box-shadow .14s ease;
+}
+.v5-folder-wrap:hover .v5-folder-body {
+  box-shadow: 7px 7px 0 var(--shadow);
+}
+.v5-folder-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+}
+.v5-folder-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 2px solid var(--v5-line);
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  flex: none;
+}
+.v5-folder-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+  font-size: .78rem;
+  font-weight: 900;
+  padding-top: .15rem;
+}
+
+/* =====================================================================
+   5) صفحة المادة — الجدول السويسري (Swiss Ledger) + الأغلفة المرقّمة
+   ===================================================================== */
+.v5-ledger {
+  border: 2px solid var(--v5-line);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: 5px 5px 0 var(--shadow);
+  overflow: visible;
+}
+.v5-ledger-head,
+.v5-ledger-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 110px 128px 156px;
+  align-items: center;
+  gap: .65rem;
+  padding: .62rem .9rem;
+}
+.v5-ledger-head {
+  background: var(--surface-2);
+  border-bottom: 2px solid var(--v5-line);
+  font-size: .76rem;
+  font-weight: 900;
+  color: var(--muted);
+  border-radius: 4px 4px 0 0;
+}
+.v5-ledger-row {
+  border-bottom: 1.5px solid var(--v5-line);
+  transition: background-color .1s ease;
+  position: relative;
+}
+.v5-ledger-row:last-child { border-bottom: 0; border-radius: 0 0 4px 4px; }
+.v5-ledger-row:hover { background: var(--accent-soft); }
+.v5-ledger-row.is-read { background: var(--surface-read); }
+.v5-ledger-row.is-read:hover { background: var(--accent-soft); }
+.v5-ledger-num {
+  font-size: 1rem;
+  font-weight: 900;
+  color: var(--muted);
+}
+.v5-ledger-title {
+  font-weight: 900;
+  font-size: .92rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.v5-ledger-sub {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  font-size: .74rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: .12rem;
+}
+.v5-ledger-acts {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  justify-content: flex-end;
+}
+
+/* رقم الفهرسة الكبير في زاوية غلاف المحاضرة (Cover Grid Mode) */
+.v5-lec-idx {
+  position: absolute;
+  bottom: .5rem;
+  inset-inline-start: .55rem;
+  padding: .08rem .42rem;
+  border-radius: 4px;
+  background: var(--inv-bg);
+  color: var(--inv-ink);
+  border: 1.5px solid var(--accent-border);
+  font-size: .78rem;
+  font-weight: 900;
+  z-index: 2;
+}
+
+/* =====================================================================
+   6) استوديو البطاقات — رزمة البطاقات الورقية ثلاثية الطبقات (3-Layer Stack)
+   ===================================================================== */
+.v5-stack-wrap {
+  position: relative;
+  max-width: 720px;
+  margin: 0 auto 1.4rem;
+  padding-bottom: 14px;
+  padding-inline-end: 10px;
+}
+.v5-stack-l2,
+.v5-stack-l1 {
+  position: absolute;
+  inset: 0;
+  border: 2px solid var(--v5-line);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.v5-stack-l2 {
+  background: var(--surface-2);
+  transform: translate(-10px, 12px) rotate(-1.2deg);
+}
+.v5-stack-l1 {
+  background: var(--surface);
+  transform: translate(-5px, 6px) rotate(-0.5deg);
+}
+.v5-stack-wrap .fc-stage {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2.5px solid var(--v5-line);
+  box-shadow: none;
+  border-radius: 8px;
+}
+.v5-index-head {
+  padding: .65rem 1rem;
+  background: var(--surface-2);
+  border-bottom: 3px solid var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+.v5-stack-body {
+  padding: 1.15rem 1.25rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* =====================================================================
+   7) استوديو قراءة PDF — Zero-Chrome Zen Reader + 4-Paper Popover + Hardware Dock
+   ===================================================================== */
+.modal-viewer {
+  position: relative;
+}
+.modal-head.viewer-head {
+  min-height: 46px;
+  padding: .26rem .65rem;
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border-bottom: 2px solid var(--v5-line);
+  gap: .5rem;
+}
+.modal-head.viewer-head h2 {
+  font-size: .92rem;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modal-head.viewer-head .btn {
+  min-height: 32px;
+  height: 32px;
+  padding: 0 .55rem;
+  font-size: .8rem;
+  box-shadow: 0 2px 0 var(--shadow);
+}
+.modal-head.viewer-head .btn-icon {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+:root[data-theme="dark"] .modal-head.viewer-head .btn-accent,
+:root[data-theme="dark"] .modal-head.viewer-head .btn-yellow,
+:root[data-theme="dark"] .modal-head.viewer-head .btn-mint {
+  color: #1C1626 !important;
+  border-color: #120E19 !important;
+}
+body.viewer-open .toasts {
+  bottom: auto;
+  top: 56px;
+}
+.v5-pdf-prog {
+  width: 100%;
+  height: 4px;
+  background: var(--surface-2);
+  flex: none;
+  overflow: hidden;
+}
+.v5-pdf-prog > i {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width .16s ease;
+}
+.v5-pg-capsule {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .12rem .4rem;
+  background: var(--surface-2);
+  border: 2px solid var(--v5-line);
+  border-radius: 6px;
+  font-size: .8rem;
+  font-weight: 900;
+}
+.v5-pg-capsule input {
+  width: 2.6rem;
+  text-align: center;
+  border: 0;
+  background: transparent;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 900;
+  font-size: .84rem;
+  color: var(--ink);
+  padding: 0;
+}
+.v5-pg-capsule button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  padding: .1rem .25rem;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 3px;
+}
+.v5-pg-capsule button:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.v5-pg-capsule button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+
+/* نافذة إعدادات العرض المرئية (4 بطاقات ورق قراءة حقيقية + تكبير + أدوات) */
+.v5-view-pop {
+  position: absolute;
+  top: 56px;
+  inset-inline-end: 12px;
+  width: min(304px, calc(100vw - 24px));
+  padding: .85rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2.5px solid var(--v5-line);
+  box-shadow: 6px 6px 0 var(--shadow);
+  border-radius: 8px;
+  z-index: 65;
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+}
+.v5-view-pop[hidden] { display: none; }
+.v5-paper-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .45rem;
+}
+.v5-paper-card {
+  padding: .5rem .45rem;
+  border-radius: 6px;
+  border: 2px solid var(--v5-line);
+  font-size: .78rem;
+  font-weight: 900;
+  cursor: pointer;
+  text-align: center;
+  transition: transform .08s ease;
+}
+.v5-paper-card:active { transform: scale(.97); }
+.v5-paper-card.on {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.v5-pop-row {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+.v5-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .4rem;
+}
+
+/* دوك الأدوات الفيزيائي العائم على الكمبيوتر (Teenage Engineering Floating Hardware Dock) */
+@media (min-width: 961px) {
+  .modal-viewer .pdfbar {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 32;
+    width: auto;
+    max-width: calc(100% - 28px);
+    padding: 0;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .4rem;
+    pointer-events: none;
+  }
+  .modal-viewer .pdfbar.has-split {
+    left: calc((100% - 360px) / 2);
+  }
+  .modal-viewer .pdfbar > * {
+    pointer-events: auto;
+  }
+  /* إخفاء شريط الخيارات السياقي (الألوان/السُمك/التراجع) تلقائياً في وضع القراءة الصافي */
+  .v5-ctx-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    flex-wrap: wrap;
+    padding: .38rem .65rem;
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--v5-line);
+    border-radius: 7px;
+    box-shadow: 4px 4px 0 var(--shadow);
+  }
+  .modal-viewer .pdfbar.is-pan .v5-ctx-bar:not(.has-dirty) {
+    display: none;
+  }
+  .v5-hw-dock {
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: .42rem .5rem;
+    background: var(--rail-bg);
+    color: var(--rail-ink);
+    border: 2.5px solid var(--v5-line);
+    border-radius: 9px;
+    box-shadow: 5px 5px 0 var(--shadow);
+  }
+  .v5-hw-dock .ann-btn {
+    width: auto !important;
+    height: 36px;
+    min-width: 36px;
+    padding: 0 .62rem;
+    gap: .35rem;
+    white-space: nowrap;
+    font-size: .78rem;
+    font-weight: 900;
+    border-radius: 6px;
+    border: 2px solid var(--rail-key-border);
+    box-shadow: 0 3px 0 var(--rail-key-shadow);
+    background: var(--rail-key-bg);
+    color: var(--rail-ink);
+  }
+  .v5-hw-dock .ann-btn .ic,
+  .v5-hw-dock .ann-btn svg {
+    flex: none;
+  }
+  .v5-hw-dock .ann-btn:hover {
+    background: var(--rail-key-hover);
+  }
+  .v5-hw-dock .ann-btn:active {
+    transform: translateY(2px);
+    box-shadow: 0 .5px 0 var(--rail-key-shadow);
+  }
+  .v5-hw-dock .ann-btn.on {
+    background: var(--accent) !important;
+    color: var(--accent-ink) !important;
+    border-color: var(--accent-border) !important;
+    box-shadow: 0 3px 0 var(--rail-key-shadow) !important;
+  }
+  .v5-hw-dock .ann-btn.ann-recall {
+    background: var(--mint);
+    color: #141414;
+    border-color: #000;
+  }
+  .modal-viewer .pdf-pages {
+    padding-bottom: 92px;
+  }
+}
+
+/* =====================================================================
+   8) التوافق التام مع الموبايل (Responsive <= 960px)
+   ===================================================================== */
+@media (max-width: 1080px) {
+  .v5-c01 { grid-column: span 12; border-inline-end: 0; }
+  .v5-aside-col { grid-column: span 12; flex-direction: row; }
+  .v5-c02 { flex: 1; border-bottom: 0; border-inline-end: 2px solid var(--v5-line); }
+  .v5-c03 { flex: 1; }
+  .v5-c04 { grid-column: span 12; border-inline-end: 0; border-bottom: 2px solid var(--v5-line); }
+  .v5-c05 { grid-column: span 12; }
+}
+
+@media (max-width: 960px) {
+  .app.v5-app,
+  .app.v5-app.sidebar-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v5-rail { display: none; }
+  .topbar.v5-topbar .menu-btn { display: inline-flex; width: 38px; height: 38px; min-width: 38px; min-height: 38px; }
+  .v5-tb-title { display: none; }
+  .topbar.v5-topbar .v5-rocker { display: inline-flex; width: 48px; height: 28px; }
+  .topbar.v5-topbar .v5-rocker .v5-rocker-thumb { width: 18px; height: 18px; margin-top: -9px; }
+  .topbar.v5-topbar .v5-rocker.is-dark .v5-rocker-thumb { transform: translateX(20px); }
+  .v5-folders-grid { grid-template-columns: minmax(0, 1fr); }
+  .v5-hw-dock .ann-btn span:not(.rc-cnt) { display: none; }
+  .v5-aside-col { flex-direction: column; }
+  .v5-c02 { border-inline-end: 0; border-bottom: 2px solid var(--v5-line); }
+  .v5-hero-split { grid-template-columns: minmax(0, 1fr); }
+  .v5-cover-tilt { display: none; }
+  .v5-below-pad { padding: 1rem .9rem 0; }
+  .content.is-v5-broadsheet { padding: 0 0 calc(5.5rem + env(safe-area-inset-bottom, 0px)); }
+
+  /* شريط الموبايل الميكانيكي السفلي المتناسق مع الفاتح والغامق */
+  .bnav.v5-bnav {
+    background: var(--rail-bg);
+    border-top: 2.5px solid var(--v5-line);
+    gap: 5px;
+    padding: .4rem max(.45rem, env(safe-area-inset-right, 0px)) calc(.45rem + env(safe-area-inset-bottom, 0px)) max(.45rem, env(safe-area-inset-left, 0px));
+  }
+  .bnav.v5-bnav .bnav-item {
+    color: var(--rail-ink);
+    background: var(--rail-key-bg);
+    border: 2px solid var(--rail-key-border);
+    box-shadow: 0 3px 0 var(--rail-key-shadow);
+    border-radius: 6px;
+    min-height: 48px;
+  }
+  .bnav.v5-bnav .bnav-item.active {
+    background: var(--rail-active);
+    color: var(--rail-active-ink);
+    border-color: var(--accent-border);
+    box-shadow: 0 3px 0 var(--rail-key-shadow);
+  }
+  .bnav.v5-bnav .bnav-item:active {
+    transform: translateY(2px);
+    box-shadow: 0 .5px 0 var(--rail-key-shadow);
+  }
+
+  /* تكيّف الجدول السويسري للموبايل */
+  .v5-ledger-head { display: none; }
+  .v5-ledger-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: .5rem;
+    padding: .65rem .7rem;
+  }
+  .v5-ledger-chap, .v5-ledger-prog { display: none; }
+
+  /* إخفاء شريط دوك الكمبيوتر داخل العارض على الموبايل (يستخدم mob-dock) */
+  .v5-hw-dock, .v5-ctx-bar {
+    flex-wrap: wrap;
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* =====================================================================
+   9) تكامل أنيق مع ثيم الأعياد الموسمي (holiday-xmas.js) بدون أي تداخل
+   ===================================================================== */
+html.xmas-on .v5-topbar { position: sticky; top: 0; overflow: visible; }
+html.xmas-on .v5-ticker { padding-top: 1.45rem; }
+html.xmas-on .v5-lib-head,
+html.xmas-on .subj-head-v3,
+html.xmas-on .rev-hero { margin-top: .7rem; }
+html.xmas-on .v5-folder-top { padding-inline-end: 26px; }
+html.xmas-on .v5-folder-wrap .xmas-card-snow { top: 24px; }
+html.xmas-on .v5-folder-wrap .xmas-bauble { top: 22px; inset-inline-end: 6px; width: 20px; height: 32px; }
+body.viewer-open .xmas-garland { display: none !important; }

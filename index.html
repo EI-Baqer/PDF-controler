@@ -42,54 +42,54 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./css/app.css?v=49">
-<link rel="stylesheet" href="./css/tokens.css?v=49">
-<link rel="stylesheet" href="./css/v3.css?v=49">
+<link rel="stylesheet" href="./css/app.css?v=51">
+<link rel="stylesheet" href="./css/tokens.css?v=51">
+<link rel="stylesheet" href="./css/v3.css?v=51">
+<link rel="stylesheet" href="./css/v5.css?v=51">
 </head>
 <body>
 <noscript><div style="padding:2rem;font-weight:900;background:#FF6B6B;border-bottom:3px solid #141414">يلزم تفعيل JavaScript لتشغيل هذا التطبيق.</div></noscript>
 
 <a class="skip-link" href="#view" data-action="skip-main">تخطي إلى المحتوى الرئيسي</a>
-<div class="app">
-  <aside class="sidebar" id="sidebar" aria-label="القائمة الرئيسية والمواد">
-    <div class="side-head">
-      <div class="logo" aria-hidden="true">📚</div>
-      <div class="brand">مكتبة المحاضرات<small>V4 • Study Studio</small></div>
-      <button type="button" class="btn btn-sm btn-icon side-close" data-action="close-sidebar" aria-label="إغلاق القائمة"><i data-lucide="x" class="ic"></i></button>
+<div class="app v5-app">
+  <!-- 1) شريط الأيقونات الصناعي النحيف (68px Hardware Rail — Plan A) -->
+  <nav class="v5-rail" id="hardwareRail" aria-label="شريط التنقل الرئيسي">
+    <div class="v5-rail-top">
+      <a href="#/" class="v5-rail-brand" title="مكتبة المحاضرات V5 — الصفحة الرئيسية" aria-label="مكتبة المحاضرات">📚</a>
+      <span class="v5-rail-sep" aria-hidden="true"></span>
+      <a href="#/" id="railHome" class="v5-rail-key" data-tab="home" title="اليوم" aria-label="اليوم"><i data-lucide="sparkles" class="ic"></i><span class="v5-rlbl">اليوم</span></a>
+      <a href="#/library" id="railLibrary" class="v5-rail-key" data-tab="library" title="المكتبة والمواد الدراسية" aria-label="المكتبة"><i data-lucide="library" class="ic"></i><span class="v5-rlbl">المكتبة</span></a>
+      <a href="#/schedule" id="railSchedule" class="v5-rail-key" data-tab="schedule" title="الجدول الدراسي" aria-label="الجدول"><i data-lucide="calendar" class="ic"></i><span class="v5-rlbl">الجدول</span><span class="v5-rbadge mono" id="railSchBadge" hidden>0</span></a>
+      <a href="#/review" id="railReview" class="v5-rail-key" data-tab="review" title="استوديو البطاقات والمراجعة" aria-label="البطاقات"><i data-lucide="brain" class="ic"></i><span class="v5-rlbl">بطاقات</span><span class="v5-rbadge is-due mono" id="railRevBadge" hidden>0</span></a>
+      <a href="#/me" id="railMe" class="v5-rail-key" data-tab="me" title="أنا والإعدادات" aria-label="أنا"><i data-lucide="user" class="ic"></i><span class="v5-rlbl">أنا</span></a>
+      <span class="v5-rail-sep" aria-hidden="true"></span>
+      <button type="button" class="v5-rail-key" id="railFocusBtn" data-action="open-focus" title="غرفة التركيز والأصوات" aria-label="غرفة التركيز"><i data-lucide="headphones" class="ic"></i><span class="v5-rlbl">تركيز</span><i class="v5-led v5-rail-led" id="railFocusLed" hidden aria-hidden="true"></i></button>
     </div>
-    <div class="side-body">
-      <nav class="side-nav" aria-label="الأقسام الرئيسية">
-        <a href="#/" id="navHome" class="side-link"><i data-lucide="sparkles" class="ic"></i><span>اليوم</span></a>
-        <a href="#/library" id="navLibrary" class="side-link"><i data-lucide="library" class="ic"></i><span>المكتبة</span></a>
-        <a href="#/schedule" id="navSchedule" class="side-link"><i data-lucide="calendar" class="ic"></i><span>الجدول الدراسي</span><span class="sl-badge mono" id="sideTodayBadge" hidden>0</span></a>
-        <a href="#/review" id="navReview" class="side-link"><i data-lucide="brain" class="ic"></i><span>استوديو المراجعة</span><span class="sl-badge is-due mono" id="sideRevBadge" hidden>0</span></a>
-        <a href="#/me" id="navMe" class="side-link"><i data-lucide="user" class="ic"></i><span>أنا والإعدادات</span></a>
-      </nav>
-      <div class="side-quick-row">
-        <button type="button" class="btn btn-sm btn-yellow grow" data-action="open-focus"><i data-lucide="headphones" class="ic"></i> غرفة التركيز</button>
-        <button type="button" class="btn btn-sm btn-accent grow" data-action="add-subject"><i data-lucide="plus" class="ic"></i> مادة جديدة</button>
-      </div>
-      <hr class="side-div">
-      <div class="side-title"><span>المواد الدراسية</span><span class="badge mono" id="subjCountBadge">0</span></div>
-      <nav class="side-list" id="subjectList" aria-label="المواد"></nav>
+    <div class="v5-rail-bot">
+      <button type="button" class="v5-rail-key is-add" data-action="add-subject" title="مادة جديدة" aria-label="إضافة مادة جديدة"><i data-lucide="plus" class="ic"></i></button>
     </div>
-    <div class="side-foot">
-      <div class="storage" id="storageBox">
-        <div class="usage"><span>حجم محاضراتك</span><span class="mono badge" id="sideUsage">0 B</span></div>
-        <div class="progress meter" role="progressbar" aria-label="استهلاك مساحة التخزين" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="storageMeter"><i id="storageBar" style="width:0%"></i></div>
-        <div class="storage-lines" id="storageLines"></div>
-      </div>
-      <button type="button" class="btn btn-sm btn-block users-badge" id="usersBadge" data-action="users-info" hidden aria-label="عدد مستخدمي التطبيق" title="إجمالي المستخدمين — اضغط للتحديث"><span class="u-dot" aria-hidden="true"></span><i data-lucide="users" class="ic"></i><span>عدد المستخدمين:</span><span class="mono" id="usersCount">0</span></button>
-    </div>
-  </aside>
-  <div class="backdrop" id="backdrop" data-action="close-sidebar" aria-hidden="true"></div>
+  </nav>
 
+  <!-- عناصر توافق مخفية تماماً (لا يوجد شريط جانبي مزدوج في V5) -->
+  <aside class="sidebar" id="sidebar" hidden aria-hidden="true" inert>
+    <span id="subjCountBadge">0</span>
+    <nav id="subjectList"></nav>
+    <span id="sideUsage">0 B</span>
+    <div id="storageMeter"><i id="storageBar" style="width:0%"></i></div>
+    <div id="storageLines"></div>
+    <button type="button" id="usersBadge" hidden><span id="usersCount">0</span></button>
+  </aside>
+  <div class="backdrop" id="backdrop" hidden aria-hidden="true"></div>
+
+  <!-- 2) مساحة العمل الرئيسية + شريط الأوامر العلوي 54px (Command Strip) -->
   <div class="main">
-    <header class="topbar">
-      <button type="button" class="btn btn-icon btn-accent menu-btn" data-action="open-sidebar" aria-label="فتح أو طي القائمة" aria-controls="sidebar" aria-expanded="false"><i data-lucide="panel-right" class="ic"></i></button>
+    <header class="topbar v5-topbar">
+      <div class="v5-tb-brand">
+        <a href="#/" class="v5-tb-title">مكتبة المحاضرات <span class="v5-ver mono">V5</span></a>
+      </div>
       <div class="search" id="searchBox">
         <i data-lucide="search" class="ic"></i>
-        <input id="searchInput" class="input" type="search" placeholder="ابحث في المحاضرات ومحتوى الـ PDFs…" autocomplete="off" aria-label="بحث عن المحاضرات ومحتوى الـ PDF">
+        <input id="searchInput" class="input" type="search" placeholder="ابحث داخل كل ملفات الـ PDF والمحاضرات…" autocomplete="off" aria-label="بحث عن المحاضرات ومحتوى الـ PDF">
         <button type="button" class="cmdk-kbd" id="cmdkTrigger" data-action="open-cmdk" title="لوحة الأوامر والبحث العميق (Ctrl+K)" aria-label="فتح لوحة الأوامر السريعة">Ctrl K</button>
         <button type="button" class="btn clear" data-action="clear-search" id="clearSearch" aria-label="مسح البحث" hidden><i data-lucide="x" class="ic"></i></button>
       </div>
@@ -99,8 +99,8 @@
       </div>
       <div class="topbar-end">
         <span class="badge offline-badge" id="offlineBadge" hidden role="status" title="بدون اتصال بالإنترنت"><i data-lucide="wifi-off" class="ic"></i><span class="off-lbl"> أوفلاين</span></span>
-        <button type="button" class="btn btn-icon focus-top-btn" id="focusTopBtn" data-action="open-focus" aria-label="غرفة التركيز والأصوات" title="غرفة التركيز والأصوات الطبيعية"><i data-lucide="headphones" class="ic"></i></button>
-        <button type="button" class="btn btn-icon theme-btn" id="themeBtn" data-action="toggle-theme" aria-label="تفعيل الوضع الليلي" title="تفعيل الوضع الليلي" aria-pressed="false"><i data-lucide="moon" class="ic"></i></button>
+        <button type="button" class="btn btn-sm focus-top-btn" id="focusTopBtn" data-action="open-focus" aria-label="غرفة التركيز والأصوات" title="غرفة التركيز والأصوات الطبيعية"><i class="v5-led" id="focusTopLed" hidden aria-hidden="true"></i><i data-lucide="headphones" class="ic"></i><span class="mono" id="focusTopClock" hidden>25:00</span></button>
+        <button type="button" class="v5-rocker theme-btn" id="themeBtn" data-action="toggle-theme" role="switch" aria-checked="false" aria-label="تبديل الوضع الليلي والفاتح" title="تبديل الوضع الفاتح / الغامق (بنفسجي دخاني)"><span class="v5-rocker-track"><i data-lucide="sun" class="ic r-sun"></i><i data-lucide="moon" class="ic r-moon"></i></span><span class="v5-rocker-thumb" aria-hidden="true"></span></button>
         <button type="button" class="btn btn-mint cloud-btn" id="cloudBtn" data-action="cloud" aria-label="حساب Google والمزامنة" title="حساب Google والمزامنة"><i data-lucide="cloud" class="ic"></i><span class="cloud-lbl"> دخول ومزامنة</span></button>
         <button type="button" class="btn btn-coral install-btn" id="installBtn" data-action="install" aria-label="تثبيت التطبيق" title="تثبيت التطبيق" hidden><i data-lucide="download" class="ic"></i><span class="inst-lbl"> تثبيت</span></button>
       </div>
@@ -111,12 +111,12 @@
   </div>
 </div>
 
-<!-- شريط التبويبات السفلي للموبايل -->
-<nav class="bnav" id="bottomNav" aria-label="التنقل السريع">
+<!-- شريط التبويبات السفلي الميكانيكي للموبايل -->
+<nav class="bnav v5-bnav" id="bottomNav" aria-label="التنقل السريع">
   <a href="#/" class="bnav-item" data-tab="home"><i data-lucide="sparkles" class="ic"></i><span>اليوم</span></a>
   <a href="#/library" class="bnav-item" data-tab="library"><i data-lucide="library" class="ic"></i><span>المكتبة</span></a>
   <a href="#/schedule" class="bnav-item" data-tab="schedule"><i data-lucide="calendar" class="ic"></i><span>الجدول</span><span class="bnav-badge" id="bnavSchBadge" hidden>0</span></a>
-  <a href="#/review" class="bnav-item" data-tab="review"><i data-lucide="brain" class="ic"></i><span>المراجعة</span><span class="bnav-badge" id="bnavRevBadge" hidden>0</span></a>
+  <a href="#/review" class="bnav-item" data-tab="review"><i data-lucide="brain" class="ic"></i><span>البطاقات</span><span class="bnav-badge" id="bnavRevBadge" hidden>0</span></a>
   <a href="#/me" class="bnav-item" data-tab="me"><i data-lucide="user" class="ic"></i><span>أنا</span></a>
 </nav>
 
@@ -141,10 +141,10 @@
   <div id="iosBannerSteps"></div>
 </div>
 
-<script src="./js/drive-config.js?v=49" defer></script>
-<script src="./js/drive-sync.js?v=49" defer></script>
-<script src="./js/study-engine.js?v=49" defer></script>
-<script src="./js/app.js?v=49" defer></script>
-<script src="./js/holiday-xmas.js?v=49" defer></script>
+<script src="./js/drive-config.js?v=51" defer></script>
+<script src="./js/drive-sync.js?v=51" defer></script>
+<script src="./js/study-engine.js?v=51" defer></script>
+<script src="./js/app.js?v=51" defer></script>
+<script src="./js/holiday-xmas.js?v=51" defer></script>
 </body>
 </html>
