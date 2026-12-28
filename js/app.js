@@ -1568,15 +1568,16 @@ function subjectVisibleList(s) {
 
 function bulkBarHtml() {
   const n = state.selected.size;
+  const dis = n === 0 ? ' disabled' : '';
   return `
     <div class="bulk-bar" id="bulkBar" role="toolbar" aria-label="إجراءات المحاضرات المحددة">
       <span class="bulk-count"><span class="mono" id="bulkCount">${n}</span> محددة</span>
       <button type="button" class="btn btn-sm" data-action="select-all">${ic('check-check')} تحديد الكل</button>
-      <button type="button" class="btn btn-sm btn-mint" data-action="bulk-read">${ic('check-circle-2')} مقروءة</button>
-      <button type="button" class="btn btn-sm" data-action="bulk-unread">${ic('circle')} غير مقروءة</button>
-      <button type="button" class="btn btn-sm btn-yellow" data-action="bulk-tag">${ic('tag')} وسم</button>
-      <button type="button" class="btn btn-sm btn-purple" data-action="bulk-move">${ic('folder-input')} نقل</button>
-      <button type="button" class="btn btn-sm btn-coral" data-action="bulk-delete">${ic('trash-2')} حذف</button>
+      <button type="button" class="btn btn-sm btn-mint" data-action="bulk-read"${dis}>${ic('check-circle-2')} مقروءة</button>
+      <button type="button" class="btn btn-sm" data-action="bulk-unread"${dis}>${ic('circle')} غير مقروءة</button>
+      <button type="button" class="btn btn-sm btn-yellow" data-action="bulk-tag"${dis}>${ic('tag')} وسم</button>
+      <button type="button" class="btn btn-sm btn-purple" data-action="bulk-move"${dis}>${ic('folder-input')} نقل</button>
+      <button type="button" class="btn btn-sm btn-coral" data-action="bulk-delete"${dis}>${ic('trash-2')} حذف</button>
       <button type="button" class="btn btn-sm" data-action="toggle-select-mode">${ic('x')} إنهاء</button>
     </div>`;
 }
