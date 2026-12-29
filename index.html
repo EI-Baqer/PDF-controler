@@ -42,10 +42,10 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./css/app.css?v=56">
-<link rel="stylesheet" href="./css/tokens.css?v=56">
-<link rel="stylesheet" href="./css/v3.css?v=56">
-<link rel="stylesheet" href="./css/v5.css?v=56">
+<link rel="stylesheet" href="./css/app.css?v=59">
+<link rel="stylesheet" href="./css/tokens.css?v=59">
+<link rel="stylesheet" href="./css/v3.css?v=59">
+<link rel="stylesheet" href="./css/v5.css?v=59">
 </head>
 <body>
 <noscript><div style="padding:2rem;font-weight:900;background:#FF6B6B;border-bottom:3px solid #141414">يلزم تفعيل JavaScript لتشغيل هذا التطبيق.</div></noscript>
@@ -55,7 +55,7 @@
   <!-- 1) شريط الأيقونات الصناعي النحيف (68px Hardware Rail — Plan A) -->
   <nav class="v5-rail" id="hardwareRail" aria-label="شريط التنقل الرئيسي">
     <div class="v5-rail-top">
-      <a href="#/" class="v5-rail-brand" title="مكتبة المحاضرات V5 — الصفحة الرئيسية" aria-label="مكتبة المحاضرات">📚</a>
+      <a href="#/" class="v5-rail-brand" title="مكتبة المحاضرات V5 — الصفحة الرئيسية" aria-label="مكتبة المحاضرات"><img src="./assets/icon.svg" alt="" class="v5-rail-logo" width="42" height="42"></a>
       <span class="v5-rail-sep" aria-hidden="true"></span>
       <a href="#/" id="railHome" class="v5-rail-key" data-tab="home" title="اليوم" aria-label="اليوم"><i data-lucide="sparkles" class="ic"></i><span class="v5-rlbl">اليوم</span></a>
       <a href="#/library" id="railLibrary" class="v5-rail-key" data-tab="library" title="المكتبة والمواد الدراسية" aria-label="المكتبة"><i data-lucide="library" class="ic"></i><span class="v5-rlbl">المكتبة</span></a>
@@ -130,7 +130,7 @@
 </div>
 
 <input type="file" id="fileInput" accept=".pdf,application/pdf" multiple hidden>
-<input type="file" id="importInput" accept=".json,application/json" hidden>
+<input type="file" id="importInput" accept=".zip,.json,application/zip,application/json" hidden>
 <input type="file" id="schedImportInput" accept=".json,application/json" hidden>
 <div id="modalRoot"></div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -141,10 +141,14 @@
   <div id="iosBannerSteps"></div>
 </div>
 
-<script src="./js/drive-config.js?v=56" defer></script>
-<script src="./js/drive-sync.js?v=56" defer></script>
-<script src="./js/study-engine.js?v=56" defer></script>
-<script src="./js/app.js?v=56" defer></script>
-<script src="./js/holiday-xmas.js?v=56" defer></script>
+<script src="./js/drive-config.js?v=59" defer></script>
+<script src="./js/drive-sync.js?v=59" defer></script>
+<script src="./js/study-engine.js?v=59" defer></script>
+<script src="./js/v6-features.js?v=59" defer></script>
+<script src="./js/app.js?v=59" defer></script>
+<script src="./js/schedule.js?v=59" defer></script>
+<script src="./js/viewer.js?v=59" defer></script>
+<script src="./js/backup.js?v=59" defer></script>
+<script src="./js/holiday-xmas.js?v=59" defer></script>
 </body>
 </html>

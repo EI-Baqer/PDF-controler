@@ -1,7 +1,7 @@
 /* =====================================================================
    Service Worker — مكتبة المحاضرات (PWA / Offline-First + Google Drive)
    ===================================================================== */
-const CACHE_VERSION = 'v56';
+const CACHE_VERSION = 'v59';
 const CACHE_NAME = 'pdf-library-' + CACHE_VERSION;
 const FONT_CACHE = 'pdf-library-std-fonts-v1';
 
@@ -13,7 +13,11 @@ const CORE_ASSETS = [
   './js/drive-config.js',
   './js/drive-sync.js',
   './js/study-engine.js',
+  './js/v6-features.js',
   './js/app.js',
+  './js/schedule.js',
+  './js/viewer.js',
+  './js/backup.js',
   './css/app.css',
   './css/tokens.css',
   './css/v3.css',
@@ -30,6 +34,7 @@ const CORE_ASSETS = [
 
 const OPTIONAL_ASSETS = [
   './js/holiday-xmas.js',
+  './lib/pdf-lib.min.js',
   './assets/fonts/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscQyyS4J0.woff2',
   './assets/fonts/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscRiyS.woff2',
   './assets/fonts/SLXVc1nY6HkvangtZmpQdkhzfH5lkSscSCyS4J0.woff2',

@@ -103,55 +103,14 @@
 .cmdk-kbd:hover{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-border)}
 .topbar .search.has-q .cmdk-kbd{display:none}
 .topbar-end{display:flex;align-items:center;gap:.5rem;margin-inline-start:auto;flex:none}
-.topbar .menu-btn{flex:none;width:42px;height:42px;min-width:42px;min-height:42px}
 .topbar .offline-badge{min-height:38px;padding:.2rem .55rem;box-shadow:none;border-width:var(--bw-1);font-size:.8rem}
 .focus-top-btn{min-height:42px;min-width:42px;width:42px;height:42px;padding:0}
 .focus-top-btn.is-playing{background:var(--yellow);color:var(--ink-accent);border-color:var(--accent-border)}
 
-/* ---------- 3) الشريط الجانبي الدائم على الكمبيوتر ---------- */
-.app.sidebar-open{grid-template-columns:288px minmax(0,1fr)}
-.sidebar{z-index:var(--z-sidebar);border-inline-end-width:var(--bw-1)}
-.side-head{padding:.85rem .95rem;border-bottom-width:var(--bw-1);color:var(--accent-ink)}
-:root[data-theme="dark"] .side-head{background-color:var(--side-head-bg);color:var(--ink);border-bottom-color:var(--accent)}
-:root[data-theme="dark"] .side-head .logo{background:var(--accent);color:var(--accent-ink);border-color:var(--accent-border)}
-.side-nav{display:flex;flex-direction:column;gap:.35rem}
-.side-link{
-  display:flex;align-items:center;gap:.65rem;padding:.55rem .75rem;
-  text-decoration:none;font-weight:800;font-size:.95rem;color:var(--ink);
-  border:var(--bw-0) solid transparent;border-radius:var(--r-sm);
-  transition:background-color .12s,border-color .12s,transform .08s;
-}
-.side-link:hover{background:var(--surface-2);border-color:var(--border-soft)}
-.side-link.active{
-  background:var(--accent);color:var(--accent-ink);
-  border:var(--bw-1) solid var(--accent-border);box-shadow:3px 3px 0 var(--shadow);
-}
-.side-link .sl-badge{
-  margin-inline-start:auto;padding:.05rem .42rem;font-size:.74rem;font-weight:900;
-  background:var(--surface);color:var(--ink);border:1.5px solid var(--border);border-radius:var(--r-xs);
-}
-.side-link .sl-badge.is-due{background:var(--coral);color:#141414;border-color:var(--accent-border)}
-.side-quick-row{display:flex;gap:.45rem}
-.side-quick-row .btn{padding:.42rem .55rem;font-size:.84rem}
-.side-div{height:0;border:0;border-top:2px dashed var(--border-soft);margin:.2rem 0}
-.side-body{gap:.65rem;padding:.85rem}
-.side-list{gap:.5rem}
-.subj{
-  border-width:var(--bw-1);box-shadow:3px 3px 0 var(--shadow);
-  padding:.45rem .55rem;background:var(--surface);color:var(--ink);
-  border-inline-start:7px solid var(--c);
-}
-:root[data-theme="dark"] .subj{background:var(--surface-2);border-color:var(--border);border-inline-start:7px solid var(--cb,var(--c))}
-.subj.active{background:var(--accent-soft);outline:none;box-shadow:2px 2px 0 var(--shadow);transform:translate(1px,1px)}
-.subj-ic{width:32px;height:32px;font-size:1.05rem;border-width:var(--bw-0);border-radius:var(--r-xs);background:var(--surface-2)}
-.subj-count{border-width:var(--bw-0);font-size:.82rem;line-height:1.45rem;min-width:1.85rem;border-radius:var(--r-xs)}
-.side-foot{padding:.75rem .85rem 1rem;border-top-width:var(--bw-1);gap:.55rem}
-@media (min-width:961px){.side-close{display:none}}
-
 /* ---------- 4) شريط التبويبات السفلي للموبايل ---------- */
 .bnav{display:none}
 @media (max-width:960px){
-  .topbar .menu-btn,.topbar .theme-btn,.topbar .install-btn{display:none}
+  .topbar .theme-btn,.topbar .install-btn{display:none}
   .topbar .cmdk-kbd{display:none}
   .topbar .search input{padding-inline-end:2.4rem}
   .content{padding:1.1rem .95rem calc(5.5rem + env(safe-area-inset-bottom,0px))}
@@ -192,7 +151,7 @@
   .topbar-end{order:2}
 }
 
-/* ---------- 5) شاشة «اليوم» (Today Command Center) ---------- */
+/* ---------- 5) شاشة «اليوم» (مشترك مع V5) ---------- */
 .today-head{
   display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;
   margin-bottom:1.1rem;
@@ -200,77 +159,10 @@
 .today-head h1{font-size:clamp(1.35rem,2.8vw,1.85rem);font-weight:900;line-height:1.2}
 .today-sub{font-size:.88rem;font-weight:700;color:var(--muted)}
 .today-pills{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
-.streak-pill{
-  display:inline-flex;align-items:center;gap:.35rem;padding:.3rem .65rem;
-  background:var(--surface);border:var(--bw-1) solid var(--border);box-shadow:3px 3px 0 var(--shadow);
-  border-radius:var(--r-sm);font-weight:900;font-size:.86rem;
-}
-.streak-pill.is-hot{background:var(--yellow);color:var(--ink-accent);border-color:var(--accent-border)}
-
-/* بطاقة «تابع من حيث توقفت» (L2 Hero) */
-.today-hero{
-  display:grid;grid-template-columns:156px minmax(0,1fr);gap:1.15rem;align-items:center;
-  padding:1.15rem;background:var(--surface);border:var(--bw-2) solid var(--border);
-  box-shadow:var(--sh-2);border-radius:var(--r-sm);position:relative;overflow:hidden;
-  border-inline-start:10px solid var(--c,var(--accent));
-}
-:root[data-theme="dark"] .today-hero{border-inline-start-color:var(--cb,var(--accent))}
-.today-hero-thumb{
-  width:100%;aspect-ratio:3/4;max-height:190px;background:var(--surface-2);
-  border:var(--bw-1) solid var(--border);border-radius:var(--r-xs);overflow:hidden;
-  display:grid;place-items:center;position:relative;box-shadow:3px 3px 0 var(--shadow);cursor:pointer;
-}
-.today-hero-thumb img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
-.today-hero-thumb .th-fallback{
-  display:flex;flex-direction:column;align-items:center;gap:.35rem;padding:.6rem;text-align:center;color:var(--muted);font-weight:800;font-size:.78rem;
-}
-.today-hero-thumb .th-ic{font-size:2.1rem;line-height:1}
-.today-hero-body{display:flex;flex-direction:column;gap:.55rem;min-width:0}
-.today-eyebrow{
-  display:inline-flex;align-items:center;gap:.35rem;font-size:.78rem;font-weight:900;
-  color:var(--muted);flex-wrap:wrap;
-}
-.today-hero-body h2{font-size:clamp(1.15rem,2.4vw,1.5rem);font-weight:900;line-height:1.25;overflow-wrap:anywhere}
-.today-hero-prog{display:flex;align-items:center;gap:.65rem}
-.today-hero-prog .progress{flex:1;height:12px;border-width:var(--bw-0)}
-.today-hero-acts{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:.2rem}
-@media (max-width:600px){
-  .today-hero{grid-template-columns:86px minmax(0,1fr);gap:.8rem;padding:.9rem;align-items:start}
-  .today-hero-thumb{max-height:118px}
-  .today-hero-acts .btn-lg{padding:.48rem .8rem;font-size:.86rem;border-width:var(--bw-1);box-shadow:3px 3px 0 var(--shadow)}
-}
-
-/* شبكة الـ Bento */
-.today-bento{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.1rem;margin-top:1.15rem;
-}
-@media (max-width:860px){.today-bento{grid-template-columns:minmax(0,1fr)}}
-.bento-card{padding:1.05rem;display:flex;flex-direction:column;gap:.75rem}
-.bento-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
-.bento-head h3{display:flex;align-items:center;gap:.45rem;font-size:1.02rem;font-weight:900}
 .bento-link{font-size:.82rem;font-weight:800;color:var(--muted);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer}
 .bento-link:hover{color:var(--ink)}
 
-/* بطاقة مراجعة اليوم */
-.rev-callout{background:var(--accent-soft);border-color:var(--border)}
-.rev-big{display:flex;align-items:baseline;gap:.5rem}
-.rev-big strong{font-size:2rem;font-weight:900;line-height:1}
-.rev-big span{font-size:.9rem;font-weight:800;color:var(--muted)}
-
-/* بطاقة المخطّط الذكي للامتحان (خطة اليوم) */
-.plan-card{margin-top:1.15rem;padding:1.05rem;display:flex;flex-direction:column;gap:.75rem;border-inline-start:8px solid var(--cobalt)}
-.plan-list{display:flex;flex-direction:column;gap:.5rem}
-.plan-row{
-  display:flex;align-items:center;gap:.65rem;padding:.55rem .7rem;
-  background:var(--surface-2);border:var(--bw-0) solid var(--border);border-radius:var(--r-sm);
-}
-.plan-row.is-done{opacity:.65;text-decoration:line-through}
-.plan-row .pr-info{flex:1;min-width:0}
-.plan-row .pr-title{font-weight:900;font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plan-row .pr-sub{font-size:.75rem;font-weight:700;color:var(--muted)}
-
-/* قائمة الامتحانات ومؤشر الجاهزية */
-.exam-list{display:flex;flex-direction:column;gap:.5rem}
+/* صفوف الوصول السريع ومؤشر الجاهزية */
 .exam-row{
   display:flex;align-items:center;gap:.65rem;padding:.55rem .7rem;text-decoration:none;
   background:var(--surface-2);border:var(--bw-0) solid var(--border);border-radius:var(--r-sm);
@@ -287,18 +179,7 @@
 .ready-pill.hi{background:var(--yellow);color:#141414}
 .ready-pill.mid{background:var(--accent);color:var(--accent-ink)}
 .ready-pill.lo{background:var(--coral);color:#141414}
-
-/* خريطة النشاط الأسبوعية (7 أيام) */
-.hm-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.45rem;align-items:end;padding-top:.35rem}
-.hm-col{display:flex;flex-direction:column;align-items:center;gap:.3rem}
-.hm-bar-wrap{width:100%;height:68px;display:flex;align-items:flex-end;justify-content:center;background:var(--surface-2);border:var(--bw-0) solid var(--border-soft);border-radius:var(--r-xs);padding:3px}
-.hm-bar{width:100%;min-height:4px;background:var(--accent);border-radius:2px;transition:height .2s ease}
-.hm-col.is-today .hm-bar-wrap{border-color:var(--border);border-width:2px}
-.hm-col.is-today .hm-bar{background:var(--yellow)}
-.hm-col.is-empty .hm-bar{background:var(--border-soft);opacity:.45}
 .hm-day{font-size:.72rem;font-weight:800;color:var(--muted)}
-.hm-col.is-today .hm-day{color:var(--ink);font-weight:900}
-.hm-val{font-size:.68rem;font-weight:800;color:var(--muted)}
 
 /* ---------- 6) أول تشغيل (Onboarding) ---------- */
 .onboard-card{padding:1.4rem;display:flex;flex-direction:column;gap:1.1rem;background:var(--surface)}

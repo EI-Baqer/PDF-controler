@@ -30,8 +30,12 @@
 
   let user = loadJSON(LS_USER, null);
   let syncState = loadJSON(LS_META, { lastSyncAt: 0, folderId: null, folderEmail: null, metaFileId: null, remoteMetaModifiedTime: null, pending: false });
-  let tombstones = loadJSON(LS_TOMBS, { subjects: {}, lectures: {}, scheduleItems: {}, driveDeletes: [] });
+  let tombstones = loadJSON(LS_TOMBS, { subjects: {}, lectures: {}, scheduleItems: {}, flashcards: {}, voiceNotes: {}, notebookSnaps: {}, glossary: {}, driveDeletes: [] });
   if (!tombstones.scheduleItems) tombstones.scheduleItems = {};
+  if (!tombstones.flashcards) tombstones.flashcards = {};
+  if (!tombstones.voiceNotes) tombstones.voiceNotes = {};
+  if (!tombstones.notebookSnaps) tombstones.notebookSnaps = {};
+  if (!tombstones.glossary) tombstones.glossary = {};
   if (!Array.isArray(tombstones.driveDeletes)) tombstones.driveDeletes = [];
 
   let status = 'idle'; // idle | syncing | synced | pending | needs_auth | error
@@ -667,8 +671,12 @@
     if (!data || !Array.isArray(data.subjects) || !Array.isArray(data.lectures)) {
       data = { version: 1, subjects: [], lectures: [], deleted: { subjects: {}, lectures: {}, scheduleItems: {} } };
     }
-    if (!data.deleted) data.deleted = { subjects: {}, lectures: {}, scheduleItems: {} };
+    if (!data.deleted) data.deleted = { subjects: {}, lectures: {}, scheduleItems: {}, flashcards: {}, voiceNotes: {}, notebookSnaps: {}, glossary: {} };
     if (!data.deleted.scheduleItems) data.deleted.scheduleItems = {};
+    if (!data.deleted.flashcards) data.deleted.flashcards = {};
+    if (!data.deleted.voiceNotes) data.deleted.voiceNotes = {};
+    if (!data.deleted.notebookSnaps) data.deleted.notebookSnaps = {};
+    if (!data.deleted.glossary) data.deleted.glossary = {};
     return { metaFileId: file.id, modifiedTime: file.modifiedTime || null, data };
   }
 
@@ -763,6 +771,66 @@
     return rawBlob.type === 'application/pdf' ? rawBlob : new Blob([rawBlob], { type: 'application/pdf' });
   }
 
+  async function uploadMediaToDrive(folderId, filename, blob, kind, itemId, signal) {
+    const mime = (blob && blob.type) || 'application/octet-stream';
+    const metadata = {
+      name: filename,
+      parents: [folderId],
+      mimeType: mime,
+      appProperties: { app: 'pdf-controller', kind: String(kind || 'media'), itemId: String(itemId || '') }
+    };
+    const initRes = await driveFetch(`${DRIVE_UPLOAD}/files?uploadType=resumable&fields=id`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mime,
+        'X-Upload-Content-Length': String(blob.size)
+      },
+      body: JSON.stringify(metadata)
+    }, { signal });
+    if (!initRes.ok) throw new Error(await parseDriveError(initRes, `فشل رفع مرفق «${filename}»`));
+    const uploadUrl = initRes.headers.get('Location');
+    if (uploadUrl) {
+      const putRes = await fetchWithTimeout(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': mime },
+        body: blob
+      }, 120000, signal);
+      if (!putRes.ok) throw new Error(await parseDriveError(putRes, `فشل رفع مرفق «${filename}»`));
+      const out = await putRes.json();
+      return out.id;
+    }
+    if (blob.size <= 5 * 1024 * 1024) {
+      const cRes = await driveFetch(`${DRIVE_API}/files?fields=id`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify(metadata)
+      }, { signal });
+      if (!cRes.ok) throw new Error(await parseDriveError(cRes, `تعذّر إنشاء مرفق «${filename}»`));
+      const { id } = await cRes.json();
+      const pRes = await driveFetch(`${DRIVE_UPLOAD}/files/${encodeURIComponent(id)}?uploadType=media`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': mime },
+        body: blob
+      }, { signal, timeoutMs: 90000 });
+      if (!pRes.ok) {
+        deleteDriveFile(id, null).catch(() => {});
+        throw new Error(await parseDriveError(pRes, `تعذّر رفع مرفق «${filename}»`));
+      }
+      return id;
+    }
+    throw new Error('تعذّر الحصول على رابط رفع المرفق من Google Drive.');
+  }
+
+  async function downloadMediaFromDrive(driveFileId, fallbackMime, signal) {
+    const res = await driveFetch(`${DRIVE_API}/files/${encodeURIComponent(driveFileId)}?alt=media`, {}, { signal, timeoutMs: 90000 });
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(await parseDriveError(res, 'تعذّر تنزيل المرفق من Drive'));
+    const rawBlob = await res.blob();
+    if (rawBlob.type && rawBlob.type !== 'application/octet-stream') return rawBlob;
+    return fallbackMime ? new Blob([rawBlob], { type: fallbackMime }) : rawBlob;
+  }
+
   async function deleteDriveFile(driveFileId, signal) {
     if (!driveFileId) return true;
     try {
@@ -837,6 +905,8 @@
     };
     if (l.metaUpdatedAt) rec.metaUpdatedAt = Number(l.metaUpdatedAt) || 0;
     if (typeof l.chapter === 'string' && l.chapter.trim()) rec.chapter = l.chapter.trim().slice(0, 40);
+    if (l.difficulty === 'easy' || l.difficulty === 'medium' || l.difficulty === 'hard') rec.difficulty = l.difficulty;
+    if (l.important) rec.important = true;
     if (l.progressUpdatedAt) rec.progressUpdatedAt = Number(l.progressUpdatedAt) || 0;
     if (l.annotationsUpdatedAt) rec.annotationsUpdatedAt = Number(l.annotationsUpdatedAt) || 0;
     if (l.bookmarksUpdatedAt) rec.bookmarksUpdatedAt = Number(l.bookmarksUpdatedAt) || 0;
@@ -912,6 +982,8 @@
       updatedAt: Math.max(tsOf(l), tsOf(r), lMetaTs, rMetaTs, lProgTs, rProgTs, nextAnnTs, nextBmTs) || Date.now()
     };
     if (metaSrc.chapter) merged.chapter = metaSrc.chapter;
+    if (metaSrc.difficulty === 'easy' || metaSrc.difficulty === 'medium' || metaSrc.difficulty === 'hard') merged.difficulty = metaSrc.difficulty;
+    if (metaSrc.important) merged.important = true;
     if (Math.max(lMetaTs, rMetaTs)) merged.metaUpdatedAt = Math.max(lMetaTs, rMetaTs);
     if (Math.max(lProgTs, rProgTs)) merged.progressUpdatedAt = Math.max(lProgTs, rProgTs);
     if (progSrc.rotation) merged.rotation = progSrc.rotation;
@@ -938,15 +1010,271 @@
       }
       return v;
     };
-    const sortById = arr => (arr || []).slice().sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const sortById = arr => (arr || []).slice().sort((a, b) => String(a.id || a.lectureId || '').localeCompare(String(b.id || b.lectureId || '')));
     return JSON.stringify(norm({
       subjects: sortById(obj.subjects),
       lectures: sortById(obj.lectures),
-      deleted: obj.deleted || { subjects: {}, lectures: {}, scheduleItems: {} },
+      deleted: obj.deleted || { subjects: {}, lectures: {}, scheduleItems: {}, flashcards: {}, voiceNotes: {}, notebookSnaps: {}, glossary: {} },
       schedule: obj.schedule ? Object.assign({}, obj.schedule, { items: sortById(obj.schedule.items) }) : null,
       srs: obj.srs || {},
-      studyStats: obj.studyStats || { bySubject: {}, byDay: {} }
+      studyStats: obj.studyStats || { bySubject: {}, byDay: {} },
+      flashcards: sortById(obj.flashcards),
+      notebooks: sortById(obj.notebooks),
+      voiceNotes: sortById(obj.voiceNotes),
+      examPlans: obj.examPlans || {},
+      glossary: sortById(obj.glossary)
     }));
+  }
+
+  function sanitizeGlossaryMeta(g) {
+    if (window.V6Features && window.V6Features.sanitizeGlossaryEntry) {
+      return window.V6Features.sanitizeGlossaryEntry(g);
+    }
+    if (!g || typeof g !== 'object' || !g.id || !g.subjectId || !g.term) return null;
+    const createdAt = Number(g.createdAt) || Date.now();
+    return {
+      id: String(g.id).slice(0, 80),
+      subjectId: String(g.subjectId).slice(0, 80),
+      lectureId: String(g.lectureId || '').slice(0, 80),
+      pageNum: Math.max(0, parseInt(g.pageNum, 10) || 0),
+      term: String(g.term).trim().slice(0, 140),
+      meaning: String(g.meaning || '').trim().slice(0, 400),
+      note: String(g.note || '').trim().slice(0, 300),
+      cardId: String(g.cardId || '').slice(0, 80),
+      createdAt,
+      updatedAt: Math.max(createdAt, Number(g.updatedAt) || createdAt)
+    };
+  }
+
+  function mergeGlossaryLists(localRaw, remoteRaw, delGloss, validSubIds) {
+    const lMap = new Map();
+    for (const g of (localRaw || [])) { const m = sanitizeGlossaryMeta(g); if (m) lMap.set(m.id, m); }
+    const rMap = new Map();
+    for (const g of (remoteRaw || [])) { const m = sanitizeGlossaryMeta(g); if (m) rMap.set(m.id, m); }
+    const allIds = new Set([...lMap.keys(), ...rMap.keys()]);
+    const merged = [];
+    for (const id of allIds) {
+      const l = lMap.get(id), r = rMap.get(id);
+      const chosen = (l && r) ? (tsOf(l) >= tsOf(r) ? Object.assign({}, l) : Object.assign({}, r)) : Object.assign({}, l || r);
+      const delTs = Number(delGloss[id]) || 0;
+      if (delTs > tsOf(chosen) || (validSubIds && !validSubIds.has(chosen.subjectId))) continue;
+      merged.push(chosen);
+    }
+    return merged;
+  }
+
+  /* ----- تعقيم ودمج بيانات V4/V5 (البطاقات، الدفاتر، الصوتيات، وخطط الامتحان) ----- */
+  function sanitizeFlashcardMeta(c) {
+    if (!c || typeof c !== 'object' || !c.id) return null;
+    const id = String(c.id).slice(0, 120);
+    const createdAt = Number(c.createdAt) || Date.now();
+    const updatedAt = Math.max(createdAt, Number(c.updatedAt) || createdAt);
+    const rec = {
+      id,
+      kind: c.kind === 'occlusion' ? 'occlusion' : 'qa',
+      subjectId: String(c.subjectId || '').slice(0, 80),
+      lectureId: String(c.lectureId || '').slice(0, 80),
+      pageNum: Math.max(0, parseInt(c.pageNum, 10) || 0),
+      front: String(c.front || '').slice(0, 600),
+      back: String(c.back || '').slice(0, 1200),
+      ease: Math.max(1.3, Math.min(3.5, Number(c.ease) || 2.5)),
+      interval: Math.max(0, Number(c.interval) || 0),
+      reps: Math.max(0, Math.floor(Number(c.reps) || 0)),
+      lapses: Math.max(0, Math.floor(Number(c.lapses) || 0)),
+      lastAt: Math.max(0, Number(c.lastAt) || 0),
+      nextReviewAt: Math.max(0, Number(c.nextReviewAt) || 0),
+      createdAt,
+      updatedAt
+    };
+    if (c.tapeId) rec.tapeId = String(c.tapeId).slice(0, 80);
+    if (c.tapeRect && typeof c.tapeRect === 'object') {
+      rec.tapeRect = {
+        x: Math.max(0, Math.min(1, Number(c.tapeRect.x) || 0)),
+        y: Math.max(0, Math.min(1, Number(c.tapeRect.y) || 0)),
+        w: Math.max(0.01, Math.min(1, Number(c.tapeRect.w) || 0.2)),
+        h: Math.max(0.01, Math.min(1, Number(c.tapeRect.h) || 0.1))
+      };
+    }
+    if (c.driveImageId && typeof c.driveImageId === 'string') rec.driveImageId = c.driveImageId.slice(0, 160);
+    return rec;
+  }
+
+  function mergeFlashcardLists(localRaw, remoteRaw, delFlashcards, validSubIds, validLecIds) {
+    const lMap = new Map();
+    for (const c of (localRaw || [])) { const m = sanitizeFlashcardMeta(c); if (m) lMap.set(m.id, m); }
+    const rMap = new Map();
+    for (const c of (remoteRaw || [])) { const m = sanitizeFlashcardMeta(c); if (m) rMap.set(m.id, m); }
+    const allIds = new Set([...lMap.keys(), ...rMap.keys()]);
+    const merged = [];
+    const toDeleteLocal = [];
+    const driveDeletes = [];
+    for (const id of allIds) {
+      const l = lMap.get(id), r = rMap.get(id);
+      const chosen = (l && r) ? (tsOf(l) >= tsOf(r) ? Object.assign({}, l) : Object.assign({}, r)) : Object.assign({}, l || r);
+      const driveImageId = (r && r.driveImageId) || (l && l.driveImageId) || undefined;
+      if (driveImageId) chosen.driveImageId = driveImageId;
+      const delTs = Number(delFlashcards[id]) || 0;
+      const orphanSub = chosen.subjectId && validSubIds && !validSubIds.has(chosen.subjectId);
+      const orphanLec = chosen.lectureId && validLecIds && !validLecIds.has(chosen.lectureId);
+      if (delTs > tsOf(chosen) || orphanSub || orphanLec) {
+        if (l) toDeleteLocal.push(id);
+        if (driveImageId) driveDeletes.push(driveImageId);
+      } else {
+        merged.push(chosen);
+      }
+    }
+    return { merged, toDeleteLocal, driveDeletes };
+  }
+
+  function sanitizeNotebookMeta(nb) {
+    if (!nb || typeof nb !== 'object' || !nb.lectureId) return null;
+    const lectureId = String(nb.lectureId).slice(0, 80);
+    const snaps = Array.isArray(nb.snapshots) ? nb.snapshots.slice(0, 40).filter(s => s && s.id).map(s => {
+      const out = {
+        id: String(s.id).slice(0, 80),
+        pageNum: Math.max(1, parseInt(s.pageNum, 10) || 1),
+        caption: String(s.caption || '').slice(0, 140),
+        createdAt: Number(s.createdAt) || Date.now()
+      };
+      if (s.driveImageId && typeof s.driveImageId === 'string') out.driveImageId = s.driveImageId.slice(0, 160);
+      return out;
+    }) : [];
+    const markdown = String(nb.markdown || '').slice(0, 60000);
+    if (!markdown.trim() && !snaps.length) return null;
+    return { lectureId, markdown, snapshots: snaps, updatedAt: Math.max(0, Number(nb.updatedAt) || 0) };
+  }
+
+  function mergeNotebookLists(localRaw, remoteRaw, delSnaps, validLecIds) {
+    const lMap = new Map();
+    for (const n of (localRaw || [])) { const m = sanitizeNotebookMeta(n); if (m) lMap.set(m.lectureId, m); }
+    const rMap = new Map();
+    for (const n of (remoteRaw || [])) { const m = sanitizeNotebookMeta(n); if (m) rMap.set(m.lectureId, m); }
+    const allIds = new Set([...lMap.keys(), ...rMap.keys()]);
+    const merged = [];
+    const toDeleteLocal = [];
+    const driveDeletes = [];
+    for (const lid of allIds) {
+      const l = lMap.get(lid), r = rMap.get(lid);
+      if (validLecIds && !validLecIds.has(lid)) {
+        if (l) toDeleteLocal.push(lid);
+        for (const s of ((l && l.snapshots) || []).concat((r && r.snapshots) || [])) {
+          if (s && s.driveImageId) driveDeletes.push(s.driveImageId);
+        }
+        continue;
+      }
+      const lTs = Number(l && l.updatedAt) || 0;
+      const rTs = Number(r && r.updatedAt) || 0;
+      const mdSrc = lTs >= rTs ? (l || r) : (r || l);
+      const snapMap = new Map();
+      for (const s of ((r && r.snapshots) || []).concat((l && l.snapshots) || [])) {
+        if (!s || !s.id) continue;
+        const prev = snapMap.get(s.id);
+        if (!prev) snapMap.set(s.id, Object.assign({}, s));
+        else snapMap.set(s.id, Object.assign({}, prev, s, { driveImageId: s.driveImageId || prev.driveImageId }));
+      }
+      const mergedSnaps = [];
+      for (const s of snapMap.values()) {
+        const dTs = Number(delSnaps[s.id]) || 0;
+        if (dTs > (Number(s.createdAt) || 0)) {
+          if (s.driveImageId) driveDeletes.push(s.driveImageId);
+        } else {
+          mergedSnaps.push(s);
+        }
+      }
+      mergedSnaps.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const md = mdSrc ? mdSrc.markdown : '';
+      if (md.trim() || mergedSnaps.length) {
+        merged.push({ lectureId: lid, markdown: md, snapshots: mergedSnaps.slice(0, 40), updatedAt: Math.max(lTs, rTs) || Date.now() });
+      } else if (l) {
+        toDeleteLocal.push(lid);
+      }
+    }
+    return { merged, toDeleteLocal, driveDeletes };
+  }
+
+  function sanitizeVoiceNoteMeta(v) {
+    if (!v || typeof v !== 'object' || !v.id || !v.lectureId) return null;
+    const createdAt = Number(v.createdAt) || Date.now();
+    const updatedAt = Math.max(createdAt, Number(v.updatedAt) || createdAt);
+    const rec = {
+      id: String(v.id).slice(0, 80),
+      lectureId: String(v.lectureId).slice(0, 80),
+      pageNum: Math.max(1, parseInt(v.pageNum, 10) || 1),
+      title: String(v.title || 'ملاحظة صوتية').slice(0, 80),
+      durationSec: Math.max(1, Math.round(Number(v.durationSec) || 1)),
+      mimeType: String(v.mimeType || 'audio/webm').slice(0, 60),
+      createdAt,
+      updatedAt
+    };
+    if (v.driveFileId && typeof v.driveFileId === 'string') rec.driveFileId = v.driveFileId.slice(0, 160);
+    return rec;
+  }
+
+  function mergeVoiceNoteLists(localRaw, remoteRaw, delVoices, validLecIds) {
+    const lMap = new Map();
+    for (const v of (localRaw || [])) { const m = sanitizeVoiceNoteMeta(v); if (m) lMap.set(m.id, m); }
+    const rMap = new Map();
+    for (const v of (remoteRaw || [])) { const m = sanitizeVoiceNoteMeta(v); if (m) rMap.set(m.id, m); }
+    const allIds = new Set([...lMap.keys(), ...rMap.keys()]);
+    const merged = [];
+    const toDeleteLocal = [];
+    const driveDeletes = [];
+    for (const id of allIds) {
+      const l = lMap.get(id), r = rMap.get(id);
+      const chosen = (l && r) ? (tsOf(l) >= tsOf(r) ? Object.assign({}, l) : Object.assign({}, r)) : Object.assign({}, l || r);
+      const driveFileId = (r && r.driveFileId) || (l && l.driveFileId) || undefined;
+      if (driveFileId) chosen.driveFileId = driveFileId;
+      const delTs = Number(delVoices[id]) || 0;
+      if (delTs > tsOf(chosen) || (validLecIds && !validLecIds.has(chosen.lectureId))) {
+        if (l) toDeleteLocal.push(id);
+        if (driveFileId) driveDeletes.push(driveFileId);
+      } else {
+        merged.push(chosen);
+      }
+    }
+    return { merged, toDeleteLocal, driveDeletes };
+  }
+
+  function sanitizeExamPlansBundle(raw, validSubIds) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    for (const [sid, p] of Object.entries(raw)) {
+      if (validSubIds && !validSubIds.has(sid)) continue;
+      if (!p || typeof p !== 'object' || !Array.isArray(p.tasks)) continue;
+      const generatedAt = Math.max(0, Number(p.generatedAt) || 0);
+      const updatedAt = Math.max(generatedAt, Number(p.updatedAt) || generatedAt);
+      const tasks = p.tasks.filter(t => t && t.id && t.date).slice(0, 120).map(t => ({
+        id: String(t.id).slice(0, 120),
+        date: String(t.date).slice(0, 16),
+        kind: t.kind === 'revision' ? 'revision' : 'lecture',
+        lectureId: String(t.lectureId || '').slice(0, 80),
+        title: String(t.title || '').slice(0, 160),
+        tag: String(t.tag || '').slice(0, 40),
+        done: !!t.done
+      }));
+      out[sid] = {
+        subjectId: String(sid).slice(0, 80),
+        examDate: String(p.examDate || '').slice(0, 16),
+        generatedAt,
+        updatedAt,
+        tasks
+      };
+    }
+    return out;
+  }
+
+  function mergeExamPlansBundles(localRaw, remoteRaw, validSubIds) {
+    const l = sanitizeExamPlansBundle(localRaw, validSubIds);
+    const r = sanitizeExamPlansBundle(remoteRaw, validSubIds);
+    const out = {};
+    const allSids = new Set([...Object.keys(l), ...Object.keys(r)]);
+    for (const sid of allSids) {
+      const a = l[sid], b = r[sid];
+      if (!a) { out[sid] = b; continue; }
+      if (!b) { out[sid] = a; continue; }
+      out[sid] = (a.updatedAt >= b.updatedAt) ? a : b;
+    }
+    return out;
   }
 
   function sanitizeSrsBundle(raw, validLecIds) {
@@ -1265,6 +1593,144 @@
         }
       }
 
+      // 4-ب) مزامنة مرفقات V4/V5 الثنائية (صور البطاقات، لقطات الدفتر، والتسجيلات الصوتية)
+      const se = window.StudyEngine;
+      const uploadedCardImgIds = new Map();
+      const uploadedSnapImgIds = new Map();
+      const uploadedVoiceIds = new Map();
+      const missingMediaIds = new Set();
+      const delFlashcardsInit = Object.assign({}, remote.deleted && remote.deleted.flashcards);
+      for (const [k, v] of Object.entries(tombstones.flashcards || {})) delFlashcardsInit[k] = Math.max(Number(delFlashcardsInit[k]) || 0, Number(v) || 0);
+      const delVoicesInit = Object.assign({}, remote.deleted && remote.deleted.voiceNotes);
+      for (const [k, v] of Object.entries(tombstones.voiceNotes || {})) delVoicesInit[k] = Math.max(Number(delVoicesInit[k]) || 0, Number(v) || 0);
+      const delSnapsInit = Object.assign({}, remote.deleted && remote.deleted.notebookSnaps);
+      for (const [k, v] of Object.entries(tombstones.notebookSnaps || {})) delSnapsInit[k] = Math.max(Number(delSnapsInit[k]) || 0, Number(v) || 0);
+
+      if (se) {
+        const initValidSubIds = new Set(initial.mergedSubjects.map(x => x.id));
+        const initValidLecIds = new Set(initial.mergedLectures.map(x => x.id));
+        const [localCardsInit, localNbsInit, localVoicesInit] = await Promise.all([
+          se.getAllCards ? se.getAllCards() : [],
+          se.getAllNotebooks ? se.getAllNotebooks() : [],
+          se.getAllVoiceNotes ? se.getAllVoiceNotes() : []
+        ]);
+        const localCardFullMap = new Map(localCardsInit.map(c => [c.id, c]));
+        const localNbFullMap = new Map(localNbsInit.map(n => [n.lectureId, n]));
+        const localVoiceFullMap = new Map(localVoicesInit.map(v => [v.id, v]));
+
+        const initFc = mergeFlashcardLists(localCardsInit, remote.flashcards, delFlashcardsInit, initValidSubIds, initValidLecIds);
+        const initNb = mergeNotebookLists(localNbsInit, remote.notebooks, delSnapsInit, initValidLecIds);
+        const initVc = mergeVoiceNoteLists(localVoicesInit, remote.voiceNotes, delVoicesInit, initValidLecIds);
+
+        for (const dfId of initFc.driveDeletes.concat(initNb.driveDeletes, initVc.driveDeletes)) {
+          checkAlive();
+          if (await deleteDriveFile(dfId, ctrl.signal)) deletedDriveIds.add(dfId);
+        }
+
+        for (const fc of initFc.merged) {
+          checkAlive();
+          const loc = localCardFullMap.get(fc.id);
+          if (loc && loc.imageBlob && !fc.driveImageId) {
+            statusText = 'جاري رفع صور بطاقات المراجعة…';
+            updateCloudButton();
+            const dId = await uploadMediaToDrive(folderId, `fc_${fc.id}.jpg`, loc.imageBlob, 'fc-img', fc.id, ctrl.signal);
+            checkAlive();
+            fc.driveImageId = dId;
+            uploadedCardImgIds.set(fc.id, dId);
+            loc.driveImageId = dId;
+            await se.putCardRecord(loc);
+            uploaded++;
+          } else if (fc.driveImageId && (!loc || !loc.imageBlob)) {
+            statusText = 'جاري تنزيل صور بطاقات المراجعة…';
+            updateCloudButton();
+            const blob = await downloadMediaFromDrive(fc.driveImageId, 'image/jpeg', ctrl.signal);
+            checkAlive();
+            if (blob) {
+              const rec = Object.assign({}, loc || fc, fc, { imageBlob: blob });
+              await se.putCardRecord(rec);
+              localCardFullMap.set(fc.id, rec);
+              downloaded++;
+            } else {
+              missingMediaIds.add('fc:' + fc.id);
+            }
+          }
+        }
+
+        for (const nb of initNb.merged) {
+          checkAlive();
+          const locNb = localNbFullMap.get(nb.lectureId);
+          const locSnapMap = new Map(((locNb && locNb.snapshots) || []).map(s => [s.id, s]));
+          let nbTouched = false;
+          for (const sn of (nb.snapshots || [])) {
+            checkAlive();
+            const locSn = locSnapMap.get(sn.id);
+            if (locSn && locSn.blob && !sn.driveImageId) {
+              statusText = 'جاري رفع لقطات الدفتر…';
+              updateCloudButton();
+              const dId = await uploadMediaToDrive(folderId, `snap_${sn.id}.jpg`, locSn.blob, 'nb-snap', sn.id, ctrl.signal);
+              checkAlive();
+              sn.driveImageId = dId;
+              uploadedSnapImgIds.set(sn.id, dId);
+              locSn.driveImageId = dId;
+              nbTouched = true;
+              uploaded++;
+            } else if (sn.driveImageId && (!locSn || !locSn.blob)) {
+              statusText = 'جاري تنزيل لقطات الدفتر…';
+              updateCloudButton();
+              const blob = await downloadMediaFromDrive(sn.driveImageId, 'image/jpeg', ctrl.signal);
+              checkAlive();
+              if (blob) {
+                locSnapMap.set(sn.id, Object.assign({}, sn, { blob }));
+                nbTouched = true;
+                downloaded++;
+              } else {
+                missingMediaIds.add('snap:' + sn.id);
+              }
+            }
+          }
+          if (nbTouched) {
+            const updatedNb = {
+              lectureId: nb.lectureId,
+              markdown: locNb ? locNb.markdown : nb.markdown,
+              snapshots: Array.from(locSnapMap.values()),
+              updatedAt: Math.max((locNb && locNb.updatedAt) || 0, nb.updatedAt || 0) || Date.now()
+            };
+            await se.putNotebookRecord(updatedNb);
+            localNbFullMap.set(nb.lectureId, updatedNb);
+          }
+        }
+
+        for (const vc of initVc.merged) {
+          checkAlive();
+          const loc = localVoiceFullMap.get(vc.id);
+          if (loc && loc.blob && !vc.driveFileId) {
+            statusText = `جاري رفع تسجيل صوتي: ${vc.title}`;
+            updateCloudButton();
+            const ext = (vc.mimeType || '').includes('mp4') ? 'm4a' : ((vc.mimeType || '').includes('ogg') ? 'ogg' : 'webm');
+            const dId = await uploadMediaToDrive(folderId, `vc_${vc.id}.${ext}`, loc.blob, 'voice', vc.id, ctrl.signal);
+            checkAlive();
+            vc.driveFileId = dId;
+            uploadedVoiceIds.set(vc.id, dId);
+            loc.driveFileId = dId;
+            await se.putVoiceNoteRecord(loc);
+            uploaded++;
+          } else if (vc.driveFileId && (!loc || !loc.blob)) {
+            statusText = `جاري تنزيل تسجيل صوتي: ${vc.title}`;
+            updateCloudButton();
+            const blob = await downloadMediaFromDrive(vc.driveFileId, vc.mimeType || 'audio/webm', ctrl.signal);
+            checkAlive();
+            if (blob) {
+              const rec = Object.assign({}, loc || vc, vc, { blob });
+              await se.putVoiceNoteRecord(rec);
+              localVoiceFullMap.set(vc.id, rec);
+              downloaded++;
+            } else {
+              missingMediaIds.add('vc:' + vc.id);
+            }
+          }
+        }
+      }
+
       checkAlive();
 
       // 5) فحص القفل التفاؤلي وإعادة الدمج الطازج (حماية ضد أي تعديل محلي أو سحابي حصل أثناء الرفع/التنزيل)
@@ -1297,18 +1763,19 @@
         if (missingDriveIds.has(lec.id)) delete lec.driveFileId;
       }
 
-      // 6) تطبيق الحذف والدمج النهائي على IndexedDB والجدول المحلي
+      // 6) تطبيق الحذف والدمج النهائي على IndexedDB والجدول المحلي وبيانات V4/V5
       for (const id of finalMerge.lecturesToDeleteLocal) {
         checkAlive();
-        await app.dbDeleteLecture(id);
+        await app.dbDeleteLecture(id, true);
       }
       for (const id of finalMerge.subjectsToDeleteLocal) {
         checkAlive();
-        await app.dbDeleteSubject(id);
+        await app.dbDeleteSubject(id, true);
       }
       if (finalMerge.mergedSchedule && app.saveSchedule) {
         app.saveSchedule(finalMerge.mergedSchedule, true, true);
       }
+      const validSubIds = new Set(finalMerge.mergedSubjects.map(x => x.id));
       const validLecIds = new Set(finalMerge.mergedLectures.map(x => x.id));
       const mergedSrs = mergeSrsBundles(app.getSrsBundle ? app.getSrsBundle() : {}, remote.srs, validLecIds);
       const mergedStudy = mergeStudyBundles(app.getStudyBundle ? app.getStudyBundle() : {}, remote.studyStats);
@@ -1323,11 +1790,82 @@
         await app.dbPutLecture(lec, null);
       }
 
+      const delFlashcardsFinal = Object.assign({}, remote.deleted && remote.deleted.flashcards);
+      for (const [k, v] of Object.entries(tombstones.flashcards || {})) delFlashcardsFinal[k] = Math.max(Number(delFlashcardsFinal[k]) || 0, Number(v) || 0);
+      const delVoicesFinal = Object.assign({}, remote.deleted && remote.deleted.voiceNotes);
+      for (const [k, v] of Object.entries(tombstones.voiceNotes || {})) delVoicesFinal[k] = Math.max(Number(delVoicesFinal[k]) || 0, Number(v) || 0);
+      const delSnapsFinal = Object.assign({}, remote.deleted && remote.deleted.notebookSnaps);
+      for (const [k, v] of Object.entries(tombstones.notebookSnaps || {})) delSnapsFinal[k] = Math.max(Number(delSnapsFinal[k]) || 0, Number(v) || 0);
+      const delGlossFinal = Object.assign({}, remote.deleted && remote.deleted.glossary);
+      for (const [k, v] of Object.entries(tombstones.glossary || {})) delGlossFinal[k] = Math.max(Number(delGlossFinal[k]) || 0, Number(v) || 0);
+
+      let finalFcMeta = [], finalNbMeta = [], finalVcMeta = [], mergedExamPlans = {}, finalGlossMeta = [];
+      if (se) {
+        const [freshCards, freshNbs, freshVoices] = await Promise.all([
+          se.getAllCards ? se.getAllCards() : [],
+          se.getAllNotebooks ? se.getAllNotebooks() : [],
+          se.getAllVoiceNotes ? se.getAllVoiceNotes() : []
+        ]);
+        const freshCardMap = new Map(freshCards.map(c => [c.id, c]));
+        const freshNbMap = new Map(freshNbs.map(n => [n.lectureId, n]));
+        const freshVoiceMap = new Map(freshVoices.map(v => [v.id, v]));
+
+        const finalFc = mergeFlashcardLists(freshCards, remote.flashcards, delFlashcardsFinal, validSubIds, validLecIds);
+        for (const id of finalFc.toDeleteLocal) await se.deleteCard(id, true);
+        for (const fc of finalFc.merged) {
+          if (uploadedCardImgIds.has(fc.id)) fc.driveImageId = uploadedCardImgIds.get(fc.id);
+          if (missingMediaIds.has('fc:' + fc.id)) delete fc.driveImageId;
+          const loc = freshCardMap.get(fc.id);
+          const fullRec = Object.assign({}, fc);
+          if (loc && loc.imageBlob) fullRec.imageBlob = loc.imageBlob;
+          await se.putCardRecord(fullRec);
+        }
+        finalFcMeta = finalFc.merged;
+
+        const finalNb = mergeNotebookLists(freshNbs, remote.notebooks, delSnapsFinal, validLecIds);
+        for (const lid of finalNb.toDeleteLocal) await se.deleteNotebookRecord(lid);
+        for (const nb of finalNb.merged) {
+          const locNb = freshNbMap.get(nb.lectureId);
+          const locSnMap = new Map(((locNb && locNb.snapshots) || []).map(s => [s.id, s]));
+          const fullSnaps = (nb.snapshots || []).map(sn => {
+            if (uploadedSnapImgIds.has(sn.id)) sn.driveImageId = uploadedSnapImgIds.get(sn.id);
+            if (missingMediaIds.has('snap:' + sn.id)) delete sn.driveImageId;
+            const locSn = locSnMap.get(sn.id);
+            return locSn && locSn.blob ? Object.assign({}, sn, { blob: locSn.blob }) : Object.assign({}, sn);
+          });
+          await se.putNotebookRecord({ lectureId: nb.lectureId, markdown: nb.markdown, snapshots: fullSnaps, updatedAt: nb.updatedAt });
+        }
+        finalNbMeta = finalNb.merged;
+
+        const finalVc = mergeVoiceNoteLists(freshVoices, remote.voiceNotes, delVoicesFinal, validLecIds);
+        for (const id of finalVc.toDeleteLocal) await se.deleteVoiceNote(id, true);
+        for (const vc of finalVc.merged) {
+          if (uploadedVoiceIds.has(vc.id)) vc.driveFileId = uploadedVoiceIds.get(vc.id);
+          if (missingMediaIds.has('vc:' + vc.id)) delete vc.driveFileId;
+          const loc = freshVoiceMap.get(vc.id);
+          const fullRec = Object.assign({}, vc);
+          if (loc && loc.blob) fullRec.blob = loc.blob;
+          await se.putVoiceNoteRecord(fullRec);
+        }
+        finalVcMeta = finalVc.merged;
+
+        mergedExamPlans = mergeExamPlansBundles(se.getExamPlansBundle ? se.getExamPlansBundle() : {}, remote.examPlans, validSubIds);
+        if (se.applySyncedExamPlansBundle) se.applySyncedExamPlansBundle(mergedExamPlans);
+      }
+      if (window.V6Features) {
+        finalGlossMeta = mergeGlossaryLists(window.V6Features.getGlossary ? window.V6Features.getGlossary() : [], remote.glossary, delGlossFinal, validSubIds);
+        if (window.V6Features.applySyncedGlossary) window.V6Features.applySyncedGlossary(finalGlossMeta);
+      }
+
       // 7) رفع الفهرس فقط إذا تغيّر شيء فعلياً مقارنة بالسحابة (يمنع حلقة الـ Ping-Pong تماماً)
       const cleanedDeleted = {
         subjects: pruneOldTombstones(finalMerge.delSubjects),
         lectures: pruneOldTombstones(finalMerge.delLectures),
-        scheduleItems: pruneOldTombstones(finalMerge.delSchItems)
+        scheduleItems: pruneOldTombstones(finalMerge.delSchItems),
+        flashcards: pruneOldTombstones(delFlashcardsFinal),
+        voiceNotes: pruneOldTombstones(delVoicesFinal),
+        notebookSnaps: pruneOldTombstones(delSnapsFinal),
+        glossary: pruneOldTombstones(delGlossFinal)
       };
       const includeSchedule = !!(finalMerge.mergedSchedule && (
         finalMerge.mergedSchedule.items.length > 0 ||
@@ -1335,7 +1873,7 @@
         Object.keys(cleanedDeleted.scheduleItems).length > 0
       ));
       const nextPayload = {
-        version: 1,
+        version: 2,
         updatedAt: Date.now(),
         subjects: finalMerge.mergedSubjects,
         lectures: finalMerge.mergedLectures,
@@ -1344,6 +1882,11 @@
       if (includeSchedule) nextPayload.schedule = finalMerge.mergedSchedule;
       if (Object.keys(mergedSrs).length) nextPayload.srs = mergedSrs;
       if (Object.keys(mergedStudy.bySubject).length || Object.keys(mergedStudy.byDay).length) nextPayload.studyStats = mergedStudy;
+      if (finalFcMeta.length) nextPayload.flashcards = finalFcMeta;
+      if (finalNbMeta.length) nextPayload.notebooks = finalNbMeta;
+      if (finalVcMeta.length) nextPayload.voiceNotes = finalVcMeta;
+      if (Object.keys(mergedExamPlans).length) nextPayload.examPlans = mergedExamPlans;
+      if (finalGlossMeta.length) nextPayload.glossary = finalGlossMeta;
 
       const remoteNorm = {
         subjects: (remote.subjects || []).map(sanitizeSubjectRecord).filter(Boolean),
@@ -1351,13 +1894,22 @@
         deleted: {
           subjects: pruneOldTombstones(remote.deleted && remote.deleted.subjects),
           lectures: pruneOldTombstones(remote.deleted && remote.deleted.lectures),
-          scheduleItems: pruneOldTombstones(remote.deleted && remote.deleted.scheduleItems)
+          scheduleItems: pruneOldTombstones(remote.deleted && remote.deleted.scheduleItems),
+          flashcards: pruneOldTombstones(remote.deleted && remote.deleted.flashcards),
+          voiceNotes: pruneOldTombstones(remote.deleted && remote.deleted.voiceNotes),
+          notebookSnaps: pruneOldTombstones(remote.deleted && remote.deleted.notebookSnaps),
+          glossary: pruneOldTombstones(remote.deleted && remote.deleted.glossary)
         },
         schedule: (remote.schedule && app.sanitizeSchedule) ? app.sanitizeSchedule(remote.schedule) : (remote.schedule || null),
         srs: sanitizeSrsBundle(remote.srs, null),
-        studyStats: sanitizeStudyBundle(remote.studyStats)
+        studyStats: sanitizeStudyBundle(remote.studyStats),
+        flashcards: (remote.flashcards || []).map(sanitizeFlashcardMeta).filter(Boolean),
+        notebooks: (remote.notebooks || []).map(sanitizeNotebookMeta).filter(Boolean),
+        voiceNotes: (remote.voiceNotes || []).map(sanitizeVoiceNoteMeta).filter(Boolean),
+        examPlans: sanitizeExamPlansBundle(remote.examPlans, null),
+        glossary: (remote.glossary || []).map(sanitizeGlossaryMeta).filter(Boolean)
       };
-      const needsRemoteWrite = !metaFileId || uploaded > 0 || missingDriveIds.size > 0 ||
+      const needsRemoteWrite = !metaFileId || uploaded > 0 || missingDriveIds.size > 0 || missingMediaIds.size > 0 ||
         canonicalComparable(nextPayload) !== canonicalComparable(remoteNorm);
 
       let savedMeta = { id: metaFileId, modifiedTime: remoteModTime };
@@ -1374,11 +1926,19 @@
         subjects: Object.assign({}, cleanedDeleted.subjects, tombstones.subjects),
         lectures: Object.assign({}, cleanedDeleted.lectures, tombstones.lectures),
         scheduleItems: Object.assign({}, cleanedDeleted.scheduleItems, tombstones.scheduleItems),
+        flashcards: Object.assign({}, cleanedDeleted.flashcards, tombstones.flashcards),
+        voiceNotes: Object.assign({}, cleanedDeleted.voiceNotes, tombstones.voiceNotes),
+        notebookSnaps: Object.assign({}, cleanedDeleted.notebookSnaps, tombstones.notebookSnaps),
+        glossary: Object.assign({}, cleanedDeleted.glossary, tombstones.glossary),
         driveDeletes: Array.from(new Set(remainingDriveDeletes))
       };
       tombstones.subjects = pruneOldTombstones(tombstones.subjects);
       tombstones.lectures = pruneOldTombstones(tombstones.lectures);
       tombstones.scheduleItems = pruneOldTombstones(tombstones.scheduleItems);
+      tombstones.flashcards = pruneOldTombstones(tombstones.flashcards);
+      tombstones.voiceNotes = pruneOldTombstones(tombstones.voiceNotes);
+      tombstones.notebookSnaps = pruneOldTombstones(tombstones.notebookSnaps);
+      tombstones.glossary = pruneOldTombstones(tombstones.glossary);
       saveJSON(LS_TOMBS, tombstones);
 
       syncState.metaFileId = savedMeta.id || metaFileId;
@@ -1489,6 +2049,23 @@
       if (!tombstones.scheduleItems) tombstones.scheduleItems = {};
       const ids = Array.isArray(id) ? id : [id];
       ids.forEach(sid => { if (sid) tombstones.scheduleItems[sid] = now; });
+    } else if (kind === 'flashcard') {
+      if (!tombstones.flashcards) tombstones.flashcards = {};
+      if (id) tombstones.flashcards[id] = now;
+      if (extra) tombstones.driveDeletes.push(extra);
+    } else if (kind === 'voiceNote') {
+      if (!tombstones.voiceNotes) tombstones.voiceNotes = {};
+      if (id) tombstones.voiceNotes[id] = now;
+      if (extra) tombstones.driveDeletes.push(extra);
+    } else if (kind === 'notebookSnap') {
+      if (!tombstones.notebookSnaps) tombstones.notebookSnaps = {};
+      if (id) tombstones.notebookSnaps[id] = now;
+      if (extra) tombstones.driveDeletes.push(extra);
+    } else if (kind === 'glossary') {
+      if (!tombstones.glossary) tombstones.glossary = {};
+      if (id) tombstones.glossary[id] = now;
+    } else if (kind === 'driveFile') {
+      if (extra) tombstones.driveDeletes.push(extra);
     }
     saveJSON(LS_TOMBS, tombstones);
     notifyChange();
@@ -1549,7 +2126,7 @@
     clearSealedToken();
     user = null;
     syncState = { lastSyncAt: 0, folderId: null, folderEmail: null, metaFileId: null, remoteMetaModifiedTime: null, pending: false };
-    tombstones = { subjects: {}, lectures: {}, scheduleItems: {}, driveDeletes: [] };
+    tombstones = { subjects: {}, lectures: {}, scheduleItems: {}, flashcards: {}, voiceNotes: {}, notebookSnaps: {}, glossary: {}, driveDeletes: [] };
     saveJSON(LS_USER, null);
     saveJSON(LS_META, null);
     saveJSON(LS_TOMBS, null);
@@ -1673,6 +2250,8 @@
             <div class="line"><span>الجلسة</span><span class="badge">${app.esc(sessionType)}</span></div>
             <div class="line"><span>آخر مزامنة</span><span class="mono badge">${app.esc(lastStr)}</span></div>
             <div class="line"><span>المحاضرات بالسحابة</span><span class="mono badge">${syncedCount}/${app.state.lectures.length}</span></div>
+            <div class="line"><span>بطاقات الاستذكار</span><span class="mono badge">${(app.state.cardsCache || []).length} بطاقة متزامنة</span></div>
+            <div class="line"><span>الدفاتر والصوتيات والخطط</span><span class="badge">متزامنة تلقائياً ✔</span></div>
             <div class="line"><span>الجدول الدراسي</span><span class="badge">${(() => { const n = (app.state.schedule && Array.isArray(app.state.schedule.items)) ? app.state.schedule.items.length : 0; return n ? `<span class="mono">${n}</span> حصة متزامنة` : 'متزامن (فارغ)'; })()}</span></div>
           </div>
           <button type="button" class="btn btn-lg btn-mint btn-block" id="btnSyncNow" ${syncing ? 'disabled' : ''}>

@@ -1,5 +1,5 @@
 /* =====================================================================
-   Study Engine V4 — مكتبة المحاضرات (100% Offline-First)
+   Study Engine V5 — مكتبة المحاضرات (100% Offline-First)
    - محرك بحث عميق داخل محتوى كل ملفات PDF (IndexedDB search_index)
    - بطاقات استذكار مرئية Image Occlusion + Q&A + خوارزمية SM-2 + تصدير Anki
    - المخطّط الذكي للامتحانات + مؤشر الجاهزية (0–100%)
@@ -74,26 +74,57 @@ async function idbDelete(store, key) {
   await txDone(tx);
 }
 
-async function cleanupForLecture(lectureId) {
+async function cleanupForLecture(lectureId, fromSync = false) {
   if (!db() || !lectureId) return;
   try { await idbDelete('search_index', lectureId); } catch (e) {}
-  try { await idbDelete('notebooks', lectureId); } catch (e) {}
+  try {
+    const nb = await idbGet('notebooks', lectureId);
+    if (!fromSync && nb && Array.isArray(nb.snapshots) && window.DriveSync) {
+      for (const sn of nb.snapshots) {
+        if (sn && sn.driveImageId) window.DriveSync.notifyDelete('driveFile', sn.id, sn.driveImageId);
+      }
+    }
+    await idbDelete('notebooks', lectureId);
+  } catch (e) {}
   try {
     const cards = await idbGetByIndex('flashcards', 'lectureId', lectureId);
-    for (const c of cards) await idbDelete('flashcards', c.id);
+    for (const c of cards) {
+      await idbDelete('flashcards', c.id);
+      if (!fromSync && window.DriveSync) window.DriveSync.notifyDelete('flashcard', c.id, c.driveImageId || null);
+    }
   } catch (e) {}
   try {
     const voices = await idbGetByIndex('voice_notes', 'lectureId', lectureId);
-    for (const v of voices) await idbDelete('voice_notes', v.id);
+    for (const v of voices) {
+      await idbDelete('voice_notes', v.id);
+      if (!fromSync && window.DriveSync) window.DriveSync.notifyDelete('voiceNote', v.id, v.driveFileId || null);
+    }
+  } catch (e) {}
+  try {
+    if (window.V6Features && window.V6Features.cleanupGlossaryForLecture) {
+      window.V6Features.cleanupGlossaryForLecture(lectureId, fromSync);
+    }
   } catch (e) {}
 }
 
-async function cleanupForSubject(subjectId, lectureIds = []) {
+async function cleanupForSubject(subjectId, lectureIds = [], fromSync = false) {
   if (!db() || !subjectId) return;
-  for (const lid of lectureIds) await cleanupForLecture(lid);
+  for (const lid of lectureIds) await cleanupForLecture(lid, fromSync);
   try {
     const cards = await idbGetByIndex('flashcards', 'subjectId', subjectId);
-    for (const c of cards) await idbDelete('flashcards', c.id);
+    for (const c of cards) {
+      await idbDelete('flashcards', c.id);
+      if (!fromSync && window.DriveSync) window.DriveSync.notifyDelete('flashcard', c.id, c.driveImageId || null);
+    }
+  } catch (e) {}
+  try {
+    const plans = loadExamPlans();
+    if (plans[subjectId]) { delete plans[subjectId]; saveExamPlans(plans); }
+  } catch (e) {}
+  try {
+    if (window.V6Features && window.V6Features.cleanupGlossaryForSubject) {
+      window.V6Features.cleanupGlossaryForSubject(subjectId, fromSync);
+    }
   } catch (e) {}
 }
 
@@ -297,6 +328,7 @@ async function rateCard(cardId, quality) {
   } else if (app() && app().touchTodayActivity) {
     app().touchTodayActivity();
   }
+  window.DriveSync && window.DriveSync.notifyChange(3500);
   return updated;
 }
 
@@ -352,6 +384,7 @@ async function upsertTapeOcclusionCard({ lectureId, subjectId, pageNum, tape, sr
           ease: 2.5, interval: 0, reps: 0, lapses: 0, nextReviewAt: 0, createdAt: now, updatedAt: now
         };
     await idbPut('flashcards', rec);
+    window.DriveSync && window.DriveSync.notifyChange(3500);
     return rec;
   } catch (e) {
     return null;
@@ -365,8 +398,23 @@ async function removeOrphanTapeCards(lectureId, validTapeIds) {
   for (const c of cards) {
     if (c.kind === 'occlusion' && c.tapeId && !set.has(c.tapeId)) {
       await idbDelete('flashcards', c.id);
+      window.DriveSync && window.DriveSync.notifyDelete('flashcard', c.id, c.driveImageId || null);
     }
   }
+}
+
+async function deleteCard(id, fromSync = false) {
+  if (!hasStore('flashcards') || !id) return;
+  const existing = fromSync ? null : await idbGet('flashcards', id);
+  await idbDelete('flashcards', id);
+  if (!fromSync && window.DriveSync) {
+    window.DriveSync.notifyDelete('flashcard', id, existing && existing.driveImageId ? existing.driveImageId : null);
+  }
+}
+
+async function putCardRecord(rec) {
+  if (!hasStore('flashcards') || !rec || !rec.id) return;
+  await idbPut('flashcards', rec);
 }
 
 async function createQaCard({ subjectId, lectureId = '', front, back, imageBlob = null, pageNum = 0 }) {
@@ -384,6 +432,7 @@ async function createQaCard({ subjectId, lectureId = '', front, back, imageBlob 
     createdAt: now, updatedAt: now
   };
   await idbPut('flashcards', rec);
+  window.DriveSync && window.DriveSync.notifyChange(3000);
   return rec;
 }
 
@@ -424,11 +473,22 @@ async function exportAnkiTsv(subjectId = null) {
 /* =====================================================================
    4) دفتر الملاحظات المربوط بالصفحات + الملاحظات الصوتية الأوفلاين
    ===================================================================== */
+async function getAllNotebooks() {
+  return idbGetAll('notebooks');
+}
+async function putNotebookRecord(rec) {
+  if (!hasStore('notebooks') || !rec || !rec.lectureId) return;
+  await idbPut('notebooks', rec);
+}
+async function deleteNotebookRecord(lectureId) {
+  if (!hasStore('notebooks') || !lectureId) return;
+  await idbDelete('notebooks', lectureId);
+}
 async function getNotebook(lectureId) {
   const rec = await idbGet('notebooks', lectureId);
   return rec || { lectureId, markdown: '', snapshots: [], updatedAt: 0 };
 }
-async function saveNotebook(lectureId, markdown, snapshots) {
+async function saveNotebook(lectureId, markdown, snapshots, fromSync = false) {
   const rec = {
     lectureId,
     markdown: String(markdown || '').slice(0, 60000),
@@ -436,6 +496,7 @@ async function saveNotebook(lectureId, markdown, snapshots) {
     updatedAt: Date.now()
   };
   await idbPut('notebooks', rec);
+  if (!fromSync && window.DriveSync) window.DriveSync.notifyChange(4500);
   return rec;
 }
 async function addNotebookSnapshot(lectureId, pageNum, blob, caption = '') {
@@ -447,15 +508,27 @@ async function addNotebookSnapshot(lectureId, pageNum, blob, caption = '') {
 }
 async function deleteNotebookSnapshot(lectureId, snapId) {
   const nb = await getNotebook(lectureId);
+  const target = (nb.snapshots || []).find(s => s && s.id === snapId);
   nb.snapshots = (nb.snapshots || []).filter(s => s.id !== snapId);
   await saveNotebook(lectureId, nb.markdown, nb.snapshots);
+  if (window.DriveSync) {
+    window.DriveSync.notifyDelete('notebookSnap', snapId, target && target.driveImageId ? target.driveImageId : null);
+  }
 }
 
+async function getAllVoiceNotes() {
+  return idbGetAll('voice_notes');
+}
+async function putVoiceNoteRecord(rec) {
+  if (!hasStore('voice_notes') || !rec || !rec.id) return;
+  await idbPut('voice_notes', rec);
+}
 async function getVoiceNotes(lectureId) {
   const list = await idbGetByIndex('voice_notes', 'lectureId', lectureId);
   return list.sort((a, b) => (a.pageNum - b.pageNum) || (b.createdAt - a.createdAt));
 }
 async function saveVoiceNote({ lectureId, pageNum, title, durationSec, blob }) {
+  const now = Date.now();
   const rec = {
     id: 'vc_' + uid(),
     lectureId,
@@ -464,13 +537,20 @@ async function saveVoiceNote({ lectureId, pageNum, title, durationSec, blob }) {
     durationSec: Math.max(1, Math.round(Number(durationSec) || 1)),
     mimeType: (blob && blob.type) || 'audio/webm',
     blob,
-    createdAt: Date.now()
+    createdAt: now,
+    updatedAt: now
   };
   await idbPut('voice_notes', rec);
+  window.DriveSync && window.DriveSync.notifyChange(3000);
   return rec;
 }
-async function deleteVoiceNote(id) {
+async function deleteVoiceNote(id, fromSync = false) {
+  if (!hasStore('voice_notes') || !id) return;
+  const existing = fromSync ? null : await idbGet('voice_notes', id);
   await idbDelete('voice_notes', id);
+  if (!fromSync && window.DriveSync) {
+    window.DriveSync.notifyDelete('voiceNote', id, existing && existing.driveFileId ? existing.driveFileId : null);
+  }
 }
 
 /* =====================================================================
@@ -549,9 +629,16 @@ function generateExamPlanForSubject(subjectId) {
   const daysLeft = Math.round((exDt.getTime() - today.getTime()) / 86400000);
   if (daysLeft < 0) return null;
 
+  const lecWeight = l => (window.V6Features && window.V6Features.getLectureWeight)
+    ? window.V6Features.getLectureWeight(l)
+    : ((l && l.difficulty === 'hard' ? 1.6 : (l && l.difficulty === 'easy' ? 0.8 : 1.0)) + (l && l.important ? 0.5 : 0));
+
   const unread = a.state.lectures
     .filter(l => l.subjectId === subjectId && !l.read)
     .sort((x, y) => {
+      // الأولوية للمحاضرات المهمة للفاينل والصعبة أولاً، ثم الترتيب الطبيعي حسب رقم المحاضرة
+      const wd = lecWeight(y) - lecWeight(x);
+      if (Math.abs(wd) > 0.05) return wd;
       const nx = parseInt(String(x.tag || '').replace(/\D+/g, ''), 10) || 9999;
       const ny = parseInt(String(y.tag || '').replace(/\D+/g, ''), 10) || 9999;
       return (nx - ny) || (x.createdAt - y.createdAt);
@@ -559,9 +646,13 @@ function generateExamPlanForSubject(subjectId) {
 
   // نترك اليوم الأخير للمراجعة الشاملة إن كان متبقياً أكثر من يومين
   const studyDays = daysLeft <= 1 ? 1 : Math.max(1, daysLeft - 1);
+  const totalWeight = unread.reduce((s, l) => s + lecWeight(l), 0) || 1;
   const tasks = [];
-  unread.forEach((l, i) => {
-    const dayOff = Math.floor((i * studyDays) / Math.max(1, unread.length));
+  let accW = 0;
+  unread.forEach(l => {
+    const w = lecWeight(l);
+    const dayOff = Math.min(studyDays - 1, Math.floor((accW * studyDays) / totalWeight));
+    accW += w;
     tasks.push({
       id: `t_${subjectId}_${l.id}`,
       date: todayIso(dayOff),
@@ -569,6 +660,9 @@ function generateExamPlanForSubject(subjectId) {
       lectureId: l.id,
       title: l.name,
       tag: l.tag || '',
+      difficulty: l.difficulty || '',
+      important: !!l.important,
+      weight: Math.round(w * 10) / 10,
       done: false
     });
   });
@@ -586,8 +680,10 @@ function generateExamPlanForSubject(subjectId) {
   });
 
   const plans = loadExamPlans();
-  plans[subjectId] = { subjectId, examDate: sub.examDate, generatedAt: Date.now(), tasks };
+  const nowTs = Date.now();
+  plans[subjectId] = { subjectId, examDate: sub.examDate, generatedAt: nowTs, updatedAt: nowTs, tasks };
   saveExamPlans(plans);
+  window.DriveSync && window.DriveSync.notifyChange(4000);
   return plans[subjectId];
 }
 
@@ -637,7 +733,16 @@ function togglePlanTask(subjectId, taskId) {
   const p = plans[subjectId];
   if (!p || !Array.isArray(p.tasks)) return;
   p.tasks = p.tasks.map(t => t.id === taskId ? { ...t, done: !t.done } : t);
+  p.updatedAt = Date.now();
   saveExamPlans(plans);
+  window.DriveSync && window.DriveSync.notifyChange(3500);
+}
+
+function getExamPlansBundle() {
+  return loadExamPlans();
+}
+function applySyncedExamPlansBundle(obj) {
+  saveExamPlans((obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {});
 }
 
 function rebalanceAllPlans() {
@@ -1054,6 +1159,117 @@ function setDailyFocusGoal(mins) {
   emitFocus();
 }
 
+const FOCUS_NOTIF_KEY = 'pdf-focus-notif-v1';
+let titleFlashTimer = null;
+let savedDocTitle = '';
+
+function isFocusNotifEnabled() {
+  try {
+    return localStorage.getItem(FOCUS_NOTIF_KEY) === '1' && ('Notification' in window) && Notification.permission === 'granted';
+  } catch (e) { return false; }
+}
+
+async function toggleFocusNotif() {
+  const a = app();
+  if (!('Notification' in window)) {
+    a && a.toast('متصفحك لا يدعم إشعارات النظام — ستعمل النغمة الصوتية الهادئة بدلاً منها.', 'info', 3600);
+    return false;
+  }
+  if (isFocusNotifEnabled()) {
+    try { localStorage.setItem(FOCUS_NOTIF_KEY, '0'); } catch (e) {}
+    emitFocus();
+    a && a.toast('تم إيقاف إشعارات الخلفية للمؤقت.', 'info', 2200);
+    return false;
+  }
+  let perm = Notification.permission;
+  if (perm === 'default') {
+    try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; }
+  }
+  if (perm !== 'granted') {
+    a && a.toast('لم يتم منح إذن الإشعارات من المتصفح — يمكنك تفعيله من إعدادات الموقع.', 'warn', 4200);
+    return false;
+  }
+  try { localStorage.setItem(FOCUS_NOTIF_KEY, '1'); } catch (e) {}
+  emitFocus();
+  playCalmChime('complete');
+  a && a.toast('🔔 تم تفعيل الإشعارات المحلية ونغمة التنبيه الهادئة ✔', 'success', 2800);
+  return true;
+}
+
+function playCalmChime(kind = 'complete') {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = focusState.audioCtx && focusState.audioCtx.state !== 'closed' ? focusState.audioCtx : new AC();
+    if (ctx.state === 'suspended') ctx.resume();
+    const ownsCtx = ctx !== focusState.audioCtx;
+    const now = ctx.currentTime + 0.02;
+    // وتر دافئ ناعم يشبه جرس التأمّل (C5 - E5 - G5 - B5) أو نغمة تنبيه لطيفة
+    const notes = kind === 'break'
+      ? [392.00, 493.88, 587.33]
+      : (kind === 'alert' ? [440.00, 523.25, 440.00] : [523.25, 659.25, 783.99, 987.77]);
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.18, now);
+    master.connect(ctx.destination);
+    notes.forEach((freq, idx) => {
+      const t0 = now + idx * 0.16;
+      const dur = 1.45;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, t0);
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2, t0);
+      const g2 = ctx.createGain();
+      g2.gain.setValueAtTime(0.08, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.45 / (1 + idx * 0.15), t0 + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc1.connect(g);
+      osc2.connect(g2); g2.connect(g);
+      g.connect(master);
+      osc1.start(t0); osc2.start(t0);
+      osc1.stop(t0 + dur + 0.05); osc2.stop(t0 + dur + 0.05);
+    });
+    if (ownsCtx) setTimeout(() => { try { ctx.close(); } catch (e) {} }, 2600);
+  } catch (e) {}
+}
+
+function flashTabTitle(alertTitle) {
+  if (!document.hidden) return;
+  if (!savedDocTitle) savedDocTitle = document.title;
+  clearInterval(titleFlashTimer);
+  let flip = false;
+  titleFlashTimer = setInterval(() => {
+    if (!document.hidden) {
+      clearInterval(titleFlashTimer);
+      titleFlashTimer = null;
+      if (savedDocTitle) document.title = savedDocTitle;
+      savedDocTitle = '';
+      return;
+    }
+    flip = !flip;
+    document.title = flip ? alertTitle : savedDocTitle;
+  }, 1100);
+}
+
+function notifyTimerComplete(title, body) {
+  flashTabTitle('⏰ ' + title);
+  if (!isFocusNotifEnabled()) return;
+  try {
+    const n = new Notification(title, {
+      body: body || '',
+      icon: './assets/icon-192.png',
+      badge: './assets/icon-192.png',
+      tag: 'pdf-focus-timer',
+      silent: true
+    });
+    n.onclick = () => { try { window.focus(); n.close(); } catch (e) {} };
+    setTimeout(() => { try { n.close(); } catch (e) {} }, 9000);
+  } catch (e) {}
+}
+
 function startFocusTimer() {
   if (focusState.running) return;
   focusState.running = true;
@@ -1066,10 +1282,14 @@ function startFocusTimer() {
       if (focusState.phase === 'focus') {
         const a = app();
         if (a && a.addStudyMinutes) a.addStudyMinutes(focusState.subjectId || '__general__', focusState.presetMin);
+        playCalmChime('complete');
+        notifyTimerComplete(`انتهت جلسة التركيز (${focusState.presetMin} د) 🎯`, `أحسنت! خذ استراحة ${focusState.breakMin} دقائق.`);
         a && a.toast(`أحسنت! أنهيت جلسة تركيز ${focusState.presetMin} دقيقة 🎯 — خذ استراحة ${focusState.breakMin} دقائق.`, 'success', 6500);
         focusState.phase = 'break';
         focusState.secLeft = focusState.breakMin * 60;
       } else {
+        playCalmChime('break');
+        notifyTimerComplete('انتهت الاستراحة ☕', 'جاهز لجولة تركيز جديدة!');
         app() && app().toast('انتهت الاستراحة — جاهز لجولة تركيز جديدة! 🚀', 'info', 4500);
         focusState.phase = 'focus';
         focusState.secLeft = focusState.presetMin * 60;
@@ -1227,16 +1447,18 @@ window.StudyEngine = {
   // البحث العميق
   extractTextFromPdfDoc, indexLecturePdf, indexAllUnindexed, searchFullText, getIndexStats,
   // البطاقات و SM-2 و Anki
-  previewSm2Intervals, rateCard, upsertTapeOcclusionCard, removeOrphanTapeCards,
-  createQaCard, deleteCard: id => idbDelete('flashcards', id), getAllCards, getDueCards, exportAnkiTsv,
+  previewSm2Intervals, rateCard, reviewCard: rateCard, upsertTapeOcclusionCard, removeOrphanTapeCards,
+  createQaCard, deleteCard, putCardRecord, getAllCards, getDueCards, exportAnkiTsv,
   // دفتر الملاحظات والصوتيات
-  getNotebook, saveNotebook, addNotebookSnapshot, deleteNotebookSnapshot,
-  getVoiceNotes, saveVoiceNote, deleteVoiceNote,
+  getAllNotebooks, putNotebookRecord, deleteNotebookRecord, getNotebook, saveNotebook, addNotebookSnapshot, deleteNotebookSnapshot,
+  getAllVoiceNotes, putVoiceNoteRecord, getVoiceNotes, saveVoiceNote, deleteVoiceNote,
   // المخطّط الذكي والجاهزية
   computeSubjectReadiness, generateExamPlanForSubject, ensureAndGetTodayPlanTasks, togglePlanTask, rebalanceAllPlans,
-  // غرفة التركيز والأصوات
+  getExamPlansBundle, applySyncedExamPlansBundle,
+  // غرفة التركيز والأصوات والإشعارات
   focusState, startAmbientSound, stopAmbientSound, setFocusVolume,
   startFocusTimer, pauseFocusTimer, resetFocusTimer, getDailyFocusGoal, setDailyFocusGoal,
+  playCalmChime, isFocusNotifEnabled, toggleFocusNotif, notifyTimerComplete,
   onFocusChange: fn => { focusState.listeners.add(fn); return () => focusState.listeners.delete(fn); },
   // ملزمة ليلة الامتحان
   generateExamCheatSheet

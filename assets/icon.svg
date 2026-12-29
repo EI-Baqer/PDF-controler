@@ -1,22 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" shape-rendering="crispEdges" role="img" aria-label="مكتبة المحاضرات">
-  <!-- خلفية كاملة (آمنة للأيقونات القابلة للقص maskable) -->
-  <rect x="0" y="0" width="512" height="512" fill="#FFDE00"/>
-  <!-- ظل صلب -->
-  <rect x="168" y="128" width="200" height="280" fill="#000000"/>
-  <!-- الورقة -->
-  <rect x="144" y="104" width="200" height="280" fill="#000000"/>
-  <rect x="160" y="120" width="168" height="248" fill="#FFFFFF"/>
-  <!-- ترويسة مرجانية -->
-  <rect x="176" y="136" width="104" height="48" fill="#000000"/>
-  <rect x="184" y="144" width="88" height="32" fill="#FF5E5B"/>
-  <!-- أسطر النص -->
-  <rect x="176" y="208" width="136" height="16" fill="#000000"/>
-  <rect x="176" y="244" width="96" height="16" fill="#000000"/>
-  <rect x="176" y="280" width="120" height="16" fill="#000000"/>
-  <!-- مربع نعناعي -->
-  <rect x="176" y="312" width="72" height="40" fill="#000000"/>
-  <rect x="184" y="320" width="56" height="24" fill="#00F5D4"/>
-  <!-- ملصق بنفسجي -->
-  <rect x="296" y="88" width="64" height="64" fill="#000000"/>
-  <rect x="304" y="96" width="48" height="48" fill="#A855F7"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="مكتبة المحاضرات V5">
+  <!-- خلفية كوبالت V5 كاملة (آمنة للأيقونات القابلة للقص maskable) -->
+  <rect width="512" height="512" fill="#3870FF"/>
+  <!-- ظل صلب سويسري -->
+  <rect x="150" y="126" width="246" height="286" rx="22" fill="#141414"/>
+  <!-- جسم الدفتر الصناعي -->
+  <rect x="130" y="106" width="246" height="286" rx="22" fill="#FFFFFF" stroke="#141414" stroke-width="18"/>
+  <!-- العمود الجانبي الليموني -->
+  <path d="M152 106 H196 V392 H152 A22 22 0 0 1 130 370 V128 A22 22 0 0 1 152 106 Z" fill="#D4FF33" stroke="#141414" stroke-width="18" stroke-linejoin="round"/>
+  <!-- 3 حلقات ميكانيكية فلامنجو -->
+  <rect x="98" y="152" width="66" height="28" rx="14" fill="#FF90E8" stroke="#141414" stroke-width="14"/>
+  <rect x="98" y="236" width="66" height="28" rx="14" fill="#FF90E8" stroke="#141414" stroke-width="14"/>
+  <rect x="98" y="320" width="66" height="28" rx="14" fill="#FF90E8" stroke="#141414" stroke-width="14"/>
+  <!-- شاشة العنوان الصناعية (بنفسجي دخاني) -->
+  <rect x="220" y="140" width="128" height="84" rx="12" fill="#262130" stroke="#141414" stroke-width="12"/>
+  <path d="M254 158 L260 174 L276 180 L260 186 L254 202 L248 186 L232 180 L248 174 Z" fill="#D4FF33"/>
+  <rect x="288" y="164" width="42" height="12" rx="4" fill="#34E8C0"/>
+  <rect x="288" y="186" width="32" height="12" rx="4" fill="#FF90E8"/>
+  <!-- سطور الدراسة وشارة الحالة النعناعية -->
+  <rect x="222" y="254" width="124" height="18" rx="6" fill="#141414"/>
+  <rect x="222" y="290" width="88" height="18" rx="6" fill="#141414"/>
+  <rect x="222" y="328" width="68" height="30" rx="8" fill="#34E8C0" stroke="#141414" stroke-width="10"/>
 </svg>

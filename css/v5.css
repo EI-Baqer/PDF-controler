@@ -236,6 +236,7 @@ html.v5-switching-theme *::after {
 .v5-rail-brand {
   width: 46px;
   height: 46px;
+  padding: 0;
   border-radius: 6px;
   background: var(--accent);
   color: var(--accent-ink);
@@ -248,6 +249,13 @@ html.v5-switching-theme *::after {
   position: relative;
   overflow: visible;
   transition: transform .08s ease;
+}
+.v5-rail-logo {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 4px;
+  object-fit: cover;
 }
 .v5-rail-brand:active { transform: translateY(2px); }
 .v5-rail-sep {
@@ -1767,4 +1775,326 @@ html.xmas-on .v5-c02 > *:not(.xmas-gift-bow) { position: relative; z-index: 2; }
   .bulk-bar [data-action="bulk-tag"]    { grid-column: 5 / span 2; }
   .bulk-bar [data-action="bulk-move"]   { grid-column: 7 / span 2; }
   .bulk-bar [data-action="bulk-delete"] { grid-column: 9 / span 2; }
+}
+
+/* =====================================================================
+   V6 Student Powerhouse Suite (Exam Sim, PDF Tools, Glossary, Spread/Compare, Priority)
+   ===================================================================== */
+.v6-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  margin-inline-start: 4px;
+  border-radius: 4px;
+  border: 1.5px solid var(--border);
+  font-size: .72rem;
+  font-weight: 900;
+  line-height: 1.35;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.v6-badge.is-imp  { background: var(--yellow); color: #141414; border-color: #141414; }
+.v6-badge.is-hard { background: var(--coral);  color: #141414; border-color: #141414; }
+.v6-badge.is-med  { background: var(--accent-soft); color: var(--ink); }
+.v6-badge.is-easy { background: var(--mint);   color: #141414; border-color: #141414; }
+
+.modal-sim, .modal-gloss, .modal-pdftools { width: min(740px, 96vw); }
+.v6-empty {
+  padding: 1.2rem;
+  text-align: center;
+  background: var(--surface-2);
+  border: 2px dashed var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+}
+.v6-empty p { font-size: .86rem; font-weight: 700; color: var(--muted); }
+
+/* #5 محاكي الامتحان و #9 سبرنت 5 دقائق */
+.v6-sim-grid { display: flex; flex-direction: column; gap: .75rem; }
+.v6-chip-row { display: flex; flex-wrap: wrap; gap: .4rem; }
+.v6-hist-box { padding: .65rem .8rem; background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 6px; }
+.v6-hist-row { display: flex; flex-wrap: wrap; gap: .4rem; }
+.v6-sim-top, .v6-sprint-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.v6-clock {
+  display: inline-flex;
+  align-items: center;
+  padding: .25rem .7rem;
+  border-radius: 6px;
+  border: 2px solid var(--border);
+  background: var(--surface-2);
+  font-size: 1.15rem;
+  font-weight: 900;
+  box-shadow: 0 2.5px 0 var(--shadow);
+}
+.v6-clock.is-urgent { background: var(--coral); color: #141414; border-color: #141414; }
+.v6-sim-card { min-height: 170px; justify-content: center; }
+.v6-sim-grade-row { display: flex; gap: .55rem; flex-wrap: wrap; }
+.v6-res-hero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: .95rem 1.05rem;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+}
+.v6-grade-stamp {
+  width: 74px;
+  height: 74px;
+  border-radius: 8px;
+  border: 2.5px solid #141414;
+  box-shadow: 4px 4px 0 var(--shadow);
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  font-weight: 900;
+  flex: none;
+  color: #141414;
+}
+.v6-grade-stamp.is-mint   { background: var(--mint); }
+.v6-grade-stamp.is-lime   { background: var(--yellow); }
+.v6-grade-stamp.is-accent { background: var(--accent); }
+.v6-grade-stamp.is-coral  { background: var(--coral); }
+.v6-weak-box { margin-top: .25rem; }
+.v6-weak-list {
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.v6-weak-row {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .55rem .7rem;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+}
+.v6-sprint-sec {
+  padding: .85rem;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+}
+.v6-sprint-gloss {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: .45rem;
+}
+.v6-sg-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: start;
+  padding: .5rem .65rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: .82rem;
+}
+.v6-sg-pill.is-rev { background: var(--accent-soft); }
+.v6-sg-pill span { color: var(--muted); font-weight: 700; font-size: .78rem; }
+
+/* #7 القاموس الشخصي والزر العائم داخل القارئ */
+.v6-gloss-bar { display: flex; gap: .45rem; flex-wrap: wrap; align-items: center; }
+.v6-gloss-search { position: relative; flex: 1; min-width: 180px; display: flex; align-items: center; }
+.v6-gloss-search .ic { position: absolute; inset-inline-start: 10px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.v6-gloss-search .input { padding-inline-start: 32px; width: 100%; }
+.v6-gloss-list { display: flex; flex-direction: column; gap: .5rem; max-height: 46vh; overflow-y: auto; }
+.v6-gloss-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .65rem;
+  padding: .7rem .85rem;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+}
+.v6-gloss-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .25rem; }
+.v6-gloss-top { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.v6-gloss-term { font-size: 1rem; font-weight: 900; color: var(--ink); }
+.v6-gloss-mean { font-size: .9rem; font-weight: 700; }
+.v6-gloss-note { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.v6-gloss-acts { display: flex; gap: .3rem; flex: none; }
+
+.v6-sel-pill {
+  position: absolute;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .34rem .72rem;
+  border-radius: 6px;
+  border: 2px solid #141414;
+  background: var(--mint);
+  color: #141414;
+  font-family: inherit;
+  font-size: .8rem;
+  font-weight: 900;
+  box-shadow: 0 3.5px 0 #141414;
+  cursor: pointer;
+}
+.v6-sel-pill[hidden] { display: none; }
+.v6-sel-pill:active { transform: translateY(2px); box-shadow: 0 1px 0 #141414; }
+.v6-sel-pill .ic { width: 14px; height: 14px; }
+
+/* #6 أدوات PDF أوفلاين */
+.v6-two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.v6-img-list { display: flex; flex-direction: column; gap: .45rem; max-height: 38vh; overflow-y: auto; }
+.v6-img-item {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .45rem .6rem;
+  background: var(--surface-2);
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+}
+.v6-img-item img {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1.5px solid var(--border);
+  background: #fff;
+  flex: none;
+}
+.v6-pg-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--yellow);
+  color: #141414;
+  border: 1.5px solid #141414;
+  display: grid;
+  place-items: center;
+  font-size: .78rem;
+  font-weight: 900;
+  flex: none;
+}
+.v6-img-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .84rem; font-weight: 800; }
+.v6-merge-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+.v6-merge-box { border: 2px solid var(--border); border-radius: 6px; background: var(--surface-2); overflow: hidden; display: flex; flex-direction: column; }
+.v6-box-hd { padding: .42rem .7rem; background: var(--surface); border-bottom: 2px solid var(--border); font-size: .82rem; font-weight: 900; }
+.v6-scroll-list { max-height: 240px; overflow-y: auto; padding: .4rem; display: flex; flex-direction: column; gap: .32rem; }
+.v6-pick-row {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  width: 100%;
+  padding: .42rem .55rem;
+  border-radius: 5px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: .83rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.v6-pick-row.is-on { background: var(--mint); color: #141414; border-color: #141414; }
+.v6-q-row {
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .35rem .45rem;
+  border-radius: 5px;
+  border: 1.5px solid var(--border);
+  background: var(--surface);
+}
+.v6-org-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: .5rem;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.v6-org-card {
+  padding: .55rem;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+}
+.v6-org-card.is-del { opacity: .48; border-style: dashed; }
+.v6-org-top { display: flex; align-items: center; justify-content: space-between; font-weight: 900; font-size: .85rem; }
+.v6-org-acts { display: flex; gap: .25rem; justify-content: space-between; }
+
+/* #8 عرض صفحتين متقابلتين + مقارنة ملفين PDF جنباً إلى جنب */
+.pdf-pages.is-spread {
+  display: grid !important;
+  grid-template-columns: repeat(2, auto);
+  justify-content: center;
+  align-items: start;
+  gap: 14px;
+}
+.pdf-compare {
+  width: 46%;
+  min-width: 340px;
+  max-width: 680px;
+  height: 100%;
+  background: var(--surface);
+  border-inline-start: 2.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 20;
+  flex: none;
+}
+.pdf-compare[hidden] { display: none !important; }
+.v6-cmp-bar {
+  padding: .55rem .7rem;
+  background: var(--surface-2);
+  border-bottom: 2px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: .45rem;
+}
+.v6-cmp-nav { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
+.v6-cmp-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  font-size: .78rem;
+  font-weight: 900;
+  margin-inline-start: auto;
+  cursor: pointer;
+}
+.v6-cmp-stage {
+  flex: 1;
+  overflow: auto;
+  padding: .75rem;
+  background: var(--pdf-bg);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.v6-cmp-canvas {
+  display: block;
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px 0 var(--shadow);
+  background: #fff;
+}
+.v6-cmp-msg { padding: 2rem 1rem; text-align: center; font-weight: 800; color: var(--muted); font-size: .9rem; }
+
+@media (max-width: 680px) {
+  .v6-two-col, .v6-merge-cols { grid-template-columns: 1fr; }
 }
